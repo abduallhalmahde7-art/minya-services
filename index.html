@@ -6004,7 +6004,7 @@ function srchResultsHtml(q, r){
   var h='<div class="srch-sec"><div class="spread"><b>'+fmt(r.total)+' نتيجة'+(q? ' لـ «'+esc(q)+'»':'')+'</b>'
     +'<button class="btn btn-line" style="min-height:36px; padding:6px 12px; font-size:12px" onclick="srchSaveCurrent()"><i class="fa-regular fa-bookmark"></i> حفظ هذا البحث</button></div>';
   if(r.fuzzyUsed) h+='<p class="small" style="margin:6px 0 0">مفيش مطابقة تامة — دي أقرب النتائج لكلمتك.</p>';
-  var tabs=[['all','الكل',r.total],['ads','إعلانات',r.groups.ads.length],['reqs','طلبات',r.groups.reqs.length],['provs','مقدمو خدمة',r.groups.provs.length],['cats','تصنيفات',r.groups.cats.length]];
+  var tabs=[['all','الكل',r.total],['ads','إعلانات',r.groups.ads.length],['provs','مقدمو خدمة',r.groups.provs.length],['cats','تصنيفات',r.groups.cats.length]];
   h+='<div class="chips" style="margin-top:10px">'+tabs.map(function(t){
     return '<button class="srch-tab'+(SRCH.tab===t[0]?' on':'')+'" onclick="srchSetTab(\''+t[0]+'\')">'+t[1]+' ('+fmt(t[2])+')</button>';
   }).join('')+'</div>';
