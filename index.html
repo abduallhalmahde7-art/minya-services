@@ -286,8 +286,8 @@ textarea.mono{font-family:ui-monospace,Menlo,Consolas,monospace; direction:ltr; 
       <span><b id="appName">خدمات المنيا</b><small>كل خدمات المحافظة في مكان واحد</small></span>
     </button>
     <form class="searchbox" onsubmit="doSearch(event)">
-      <input id="searchInput" type="search" placeholder="ابحث عن خدمة، صنايعي، محل، شقة…" aria-label="بحث">
-      <button type="submit" aria-label="بحث"><i class="fa-solid fa-magnifying-glass"></i></button>
+      <input id="searchInput" type="search" placeholder="ابحث عن خدمة، صنايعي، محل، شقة…" aria-label="بحث" oninput="onHeaderSearchInput(this)">
+      <button type="button" onclick="openSearchPopup()" aria-label="بحث"><i class="fa-solid fa-magnifying-glass"></i></button>
     </form>
     <button class="hd-btn" onclick="go('notifs')" aria-label="الإشعارات"><i class="fa-regular fa-bell"></i><span class="dot hide" id="notifDot">0</span></button>
   </div>
@@ -322,9 +322,9 @@ textarea.mono{font-family:ui-monospace,Menlo,Consolas,monospace; direction:ltr; 
 
     <section class="blk">
       <div class="sec-head"><h2>أحدث الإعلانات</h2>
-        <select id="sortSel" onchange="renderHome()" style="width:auto; padding:7px 10px; font-size:12.5px" aria-label="ترتيب الإعلانات">
-          <option value="new">الأحدث</option><option value="rate">الأعلى تقييماً</option>
-          <option value="cheap">الأرخص</option><option value="exp">الأغلى</option><option value="near">الأقرب لي</option>
+        <select id="sortSel" onchange="setSort(this.value)" style="width:auto; padding:7px 10px; font-size:12.5px" aria-label="ترتيب الإعلانات">
+          <option value="new">الأحدث</option>
+          <option value="cheap">الأرخص أولاً</option><option value="exp">الأغلى أولاً</option>
         </select>
       </div>
       <div class="grid" id="latestGrid"></div>
@@ -373,6 +373,13 @@ textarea.mono{font-family:ui-monospace,Menlo,Consolas,monospace; direction:ltr; 
       <button class="chip" data-rf="new" onclick="reqFilter(this)">جديدة</button>
       <button class="chip" data-rf="progress" onclick="reqFilter(this)">جارٍ تنفيذها</button>
       <button class="chip" data-rf="done" onclick="reqFilter(this)">مكتملة</button>
+    </div>
+    <div class="flex mt" style="align-items:center; gap:8px">
+      <span class="small" style="font-weight:700">ترتيب حسب:</span>
+      <select id="reqSortSel" onchange="setSort(this.value)" style="width:auto; padding:7px 10px; font-size:12.5px" aria-label="ترتيب الطلبات">
+        <option value="new">الأحدث</option>
+        <option value="cheap">الأرخص أولاً</option><option value="exp">الأغلى أولاً</option>
+      </select>
     </div>
     <div style="display:grid; gap:10px" class="mt" id="requestsList"></div>
   </div>
@@ -5043,6 +5050,286 @@ renderHome = (function(prev){
   };
 })(renderHome);
 setTimeout(function(){ try{ renderCenters(); }catch(e){} try{ renderCats(); }catch(e){} }, 400);
+</script>
+
+<script>
+/* ============================================================
+   تحسين البحث (بطلب المالك): بحث حي بالحروف + فلاتر شغالة فعلاً
+   (قسم/مركز/حالة طلبات) + ترتيب موحّد حسب السعر في الإعلانات
+   والطلبات والبحث — S.filter.sort بقيم new|exp|cheap:
+   الإعلانات تُرتَّب بالسعر، والطلبات بالميزانية.
+   ملحوظة مقصودة: خيارا «الأعلى تقييماً» و«الأقرب لي» اتشالوا من
+   قائمة ترتيب الرئيسية، لأن ترتيباً واحداً مشتركاً بين الإعلانات
+   والطلبات لا يمكن أن يحمل وضعين لا ينطبقان على الطلبات
+   (الطلبات لا تقييم لها ولا مسافة) — وفرعاهما باقيان دفاعياً
+   داخل sortAds لأي قيمة قديمة محفوظة.
+   كل إعادة التعريف هنا بصيغة الإسناد أو غلاف معامل IIFE فقط —
+   ممنوع نمط «var _x = x» + «function x» (عطل الجولة الثانية).
+   ============================================================ */
+
+/* ---------- مطابقة كلمة البحث للإعلانات (substring بعد التطبيع العربي) ---------- */
+function adMatchesQuery(a){
+  var q=reqNorm(S.filter.query);
+  if(!q) return true;
+  var hay=reqNorm((a.title||'')+' '+(a.desc||'')+' '+catOf(a.cat).name+' '+(a.center||'')+' '+(a.sub||'')+' '+((userOf(a.userId)||{}).name||''));
+  return hay.indexOf(q)>-1;
+}
+
+/* ---------- adVisible: نفس نسخة 2347 حرفياً مع استبدال فحص الكلمة بـ adMatchesQuery ---------- */
+adVisible = function(a){
+  if(isDemoAd(a)) return false;
+  if(a.status!=='approved') return false;
+  if(a.expiresAt && Date.now()>a.expiresAt) return false;
+  var u=userOf(a.userId); if(u.banned) return false;
+  if(S.filter.center!=='الكل' && a.center!==S.filter.center) return false;
+  if(S.filter.cat && a.cat!==S.filter.cat) return false;
+  return adMatchesQuery(a);
+};
+
+/* ---------- sortAds: يقرأ الترتيب الموحّد S.filter.sort (fallback: قيمة sortSel) ---------- */
+sortAds = function(list){
+  var s=(S.filter && S.filter.sort) || ($('sortSel') ? $('sortSel').value : 'new');
+  var arr=list.slice();
+  if(s==='cheap') arr.sort(function(a,b){return (Number(a.price)||0)-(Number(b.price)||0);});
+  if(s==='exp') arr.sort(function(a,b){return (Number(b.price)||0)-(Number(a.price)||0);});
+  if(s==='rate') arr.sort(function(a,b){return (b.rating||0)-(a.rating||0);});
+  if(s==='near') arr.sort(function(a,b){return (a.dist||99)-(b.dist||99);});
+  return arr;
+};
+
+/* ---------- ترتيب الطلبات حسب الميزانية ---------- */
+function sortReqs(list){
+  var s=(S.filter && S.filter.sort) || 'new';
+  var arr=list.slice();
+  if(s==='cheap') arr.sort(function(a,b){return (Number(a.budget)||0)-(Number(b.budget)||0);});
+  if(s==='exp') arr.sort(function(a,b){return (Number(b.budget)||0)-(Number(a.budget)||0);});
+  return arr;
+}
+
+/* ---------- مزامنة قوائم الترتيب الثلاث + تغيير الترتيب ---------- */
+function syncSortSels(){
+  var v=(S.filter && S.filter.sort) || 'new';
+  ['sortSel','reqSortSel','popSortSel'].forEach(function(id){ var el=$(id); if(el) el.value=v; });
+}
+function setSort(v){
+  if(['new','exp','cheap'].indexOf(v)===-1) v='new';
+  S.filter.sort=v;
+  syncSortSels();
+  renderCurrentSearchView();
+  renderSearchPopupResults();
+}
+
+/* ---------- إعادة رسم العرض الحالي فقط (من غير تنقّل) ---------- */
+function renderCurrentSearchView(){
+  if(currentView==='home'){ try{ renderHome(); }catch(e){} }
+  else if(currentView==='requests'){ try{ renderRequests(); }catch(e){} }
+  else if(currentView==='cat'){ try{ renderCat(); }catch(e){} }
+}
+
+/* ---------- البحث الحي حرفاً بحرف (هيدر + نافذة) ---------- */
+function onHeaderSearchInput(el){
+  S.filter.query=el.value;
+  var p=$('popSearchInput'); if(p && p!==el) p.value=el.value;
+  renderCurrentSearchView();
+  renderSearchPopupResults();
+}
+function onPopupSearchInput(el){
+  S.filter.query=el.value;
+  var h=$('searchInput'); if(h && h!==el) h.value=el.value;
+  renderCurrentSearchView();
+  renderSearchPopupResults();
+}
+
+/* ---------- reqMatchesSearch: نفس نسخة 4828 + فحص القسم S.filter.cat ---------- */
+reqMatchesSearch = function(r){
+  if(S.filter.center && S.filter.center!=='الكل' && r.center!==S.filter.center) return false;
+  if(S.filter.cat && r.cat!==S.filter.cat) return false;
+  var q=reqNorm(S.filter.query);
+  if(q){
+    var hay=reqNorm((r.title||'')+' '+(r.desc||'')+' '+catOf(r.cat).name+' '+(r.center||'')+' '+((userOf(r.userId)||{}).name||''));
+    if(hay.indexOf(q)===-1) return false;
+  }
+  return true;
+};
+
+/* ---------- renderRequests: نفس نسخة 4978 بالضبط + sortReqs قبل الرسم ---------- */
+renderRequests = function(){
+  var el=$('requestsList'); if(!el) return;
+  var f=S.reqFilterVal;
+  var list=S.requests.filter(function(r){
+    if(isDemoReq(r)) return false;
+    if(f==='mine' && r.userId!==S.user) return false;
+    if(f==='new' && !(r.status==='new'||r.status==='offers')) return false;
+    if(f==='progress' && r.status!=='progress') return false;
+    if(f==='done' && r.status!=='done') return false;
+    try{ return reqMatchesSearch(r); }catch(e){ return true; }
+  });
+  list=sortReqs(list);
+  var totalPubReqs=S.requests.filter(function(r){ return !isDemoReq(r); }).length;
+  if(list.length){
+    el.innerHTML=list.map(function(r){ try{ return reqCard(r); }catch(e){ return ''; } }).join('');
+    return;
+  }
+  var active=false; try{ active=reqSearchActive(); }catch(e){}
+  if(active){ el.innerHTML=reqNoResultsHtml(); return; }
+  el.innerHTML= totalPubReqs===0
+    ? '<div class="empty"><i class="fa-solid fa-clipboard-list"></i>لا توجد طلبات بعد — كن أول من ينشر طلباً ويستقبل عروض الأسعار من مقدمي الخدمة.<br><button class="btn btn-amber mt" onclick="openNewRequest()"><i class="fa-solid fa-plus"></i> انشر طلبك</button></div>'
+    : '<div class="empty"><i class="fa-solid fa-clipboard-list"></i>لا توجد طلبات في هذا التصنيف.</div>';
+};
+
+/* ---------- طلبات الرئيسية تُرتَّب بنفس الترتيب الموحّد ---------- */
+renderHome = (function(prev){
+  return function(){
+    prev();
+    var el=$('homeRequests'); if(!el) return;
+    var pub=S.requests.filter(function(r){ return !isDemoReq(r); });
+    if(!pub.length) return;
+    var vis=sortReqs(pub.filter(reqMatchesSearch));
+    el.innerHTML= vis.length? vis.slice(0,2).map(reqCard).join('') : reqNoResultsHtml();
+  };
+})(renderHome);
+
+/* ---------- صفحة القسم: ترتيب + مطابقة بحث في التبويبين ---------- */
+renderCat = (function(prev){
+  return function(){
+    prev();
+    if(catTabVal==='ads'){
+      var grid=$('catAds'); if(!grid) return;
+      var ads=S.ads.filter(function(a){ return a.cat===currentCat && a.status==='approved' && !isDemoAd(a) && !userOf(a.userId).banned && (!currentSub || a.sub===currentSub) && (S.filter.center==='الكل' || a.center===S.filter.center) && adMatchesQuery(a); });
+      ads=sortAds(ads);
+      grid.innerHTML=ads.map(adCard).join('');
+      if(!ads.length){
+        var active=!!((S.filter.query||'').trim()) || S.filter.center!=='الكل' || !!S.filter.cat;
+        if(active){
+          var ce=$('catEmpty');
+          if(ce){ ce.innerHTML='<i class="fa-solid fa-magnifying-glass"></i>لا توجد نتائج مطابقة لبحثك أو الفلاتر الحالية في هذا القسم.'; ce.classList.remove('hide'); }
+        }
+      }
+    } else if(catTabVal==='reqs'){
+      var el2=$('catReqs'); if(!el2) return;
+      var reqs=S.requests.filter(function(r){ return r.cat===currentCat && r.status!=='closed' && !isDemoReq(r) && reqMatchesSearch(r); });
+      reqs=sortReqs(reqs);
+      el2.innerHTML=reqs.map(reqCard).join('');
+    }
+  };
+})(renderCat);
+
+/* ============================================================
+   النافذة الصغيرة للبحث والفلاتر (تفتح من أيقونة العدسة في الهيدر)
+   ============================================================ */
+function popCatChipsHtml(){
+  var h='<button class="chip'+(!S.filter.cat?' on':'')+'" onclick="setSearchCat(null)">كل الأقسام</button>';
+  h+=S.categories.map(function(c){ return '<button class="chip'+(S.filter.cat===c.id?' on':'')+'" onclick="setSearchCat(\''+c.id+'\')">'+esc(c.name)+'</button>'; }).join('');
+  return h;
+}
+function popCenterChipsHtml(){
+  var all=['الكل'].concat(S.centers);
+  return all.map(function(c){ return '<button class="chip'+(S.filter.center===c?' on':'')+'" onclick="setSearchCenter(\''+c+'\')">'+(c==='الكل'?'كل المراكز':esc(c))+'</button>'; }).join('');
+}
+function popStatusChipsHtml(){
+  var opts=[['all','الكل'],['mine','طلباتي'],['new','جديدة'],['progress','جارٍ تنفيذها'],['done','مكتملة']];
+  return opts.map(function(o){ return '<button class="chip'+(S.reqFilterVal===o[0]?' on':'')+'" onclick="setSearchStatus(\''+o[0]+'\')">'+o[1]+'</button>'; }).join('');
+}
+function renderSearchPopupChips(){
+  var c=$('popCatChips'); if(c) c.innerHTML=popCatChipsHtml();
+  var n=$('popCenterChips'); if(n) n.innerHTML=popCenterChipsHtml();
+  var s=$('popStatusChips'); if(s) s.innerHTML=popStatusChipsHtml();
+}
+function searchPopupHtml(){
+  return '<h3 style="margin:0 0 4px"><i class="fa-solid fa-magnifying-glass"></i> البحث والفلاتر</h3>'
+  +'<p class="small" style="margin:0 0 10px">اكتب حرفاً بحرف والنتائج هتتحدث فوراً — البحث بيشمل الإعلانات والطلبات وكل حاجة.</p>'
+  +'<input id="popSearchInput" type="search" placeholder="ابحث عن خدمة، صنايعي، محل، شقة…" aria-label="بحث" value="'+esc(S.filter.query||'')+'" oninput="onPopupSearchInput(this)">'
+  +'<div class="small" style="font-weight:800; margin-top:14px">القسم</div>'
+  +'<div class="chips" id="popCatChips" style="padding-top:6px">'+popCatChipsHtml()+'</div>'
+  +'<div class="small" style="font-weight:800; margin-top:6px">المركز</div>'
+  +'<div class="chips" id="popCenterChips" style="padding-top:6px">'+popCenterChipsHtml()+'</div>'
+  +'<div class="small" style="font-weight:800; margin-top:6px">حالة الطلبات</div>'
+  +'<div class="chips" id="popStatusChips" style="padding-top:6px">'+popStatusChipsHtml()+'</div>'
+  +'<div class="flex mt" style="align-items:center; gap:8px"><span class="small" style="font-weight:700">ترتيب حسب:</span>'
+  +'<select id="popSortSel" onchange="setSort(this.value)" style="width:auto; padding:7px 10px; font-size:12.5px" aria-label="ترتيب النتائج">'
+  +'<option value="new">الأحدث</option><option value="cheap">الأرخص أولاً</option><option value="exp">الأغلى أولاً</option>'
+  +'</select></div>'
+  +'<div id="popResults" class="mt"></div>'
+  +'<div class="row-btns"><button class="btn btn-dark grow" onclick="closeModal(); go(\'home\')"><i class="fa-solid fa-layer-group"></i> عرض الإعلانات</button>'
+  +'<button class="btn btn-amber grow" onclick="closeModal(); go(\'requests\')"><i class="fa-solid fa-clipboard-list"></i> عرض الطلبات</button></div>'
+  +'<button class="btn btn-line" style="width:100%" onclick="clearAllSearchFilters()"><i class="fa-solid fa-eraser"></i> مسح البحث والفلاتر</button>';
+}
+function openSearchPopup(){
+  openModal(searchPopupHtml());
+  syncSortSels();
+  renderSearchPopupResults();
+  var i=$('popSearchInput'); if(i) i.focus();
+}
+function renderSearchPopupResults(){
+  var box=$('popResults'); if(!box) return;
+  var ads=sortAds(S.ads.filter(adVisible));
+  var f=S.reqFilterVal;
+  var reqs=S.requests.filter(function(r){
+    if(isDemoReq(r)) return false;
+    if(f==='mine' && r.userId!==S.user) return false;
+    if(f==='new' && !(r.status==='new'||r.status==='offers')) return false;
+    if(f==='progress' && r.status!=='progress') return false;
+    if(f==='done' && r.status!=='done') return false;
+    try{ return reqMatchesSearch(r); }catch(e){ return true; }
+  });
+  reqs=sortReqs(reqs);
+  var h='<div class="small" style="margin-bottom:8px">النتائج: <b>'+ads.length+'</b> إعلان — <b>'+reqs.length+'</b> طلب</div>';
+  if(!ads.length && !reqs.length){
+    h+='<div class="empty"><i class="fa-solid fa-magnifying-glass"></i>لا توجد نتائج مطابقة — جرّب كلمة بحث تانية أو امسح الفلاتر.</div>';
+  }
+  if(ads.length){
+    h+='<div class="small" style="font-weight:800; margin:10px 0 6px">الإعلانات</div>'+ads.slice(0,4).map(function(a){
+      return '<button onclick="closeModal(); openAd(\''+a.id+'\')" style="display:flex; width:100%; align-items:center; gap:8px; text-align:right; background:var(--surface); border:1.5px solid var(--line); border-radius:10px; padding:9px 11px; margin-bottom:6px; font-family:inherit; cursor:pointer"><span class="grow" style="font-weight:700; font-size:13.5px; color:var(--ink)">'+esc(a.title)+'</span><span class="small">'+a.center+'</span><span class="price" style="font-size:13.5px">'+fmt(a.price)+' جنيه</span></button>';
+    }).join('');
+  }
+  if(reqs.length){
+    h+='<div class="small" style="font-weight:800; margin:10px 0 6px">الطلبات</div>'+reqs.slice(0,4).map(function(r){
+      return '<button onclick="closeModal(); openRequest(\''+r.id+'\')" style="display:flex; width:100%; align-items:center; gap:8px; text-align:right; background:var(--surface); border:1.5px solid var(--line); border-radius:10px; padding:9px 11px; margin-bottom:6px; font-family:inherit; cursor:pointer"><span class="grow" style="font-weight:700; font-size:13.5px; color:var(--ink)">'+esc(r.title)+'</span><span class="small">'+esc(r.center||'')+'</span><span class="price" style="font-size:13.5px">ميزانية '+fmt(r.budget)+' جنيه</span></button>';
+    }).join('');
+  }
+  box.innerHTML=h;
+}
+
+/* ---------- معالجات شرائح النافذة ---------- */
+function setSearchCat(id){
+  S.filter.cat=id||null; S.filter.sub=null;
+  renderSearchPopupChips();
+  renderSearchPopupResults();
+  renderCurrentSearchView();
+}
+function setSearchCenter(c){
+  S.filter.center=c;
+  try{ renderCenters(); }catch(e){}
+  renderSearchPopupChips();
+  renderSearchPopupResults();
+  renderCurrentSearchView();
+}
+function setSearchStatus(v){
+  S.reqFilterVal=v;
+  document.querySelectorAll('#reqFilterChips .chip').forEach(function(b){ b.classList.toggle('on', b.dataset.rf===v); });
+  renderSearchPopupChips();
+  renderSearchPopupResults();
+  renderCurrentSearchView();
+}
+
+/* ---------- مسح البحث وكل الفلاتر ---------- */
+function clearAllSearchFilters(){
+  S.filter.query=''; S.filter.center='الكل'; S.filter.cat=null; S.filter.sub=null;
+  S.reqFilterVal='all';
+  var h=$('searchInput'); if(h) h.value='';
+  var p=$('popSearchInput'); if(p) p.value='';
+  document.querySelectorAll('#reqFilterChips .chip').forEach(function(b){ b.classList.toggle('on', b.dataset.rf==='all'); });
+  try{ renderCenters(); }catch(e){}
+  renderSearchPopupChips();
+  renderSearchPopupResults();
+  renderCurrentSearchView();
+  toast('اتمسح البحث وكل الفلاتر');
+}
+
+/* ---------- إقلاع: تطبيع الترتيب المحفوظ ومزامنة القوائم ---------- */
+if(!S.filter) S.filter={center:'الكل', query:'', cat:null, sub:null};
+if(['new','exp','cheap'].indexOf(S.filter.sort)===-1) S.filter.sort='new';
+syncSortSels();
 </script>
 
 </body>
