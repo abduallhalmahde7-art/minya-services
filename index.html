@@ -324,7 +324,7 @@ textarea.mono{font-family:ui-monospace,Menlo,Consolas,monospace; direction:ltr; 
       <div class="sec-head"><h2>أحدث الإعلانات</h2>
         <select id="sortSel" onchange="setSort(this.value)" style="width:auto; padding:7px 10px; font-size:12.5px" aria-label="ترتيب الإعلانات">
           <option value="new">الأحدث</option>
-          <option value="cheap">الأرخص أولاً</option><option value="exp">الأغلى أولاً</option>
+          <option value="cheap">الأرخص أولاً</option><option value="exp">الأغلى أولاً</option><option value="rate">الأعلى تقييماً</option><option value="near">الأقرب لي</option>
         </select>
       </div>
       <div class="grid" id="latestGrid"></div>
@@ -378,7 +378,7 @@ textarea.mono{font-family:ui-monospace,Menlo,Consolas,monospace; direction:ltr; 
       <span class="small" style="font-weight:700">ترتيب حسب:</span>
       <select id="reqSortSel" onchange="setSort(this.value)" style="width:auto; padding:7px 10px; font-size:12.5px" aria-label="ترتيب الطلبات">
         <option value="new">الأحدث</option>
-        <option value="cheap">الأرخص أولاً</option><option value="exp">الأغلى أولاً</option>
+        <option value="cheap">الأرخص أولاً</option><option value="exp">الأغلى أولاً</option><option value="rate">الأعلى تقييماً</option><option value="near">الأقرب لي</option>
       </select>
     </div>
     <div style="display:grid; gap:10px" class="mt" id="requestsList"></div>
@@ -5055,14 +5055,14 @@ setTimeout(function(){ try{ renderCenters(); }catch(e){} try{ renderCats(); }cat
 <script>
 /* ============================================================
    تحسين البحث (بطلب المالك): بحث حي بالحروف + فلاتر شغالة فعلاً
-   (قسم/مركز/حالة طلبات) + ترتيب موحّد حسب السعر في الإعلانات
-   والطلبات والبحث — S.filter.sort بقيم new|exp|cheap:
+   (قسم/مركز/حالة طلبات) + ترتيب موحّد في الإعلانات والطلبات
+   والبحث — S.filter.sort بقيم new|exp|cheap|rate|near:
    الإعلانات تُرتَّب بالسعر، والطلبات بالميزانية.
-   ملحوظة مقصودة: خيارا «الأعلى تقييماً» و«الأقرب لي» اتشالوا من
-   قائمة ترتيب الرئيسية، لأن ترتيباً واحداً مشتركاً بين الإعلانات
-   والطلبات لا يمكن أن يحمل وضعين لا ينطبقان على الطلبات
-   (الطلبات لا تقييم لها ولا مسافة) — وفرعاهما باقيان دفاعياً
-   داخل sortAds لأي قيمة قديمة محفوظة.
+   خيارا «الأعلى تقييماً» و«الأقرب لي» رجعا بقوائم الترتيب بأمر
+   المالك: «الأعلى تقييماً» للطلبات يستخدم نجوم تقييم الإتمام
+   (r.rating.stars)، و«الأقرب لي» للطلبات يستخدم مركز المستخدم
+   الحالي — وفرعاهما للإعلانات موجودان أصلاً داخل sortAds
+   (بالتقييم تنازلياً، وبقيمة dist تصاعدياً مع 99 للغائب).
    كل إعادة التعريف هنا بصيغة الإسناد أو غلاف معامل IIFE فقط —
    ممنوع نمط «var _x = x» + «function x» (عطل الجولة الثانية).
    ============================================================ */
@@ -5103,6 +5103,8 @@ function sortReqs(list){
   var arr=list.slice();
   if(s==='cheap') arr.sort(function(a,b){return (Number(a.budget)||0)-(Number(b.budget)||0);});
   if(s==='exp') arr.sort(function(a,b){return (Number(b.budget)||0)-(Number(a.budget)||0);});
+  if(s==='rate') arr.sort(function(a,b){return ((b.rating&&b.rating.stars)?Number(b.rating.stars)||0:0)-((a.rating&&a.rating.stars)?Number(a.rating.stars)||0:0);});
+  if(s==='near') arr.sort(function(a,b){ var my=(userOf(S.user).center||'المنيا'); return ((a.center===my)?0:1)-((b.center===my)?0:1); });
   return arr;
 }
 
@@ -5112,7 +5114,7 @@ function syncSortSels(){
   ['sortSel','reqSortSel','popSortSel'].forEach(function(id){ var el=$(id); if(el) el.value=v; });
 }
 function setSort(v){
-  if(['new','exp','cheap'].indexOf(v)===-1) v='new';
+  if(['new','exp','cheap','rate','near'].indexOf(v)===-1) v='new';
   S.filter.sort=v;
   syncSortSels();
   renderCurrentSearchView();
@@ -5247,7 +5249,7 @@ function searchPopupHtml(){
   +'<div class="chips" id="popStatusChips" style="padding-top:6px">'+popStatusChipsHtml()+'</div>'
   +'<div class="flex mt" style="align-items:center; gap:8px"><span class="small" style="font-weight:700">ترتيب حسب:</span>'
   +'<select id="popSortSel" onchange="setSort(this.value)" style="width:auto; padding:7px 10px; font-size:12.5px" aria-label="ترتيب النتائج">'
-  +'<option value="new">الأحدث</option><option value="cheap">الأرخص أولاً</option><option value="exp">الأغلى أولاً</option>'
+  +'<option value="new">الأحدث</option><option value="cheap">الأرخص أولاً</option><option value="exp">الأغلى أولاً</option><option value="rate">الأعلى تقييماً</option><option value="near">الأقرب لي</option>'
   +'</select></div>'
   +'<div id="popResults" class="mt"></div>'
   +'<div class="row-btns"><button class="btn btn-dark grow" onclick="closeModal(); go(\'home\')"><i class="fa-solid fa-layer-group"></i> عرض الإعلانات</button>'
