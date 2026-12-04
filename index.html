@@ -5354,7 +5354,6 @@ function renderSearchPopupChips(){
   var s=$('popStatusChips'); if(s) s.innerHTML=popStatusChipsHtml();
   var c2=$('srchCatChips'); if(c2) c2.innerHTML=popCatChipsHtml();
   var n2=$('srchCenterChips'); if(n2) n2.innerHTML=popCenterChipsHtml();
-  var s2=$('srchStatusChips'); if(s2) s2.innerHTML=popStatusChipsHtml();
 }
 function openSearchPopup(){
   openSearchPage();
@@ -5636,13 +5635,6 @@ function srchPassesFilters(it){
     if(it.type==='cat') return true;
     if(it.center!==S.filter.center) return false;
   }
-  if(it.type==='req' && S.reqFilterVal){
-    var f=S.reqFilterVal;
-    if(f==='mine' && it.provId!==S.user) return false;
-    if(f==='new' && !(it.status==='new'||it.status==='offers')) return false;
-    if(f==='progress' && it.status!=='progress') return false;
-    if(f==='done' && it.status!=='done') return false;
-  }
   if(SRCH.within){
     var w=srchNorm(SRCH.within);
     if(w && srchNorm(it.title+' '+it.desc).indexOf(w)===-1) return false;
@@ -5652,7 +5644,7 @@ function srchPassesFilters(it){
 function srchRun(q){
   /* بصمة بيانات: أي إضافة/حذف/تغيير حالة لإعلان أو طلب أو عضو يبطل الكاش القديم (وإلا شارة «جديد» في البحثات المحفوظة ونتائج البحث تفضل قديمة) */
   var dv=S.ads.length+'|'+S.requests.length+'|'+S.users.length+'|'+S.ads.map(function(a){return a.id+(a.status||'');}).join(',')+'|'+S.requests.map(function(r){return r.id+(r.status||'');}).join(',');
-  var key=[srchNorm(q), S.filter.cat||'', S.filter.center||'', S.reqFilterVal||'', SRCH.sort, SRCH.within||'', dv].join('|');
+  var key=[srchNorm(q), S.filter.cat||'', S.filter.center||'', SRCH.sort, SRCH.within||'', dv].join('|');
   var hit=_srchCache.get(key);
   if(hit) return hit;
   var items=srchCollect();
@@ -5827,7 +5819,6 @@ function srchResultsMode(q){
   if((q||'').trim()) return true;
   if(S.filter.cat) return true;
   if(S.filter.center && S.filter.center!=='الكل') return true;
-  if(S.reqFilterVal && S.reqFilterVal!=='all') return true;
   if(SRCH.sort!=='rel') return true;
   if(SRCH.within) return true;
   return false;
@@ -6009,8 +6000,7 @@ function srchResultsHtml(q, r){
     return '<button class="srch-tab'+(SRCH.tab===t[0]?' on':'')+'" onclick="srchSetTab(\''+t[0]+'\')">'+t[1]+' ('+fmt(t[2])+')</button>';
   }).join('')+'</div>';
   h+='<div class="small" style="font-weight:800; margin-top:14px">القسم</div><div class="chips" id="srchCatChips" style="padding-top:6px"></div>'
-    +'<div class="small" style="font-weight:800; margin-top:6px">المركز</div><div class="chips" id="srchCenterChips" style="padding-top:6px"></div>'
-    +'<div class="small" style="font-weight:800; margin-top:6px">حالة الطلبات</div><div class="chips" id="srchStatusChips" style="padding-top:6px"></div>';
+    +'<div class="small" style="font-weight:800; margin-top:6px">المركز</div><div class="chips" id="srchCenterChips" style="padding-top:6px"></div>';
   h+=srchActiveFiltersHtml();
   if(SRCH.within) h+='<p class="small">بتبحث داخل '+fmt(r.total)+' نتيجة عن «'+esc(SRCH.within)+'» — <button class="btn btn-line" style="min-height:30px; padding:3px 10px; font-size:12px" onclick="srchClearWithin()">مسح البحث داخل النتائج</button></p>';
   if(!r.total){ h+=srchEmptyHtml(q, r); h+='</div>'; return h; }
@@ -6022,17 +6012,12 @@ function srchActiveFiltersHtml(){
   var chips=[];
   if(S.filter.cat) chips.push('<span class="fchip">'+esc(catOf(S.filter.cat).name)+'<button onclick="srchClearOneFilter(\'cat\')" aria-label="إزالة">×</button></span>');
   if(S.filter.center && S.filter.center!=='الكل') chips.push('<span class="fchip">'+esc(S.filter.center)+'<button onclick="srchClearOneFilter(\'center\')" aria-label="إزالة">×</button></span>');
-  if(S.reqFilterVal && S.reqFilterVal!=='all'){
-    var lbl={mine:'طلباتي', new:'جديدة', progress:'جارٍ تنفيذها', done:'مكتملة'}[S.reqFilterVal]||S.reqFilterVal;
-    chips.push('<span class="fchip">'+lbl+'<button onclick="srchClearOneFilter(\'status\')" aria-label="إزالة">×</button></span>');
-  }
   if(!chips.length) return '';
   return '<div class="flex mt" style="flex-wrap:wrap; gap:6px"><span class="small" style="font-weight:800">فلاتر مفعّلة:</span>'+chips.join('')+'</div>';
 }
 function srchClearOneFilter(kind){
   if(kind==='cat'){ S.filter.cat=null; S.filter.sub=null; }
   if(kind==='center'){ S.filter.center='الكل'; try{ renderCenters(); }catch(e){} }
-  if(kind==='status'){ S.reqFilterVal='all'; document.querySelectorAll('#reqFilterChips .chip').forEach(function(b){ b.classList.toggle('on', b.dataset.rf==='all'); }); }
   renderSearchPopupChips();
   renderSearchDynamic();
 }
