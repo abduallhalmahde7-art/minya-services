@@ -2294,7 +2294,7 @@ function sbPushSettings(){
   var payload={appName:S.settings.appName,ticker:S.settings.ticker,homeAdTitle:S.settings.homeAdTitle,homeAdText:S.settings.homeAdText,prices:S.settings.prices,centers:S.centers};
   sbReq('app_settings','POST',{key:'main',value:payload},null).then(function(){ S.settings.supabaseLastSync=dbNow(); dbLogAdd('اتحفظت إعدادات التطبيق في app_settings بالسحابة'); toast('اتحفظت الإعدادات في Supabase'); }).catch(function(e){ toast('حفظ الإعدادات بمفتاح anon مقفول للأمان — الإعدادات بتتحفظ للأدمن من لوحة Supabase أو بجلسة أدمن مسجلة'); dbLogAdd('حفظ إعدادات سحابية بمفتاح anon اترفض كما هو مقصود أمنياً: '+e.message); });
 }
-function sbPush(table, payload){ if(!sbEnabled()) return Promise.resolve(null); return sbReq(table,'POST',payload,null).then(function(r){ S.settings.supabaseLastSync=dbNow(); return r; }).catch(function(e){ dbLogAdd('دفع لـ '+table+' فشل واتحفظ محلياً: '+e.message); return null; }); }
+function sbPush(table, payload){ if(!sbEnabled()) return Promise.resolve(null); return sbReqMin(table,payload).then(function(r){ S.settings.supabaseLastSync=dbNow(); return r; }).catch(function(e){ dbLogAdd('دفع لـ '+table+' فشل واتحفظ محلياً: '+e.message); return null; }); }
 function sbIsUuid(v){ return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v||'')); }
 function sbPushAd(a){ var p={title:a.title,category:a.cat,sub_category:a.sub,center:a.center,price:a.price,price_note:a.priceNote,description:a.desc,featured:!!a.featured,status:a.status}; if(sbIsUuid(a.userId)) p.user_id=a.userId;
   /* lat/lng بتتبعت لو موجودة — ولو الدفع فشل (مثلاً عمودا lat/lng لسه مش موجودين في الجدول) بنعيد المحاولة من غيرهم عشان المزامنة ما تتعطلش أبداً */
@@ -5134,10 +5134,20 @@ memberSignUp = (function(prev){
     return prev();
   };
 })(memberSignUp);
+var _sbProfileSyncedAuthId='';
 applyAuthIdentity = (function(prev){
   return function(email){
     prev(email);
     if(!email) return;
+    try{
+      var sess=(typeof memberSession==='function')? memberSession() : null;
+      var aid=(sess && sess.user && sess.user.id)? String(sess.user.id) : '';
+      if(aid && aid!==_sbProfileSyncedAuthId){
+        _sbProfileSyncedAuthId=aid;
+        var _pu=(typeof userOf==='function')? userOf(S.user) : null;
+        if(_pu && _pu.id && typeof sbSyncProfile==='function'){ try{ var _pr=sbSyncProfile(_pu); if(_pr && _pr.catch) _pr.catch(function(){}); }catch(e){} }
+      }
+    }catch(e){}
     var m=signupLinkLoad(), k=normId(email), link=m[k];
     if(!link) return;
     var u=(typeof userOf==='function')? userOf(S.user) : null;
