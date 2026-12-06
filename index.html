@@ -4030,9 +4030,10 @@ memberSignUp=(function(prev){
     pendingSignupName=nm;
     var svEl=$('suService'); pendingSignupService=svEl? (svEl.value||'').trim() : '';
     var ctEl=$('suCenter'); pendingSignupCenter=ctEl? (ctEl.value||'').trim() : '';
-    /* الإحداثيات بتتحفظ حتى لو غيّر المركز يدوياً بعد التحديد — الإحداثيات حقيقية، والمركز النهائي بييجي من القائمة فوق */
-    pendingSignupLat=(typeof suLocState!=='undefined' && suLocState==='ok')? suLocLat : null;
-    pendingSignupLng=(typeof suLocState!=='undefined' && suLocState==='ok')? suLocLng : null;
+    /* لو غيّر المركز يدوياً بعد التحديد، الإحداثيات المحفوظة بتكون إحداثيات المركز اللي اختاره هو (مش المركز المكتشف تلقائياً) — عشان الاسم والإحداثيات يفضلوا متطابقين */
+    var suManCp=(typeof suLocManual!=='undefined' && suLocManual && pendingSignupCenter && typeof CENTRE_LATLNG!=='undefined')? CENTRE_LATLNG[pendingSignupCenter] : null;
+    pendingSignupLat=suManCp? suManCp[0] : ((typeof suLocState!=='undefined' && suLocState==='ok')? suLocLat : null);
+    pendingSignupLng=suManCp? suManCp[1] : ((typeof suLocState!=='undefined' && suLocState==='ok')? suLocLng : null);
     return prev();
   };
 })(memberSignUp);
@@ -5122,10 +5123,12 @@ memberSignUp = (function(prev){
     if(em && ph && typeof phoneKey==='function' && phoneKey(ph).length>=9){
       var nmEl=$('suName'), svEl=$('suService'), ctEl=$('suCenter');
       var m=signupLinkLoad();
+      var lkCenter=ctEl? (ctEl.value||'').trim() : '';
+      var lkCp=(typeof suLocManual!=='undefined' && suLocManual && lkCenter && typeof CENTRE_LATLNG!=='undefined')? CENTRE_LATLNG[lkCenter] : null;
       m[normId(em)]={phone:ph, role:(typeof pendingRole!=='undefined' && pendingRole)? pendingRole : '',
-        name:nmEl? (nmEl.value||'').trim() : '', cat:svEl? (svEl.value||'').trim() : '', center:ctEl? (ctEl.value||'').trim() : '',
-        lat:(typeof suLocState!=='undefined' && suLocState==='ok')? suLocLat : null,
-        lng:(typeof suLocState!=='undefined' && suLocState==='ok')? suLocLng : null};
+        name:nmEl? (nmEl.value||'').trim() : '', cat:svEl? (svEl.value||'').trim() : '', center:lkCenter,
+        lat:lkCp? lkCp[0] : ((typeof suLocState!=='undefined' && suLocState==='ok')? suLocLat : null),
+        lng:lkCp? lkCp[1] : ((typeof suLocState!=='undefined' && suLocState==='ok')? suLocLng : null)};
       signupLinkSave(m);
     }
     return prev();
