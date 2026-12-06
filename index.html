@@ -1410,7 +1410,7 @@ function renderOnb(){
 /* ================= حسابي ================= */
 function adCardAdminState(a){
   if(a.status==='approved') return adCard(a);
-  return '<article class="card"><div class="body"><h3>'+esc(a.title)+'</h3><span class="pill '+(a.status==='pending'?'gold':'red')+'">'+(a.status==='pending'?'قيد مراجعة الإدارة':'مرفوض من الإدارة')+'</span><div class="meta"><span>'+a.center+'</span><span>'+fmt(a.price)+' جنيه</span></div></div></article>';
+  return '<article class="card"><button class="cover" onclick="openAd(\''+a.id+'\')">'+coverHtml(a)+'</button><div class="body"><h3>'+esc(a.title)+'</h3><span class="pill '+(a.status==='pending'?'gold':'red')+'">'+(a.status==='pending'?'قيد مراجعة الإدارة':'مرفوض من الإدارة')+'</span><div class="meta"><span>'+a.center+'</span><span>'+fmt(a.price)+' جنيه</span></div></div></article>';
 }
 function paidRowUser(p){
   var st= p.status==='pending'? '<span class="pill gold"><i class="fa-solid fa-clock"></i> قيد مراجعة الإدارة</span>' : p.status==='approved'? '<span class="pill green"><i class="fa-solid fa-circle-check"></i> اتفعّلت'+(p.expires?' — '+p.expires:'')+'</span>' : p.status==='expired'? '<span class="pill"><i class="fa-solid fa-hourglass-end"></i> منتهية'+(p.expires?' — '+p.expires:'')+'</span>' : '<span class="pill red">مرفوضة'+(p.reason?' — '+esc(p.reason):'')+'</span>';
@@ -2368,7 +2368,7 @@ function sbHeaders(extra){ var h={'Content-Type':'application/json'}; var k=S.se
 function sbEnabled(){ return !!(S.settings.supabaseOn && sbBase() && S.settings.supabaseAnonKey); }
 function sbReq(table, method, body, query){
   var url=sbBase()+'/rest/v1/'+table+(query? ('?'+query):'');
-  var opts={method:method||'GET', headers:sbHeaders({'Prefer': method==='POST'?'return=representation':''})};
+  var opts={method:method||'GET', headers:sbHeaders({'Prefer': method==='POST'?'return=representation':(method==='DELETE'?'return=minimal':'')})};
   if(body) opts.body=JSON.stringify(body);
   return fetchWithTimeout(url, opts, 12000).then(function(r){ return r.text().then(function(t){ var j=null; try{ j=t?JSON.parse(t):null; }catch(e){} if(!r.ok) throw new Error('HTTP '+r.status+' '+(t||'').slice(0,180)); return j; }); });
 }
@@ -2377,12 +2377,16 @@ function sbReqMin(table, body, conflictCol){
      (زي إعلان pending — سياسة قراءة ads للمعتمد بس)، لأن return=representation بيخلي RETURNING
      يعدي على سياسة القراءة ويرجع 42501 رغم إن سياسة الإدخال مفتوحة. اتأكد حياً: نفس الصف
      بـ representation رجّع 401/42501 وبـ minimal رجّع 201 واتحفظ.
-     conflictCol اختياري: لو اتمرّر اسم عمود فريد (local_*_id) بيتحوّل الطلب لـ upsert
-     (on_conflict + merge-duplicates) فإعادة دفع نفس الصف تحدّثه بدل ما تكرّره.
-     ولو غاب بيبقى السلوك مطابق لليوم تماماً (إدخال عادي بـ return=minimal). */
+     conflictCol اختياري: لو اتمرّر اسم عمود فريد (local_*_id) بيتحط في on_conflict — بس
+     من غير resolution=merge-duplicates خالص. اتأكد حياً (curl ضد نفس المشروع):
+     merge-duplicates و ignore-duplicates بيرجّعوا 401/42501 «new row violates row-level
+     security policy» رغم إن سياسات UPDATE موجودة (using(true))، ومن غير resolution
+     الطلب بيبقى إدخال عادي بيرجّع 201، ولو الصف موجود أصلاً بيرجّع 409 duplicate key.
+     الـ 409 دي مش فشل: sbPush بيلقطها ويحدّث الصف نفسه بـ PATCH على عمود التعارض
+     (local_*_id) — فإعادة الدفع تحدّث بدل ما تكرّر، وصف جديد بيتحفظ بكل حقوله. */
   var hasConflict=(typeof conflictCol==='string' && conflictCol);
   var url=sbBase()+'/rest/v1/'+table+(hasConflict? ('?on_conflict='+conflictCol):'');
-  var opts={method:'POST', headers:sbHeaders({'Prefer': hasConflict? 'return=minimal,resolution=merge-duplicates':'return=minimal'}), body:JSON.stringify(body)};
+  var opts={method:'POST', headers:sbHeaders({'Prefer':'return=minimal'}), body:JSON.stringify(body)};
   return fetchWithTimeout(url, opts, 12000).then(function(r){ return r.text().then(function(t){ if(!r.ok) throw new Error('HTTP '+r.status+' '+(t||'').slice(0,180)); return true; }); });
 }
 var SB_TABLES=['profiles','ads','requests','offers','messages','paid_orders','reviews','reports','app_settings'];
@@ -2573,7 +2577,14 @@ function sbPushSettings(){
     staff:S.staff||[]};
   sbReq('app_settings','POST',{key:'main',value:payload},null).then(function(){ S.settings.supabaseLastSync=dbNow(); dbLogAdd('اتحفظت إعدادات التطبيق في app_settings بالسحابة'); toast('اتحفظت الإعدادات في Supabase'); }).catch(function(e){ toast('حفظ الإعدادات بمفتاح anon مقفول للأمان — الإعدادات بتتحفظ للأدمن من لوحة Supabase أو بجلسة أدمن مسجلة'); dbLogAdd('حفظ إعدادات سحابية بمفتاح anon اترفض كما هو مقصود أمنياً: '+e.message); });
 }
-function sbPush(table, payload, conflictCol){ if(!sbEnabled()) return Promise.resolve(null); return sbReqMin(table,payload,conflictCol).then(function(r){ S.settings.supabaseLastSync=dbNow(); return r; }).catch(function(e){ dbLogAdd('دفع لـ '+table+' فشل واتحفظ محلياً: '+e.message); return null; }); }
+/* مسار الـ upsert بعد إسقاط resolution=merge-duplicates (اتأكد حياً إنه بيرجّع 42501):
+   المحاولة الأولى إدخال عادي بـ on_conflict بس. لو رجّع 409 يبقى الصف موجود أصلاً
+   (نفس local_*_id) — فبنحدّثه بـ PATCH على عمود التعارض نفسه بالحمولة الكاملة
+   (بما فيها local_*_id + lat/lng) بدل ما نعمل صف مكرر. الـ PATCH مش محتاج يقرا
+   الصف الأول (مفيش GET)، فبيشتغل حتى على صف pending مخفي عن سياسة القراءة.
+   أي خطأ تاني (عمود ناقص، شبكة…) بيتسجّل وبيترد null زي قبل كده، ومسارات الإنقاذ
+   بتاعت كل دافع (sbRescuePush) بتكمل من بعدها. */
+function sbPush(table, payload, conflictCol){ if(!sbEnabled()) return Promise.resolve(null); return sbReqMin(table,payload,conflictCol).then(function(r){ S.settings.supabaseLastSync=dbNow(); return r; }).catch(function(e){ if(conflictCol && payload && payload[conflictCol]!=null && /409/.test(e.message||'')){ var f=conflictCol+'=eq.'+encodeURIComponent(String(payload[conflictCol])); return sbPatchByFilter(table,f,payload).then(function(r2){ if(r2!==null){ S.settings.supabaseLastSync=dbNow(); return true; } dbLogAdd('تحديث صف '+table+' بعد تعارض (409) فشل واتحفظ محلياً: '+e.message); return null; }); } dbLogAdd('دفع لـ '+table+' فشل واتحفظ محلياً: '+e.message); return null; }); }
 /* ===== تعديل Q — عطل حقول NULL: السبب الجذري والعلاج (دفع بلا تكرار + شفاء الصفوف) =====
    السبب (مثبت من الكود + نتيجة إعادة اختبار fullsync الحيّة 2026-12-06): صف الإعلان
    الجديد وصل Supabase وفيه local_ad_id و lat و lng كلها NULL، رغم إن الكود بيبعت
@@ -2602,7 +2613,11 @@ function sbReqAuth(table, method, body, query){
      صاحب الصف يشوف ويحدّث صفه الـ pending (سياسات auth.uid()=user_id)، والـ anon
      بيفضل بديلها لما مفيش جلسة. */
   var url=sbBase()+'/rest/v1/'+table+(query? ('?'+query):'');
-  var opts={method:method||'GET', headers:sbAuthHeaders({'Prefer': method==='POST'?'return=representation':''})};
+  /* PATCH بـ return=minimal صراحة: الافتراضي (representation) بيخلي PostgREST يرجّع
+     الصف بعد التحديث، والرجوع ده بيعدي على سياسة القراءة — فصف pending (مخفي عن
+     قراءة anon) كان التحديث عليه بيفشل 42501 رغم إن سياسة UPDATE سامحة. نفس فخ
+     الإدخال + representation، بس في التحديث. GET زي ما هو. */
+  var opts={method:method||'GET', headers:sbAuthHeaders({'Prefer': method==='POST'?'return=representation':(method==='PATCH'?'return=minimal':'')})};
   if(body) opts.body=JSON.stringify(body);
   return fetchWithTimeout(url, opts, 12000).then(function(r){ return r.text().then(function(t){ var j=null; try{ j=t?JSON.parse(t):null; }catch(e){} if(!r.ok) throw new Error('HTTP '+r.status+' '+(t||'').slice(0,180)); return j; }); });
 }
@@ -2668,7 +2683,13 @@ function sbRescuePush(table, wp, p, obj, filter, pick, insertFn, allowFilterPatc
   });
 }
 function sbIsUuid(v){ return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v||'')); }
-function sbPushAd(a){ var p={title:a.title,category:a.cat,sub_category:a.sub,center:a.center,price:a.price,price_note:a.priceNote,description:a.desc,image_url:a.img||null,featured:!!a.featured,status:a.status}; if(sbIsUuid(a.userId)) p.user_id=a.userId;
+/* معرّف المالك (UUID) لحقول user_id في السحابة: المعرّف المحلي مش UUID فما كانش
+   بيتبعت أبداً، وصفوف السيرفر كانت بتتسجّل بـ user_id NULL (فالملف والإعلان/الطلب
+   مش مربوطين ببعض على مستوى قاعدة البيانات). لو المستخدم مسجّل دخول بنبعت معرّف
+   جلسة Supabase Auth (هو نفسه profiles.id)؛ ولو المعرّف المحلي نفسه UUID بنبعته؛
+   ولو مفيش ولا واحد بنرجع null والحقل بيتساب فاضي زي قبل كده. */
+function sbOwnerUserId(localId){ if(sbIsUuid(localId)) return String(localId); var s=(typeof memberSession==='function')? memberSession(): null; var a=(s && s.user && s.user.id) || ''; return sbIsUuid(a)? String(a) : null; }
+function sbPushAd(a){ var p={title:a.title,category:a.cat,sub_category:a.sub,center:a.center,price:a.price,price_note:a.priceNote,description:a.desc,image_url:a.img||null,featured:!!a.featured,status:a.status}; var _ou=sbOwnerUserId(a.userId); if(_ou) p.user_id=_ou;
   /* تعديل Q — المحاولة الأولى دايماً بـ local_ad_id (+ lat/lng لو موجودة) كـ upsert على
      local_ad_id: إعادة دفع نفس الإعلان (تغيير حالة مثلاً) بتحدّث الصف الموجود بدل ما
      تكرّره. ولو الدفع فشل (عمود local_ad_id أو فهرسه الفريد لسه مش موجودين حياً —
@@ -2679,7 +2700,7 @@ function sbPushAd(a){ var p={title:a.title,category:a.cat,sub_category:a.sub,cen
   var pMid={}; for(var k in p) pMid[k]=p[k]; if(a.lat!=null && a.lng!=null && isFinite(a.lat) && isFinite(a.lng)){ pMid.lat=Number(a.lat); pMid.lng=Number(a.lng); }
   if(a._sbId) return sbPatchById('ads', a._sbId, wp).then(function(r){ if(r!==null) a._sbPushed=true; return r; });
   return sbPush('ads',wp,'local_ad_id').then(function(r){ if(r!==null){ a._sbPushed=true; return r; } if(!sbEnabled()) return r; return sbRescuePush('ads', wp, pMid, a, sbTitleFilter(a.title, a.center, a.userId), function(rows){ return sbTitlePick(rows, a.userId); }, null, sbIsUuid(a.userId)); }); }
-function sbPushRequest(r){ var p={title:r.title,category:r.cat,center:r.center,budget:r.budget,description:r.desc,status:r.status}; if(sbIsUuid(r.userId)) p.user_id=r.userId;
+function sbPushRequest(r){ var p={title:r.title,category:r.cat,center:r.center,budget:r.budget,description:r.desc,status:r.status}; var _ou=sbOwnerUserId(r.userId); if(_ou) p.user_id=_ou;
   /* تعديل Q — نفس نمط الإعلان: المحاولة الأولى بـ local_request_id (+ lat/lng لو موجودة)
      كـ upsert، وإعادة المحاولة بالحمولة الأساسية كانت بتدخل طلب مكرر بـ NULLs —
      دلوقتي sbRescuePush: تحديث لنفس الصف (PATCH) أو سكوت، وعمره ما يدخل صف مكرر. */
@@ -2712,7 +2733,7 @@ function sbDeleteRequest(r){
   if(sbIsUuid(r.id)) return sbDeleteRow('requests','id',r.id);
   return sbDeleteRow('requests','local_request_id',r.id);
 }
-function sbPushOffer(o, req){ var p={price:o.price,duration:o.days,message:o.msg,status:o.status||'pending'}; if(sbIsUuid(o.userId)) p.user_id=o.userId; if(req&&sbIsUuid(req.id)) p.request_id=req.id; p.local_offer_id=o.id; p.local_request_id=req?req.id:null; p.local_user_id=o.userId;
+function sbPushOffer(o, req){ var p={price:o.price,duration:o.days,message:o.msg,status:o.status||'pending'}; var _ou=sbOwnerUserId(o.userId); if(_ou) p.user_id=_ou; if(req&&sbIsUuid(req.id)) p.request_id=req.id; p.local_offer_id=o.id; p.local_request_id=req?req.id:null; p.local_user_id=o.userId;
   /* تعديل Q: المحاولة الأولى بالحمولة الكاملة كـ upsert على local_offer_id (تغيير حالة
      العرض بيحدّث نفس الصف)؛ ولو فشلت (فهرس local_offer_id الفريد لسه مش موجود) إعادة
      المحاولة من غير أي حقول محلية كانت بتدخل عرض مكرر من غير ما يندمج في السحب أبداً
@@ -3750,7 +3771,7 @@ function renderAccount(){
     +'<section class="blk"><div class="sec-head"><h2>إعلاناتي</h2><button class="more" onclick="openNewAd()">+ إعلان جديد</button></div>'
     +(myAds.length? '<div class="grid">'+myAds.map(function(a){
       if(a.status==='approved') return '<div>'+adCard(a)+myAdControls(a)+'<div class="small" style="margin-top:4px"><i class="fa-regular fa-clock"></i> '+(a.featured&&a.featuredExpiresAt? 'التمييز: '+daysLeft(a.featuredExpiresAt)+' — ' : '')+'صلاحية الإعلان: '+daysLeft(a.expiresAt)+' — <i class="fa-solid fa-heart" style="color:#dc2626"></i> '+(a.favCount||0)+' تفضيل</div></div>';
-      return '<article class="card"><div class="body"><h3>'+esc(a.title)+'</h3><span class="pill '+(a.status==='pending'?'gold':'red')+'">'+(a.status==='pending'?'قيد مراجعة الإدارة':'مرفوض من الإدارة')+'</span><div class="meta"><span>'+a.center+'</span><span>'+fmt(a.price)+' جنيه</span></div>'+myAdControls(a)+'</div></article>';
+      return '<article class="card"><button class="cover" onclick="openAd(\''+a.id+'\')">'+coverHtml(a)+'</button><div class="body"><h3>'+esc(a.title)+'</h3><span class="pill '+(a.status==='pending'?'gold':'red')+'">'+(a.status==='pending'?'قيد مراجعة الإدارة':'مرفوض من الإدارة')+'</span><div class="meta"><span>'+a.center+'</span><span>'+fmt(a.price)+' جنيه</span></div>'+myAdControls(a)+'</div></article>';
     }).join('')+'</div>' : '<div class="empty panel-card"><i class="fa-solid fa-bullhorn"></i>لسه ما نشرت إعلانات.</div>')+'</section>'
     +(myExpired.length? '<section class="blk"><div class="sec-head"><h2>إعلاناتي المنتهية — محفوظة عندك</h2></div>'+myExpired.map(expiredAdBox).join('')+'</section>':'');
     return;
@@ -4110,12 +4131,20 @@ function sbUploadReceipt(dataUrl, fileName, orderId){
   return doUp().then(function(url){ return url || doUp(); });
 }
 function sbPostMin(table, body, conflictCol){
-  /* conflictCol اختياري زي sbReqMin بالظبط: بيحوّل الإرسال لـ upsert على العمود الفريد،
-     ولو غاب بيبقى السلوك مطابق لليوم تماماً */
+  /* conflictCol اختياري زي sbReqMin بالظبط: بيحط on_conflict بس، من غير
+     resolution=merge-duplicates — اتأكد حياً إنها بترجّع 401/42501. من غيرها الطلب
+     إدخال عادي (201)، ولو الصف موجود بيرجّع 409 فبنحدّثه بـ PATCH على عمود التعارض
+     (نفس مسار sbPush)، ولو التحديث فشل بنرمي الخطأ الأصلي عشان مسار الإنقاذ يكمل. */
   var hasConflict=(typeof conflictCol==='string' && conflictCol);
-  var headers={'Content-Type':'application/json','apikey':S.settings.supabaseAnonKey,'Authorization':'Bearer '+sbBestToken(),'Prefer': hasConflict? 'return=minimal,resolution=merge-duplicates':'return=minimal'};
+  var headers={'Content-Type':'application/json','apikey':S.settings.supabaseAnonKey,'Authorization':'Bearer '+sbBestToken(),'Prefer':'return=minimal'};
   return fetchWithTimeout(sbBase()+'/rest/v1/'+table+(hasConflict? ('?on_conflict='+conflictCol):''),{method:'POST',headers:headers,body:JSON.stringify(body)},15000).then(function(r){
     return r.text().then(function(t){ if(!r.ok) throw new Error('HTTP '+r.status+' '+(t||'').slice(0,180)); return true; });
+  }).catch(function(e){
+    if(hasConflict && body && body[conflictCol]!=null && /409/.test(e.message||'')){
+      var f=conflictCol+'=eq.'+encodeURIComponent(String(body[conflictCol]));
+      return sbPatchByFilter(table,f,body).then(function(r2){ if(r2!==null) return true; throw e; });
+    }
+    throw e;
   });
 }
 function sbPushPaid(p){
@@ -4130,7 +4159,7 @@ function sbPushPaid(p){
   var q={feature:p.feature,price:p.price,phone:p.phone,receipt:p.receipt,status:p.status,ad_id:p.adId||null,local_user_id:p.userId,local_paid_id:p.id,sponsor_section:p.sponsorSection||null};
   if(p.expiresAt) q.expires_at=new Date(p.expiresAt).toISOString(); /* تعديل A2 — تاريخ الانتهاء: جهاز جديد يشتق الباقة منه */
   if(receiptForCloud) q.receipt_img=receiptForCloud;
-  if(sbIsUuid(p.userId)) q.user_id=p.userId;
+  var _ou=sbOwnerUserId(p.userId); if(_ou) q.user_id=_ou;
   /* الإرسال بـ return=minimal وبأفضل جلسة متاحة: return=representation كان بيخلي RETURNING
      يتصدم بسياسة قراءة paid_orders (لصاحب الطلب بس) فيترفض الإدخال كله رغم إن الإدخال نفسه مسموح —
      فنفس الطلب وصورته ما كانوش بيوصلوا السحابة أبداً. */
@@ -4140,7 +4169,7 @@ function sbPushPaid(p){
     /* الحمولة الأساسية بديل ما قبل الـ SQL: من غير local_paid_id ومن غير on_conflict خالص */
     var b={feature:p.feature,price:p.price,phone:p.phone,receipt:p.receipt,status:p.status,local_user_id:p.userId,ad_id:p.adId||null,sponsor_section:p.sponsorSection||null};
     if(receiptForCloud) b.receipt_img=receiptForCloud;
-    if(sbIsUuid(p.userId)) b.user_id=p.userId;
+    if(_ou) b.user_id=_ou;
     /* تعديل Q: الإدخال البديل من غير local_paid_id كان بيعمل طلب مدفوع مكرر عند
        إعادة الدفع (تغيير حالة مثلاً)؛ دلوقتي sbRescuePush — تحديث لنفس الصف أو سكوت. */
     var flt='feature=eq.'+encodeURIComponent(p.feature||'')+'&price=eq.'+encodeURIComponent(String(Number(p.price)||0));
@@ -4740,10 +4769,16 @@ function sbSyncProfile(u){
   var av=avatarUrl(u); if(av && /^https:\/\//.test(av)) full.avatar_url=av;
   var basic={name:u.name, role:u.role, phone:u.phone||null, whatsapp:u.whats||null, center:u.center||null, category:u.cat||null, about:u.about||null};
   function postRow(row){
-    var h={'Content-Type':'application/json','apikey':S.settings.supabaseAnonKey,'Authorization':'Bearer '+token,'Prefer':'return=minimal,resolution=merge-duplicates'};
+    var h={'Content-Type':'application/json','apikey':S.settings.supabaseAnonKey,'Authorization':'Bearer '+token,'Prefer':'return=minimal'};
     var q=(authId && sbIsUuid(authId))? '?on_conflict=id' : '';
     if(authId && sbIsUuid(authId)) row.id=authId;
-    return fetchWithTimeout(sbBase()+'/rest/v1/profiles'+q,{method:'POST',headers:h,body:JSON.stringify(row)},12000).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return true; });
+    return fetchWithTimeout(sbBase()+'/rest/v1/profiles'+q,{method:'POST',headers:h,body:JSON.stringify(row)},12000).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return true; }).catch(function(e){
+      /* من غير resolution الطلب إدخال عادي: لو الملف موجود (نفس id الجلسة) بيرجّع 409،
+         فبنحدّثه بـ PATCH على id بدل ما نرمي الخطأ وننزل للحمولة الأساسية اللي هتفشل
+         بنفس التعارض. أي خطأ تاني بيترمي زي قبل كده عشان بديل basic يشتغل. */
+      if(authId && sbIsUuid(authId) && /409/.test(e.message||'')){ return sbPatchById('profiles', authId, row).then(function(r2){ if(r2===null) throw e; return true; }); }
+      throw e;
+    });
   }
   return postRow(full).catch(function(){ return postRow(basic); }).then(function(){ S.settings.supabaseLastSync=dbNow(); }).catch(function(){ /* محفوظ محلياً وهيتزامن لاحقاً */ });
 }
@@ -5118,10 +5153,12 @@ function fpSendEmailOtp(isResend){
       var c=$('fpCode'); if(c){ c.value=''; c.focus(); }
     } else {
       /* إصلاح (G): لو Supabase قال إن الإيميل مش مربوط بأي حساب، نعرض نفس
-         رسالة «مش مربوط» القديمة — ومفيش رمز بيتبعت. أي خطأ تاني يتعرض زي ما هو. */
+         رسالة «مش مربوط» القديمة — ومفيش رمز بيتبعت. أي خطأ تاني يتعرض زي ما هو.
+         ملحوظة: مع create_user:false الإيميل المجهول بيرجّع «Signups not allowed
+         for otp» مش «user not found» — فبنطابق العبارتين. */
       var _eb=res.body||{};
       var _et=String(_eb.error_description||_eb.msg||_eb.message||_eb.error||'').toLowerCase();
-      if(_eb.error_code==='user_not_found' || _et.indexOf('user not found')!==-1) fpMsg(isResend? 'fpMsg2':'fpMsg1', FP_NOT_LINKED);
+      if(_eb.error_code==='user_not_found' || _et.indexOf('user not found')!==-1 || _et.indexOf('signups not allowed')!==-1) fpMsg(isResend? 'fpMsg2':'fpMsg1', FP_NOT_LINKED);
       else fpMsg(isResend? 'fpMsg2':'fpMsg1', sbAuthErrText(res));
     }
   }).catch(function(){ if(btn) btn.disabled=false; fpMsg(isResend? 'fpMsg2':'fpMsg1','الاتصال بـ Supabase فشل — جرّب تاني كمان شوية'); });
