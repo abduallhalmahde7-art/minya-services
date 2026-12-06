@@ -672,7 +672,7 @@ function coverHtml(ad, cls){ var c=catOf(ad.cat); var img=safeImgUrl(ad.img);
    الجلسة تضيع، وشاشة الترحيب ترجع، والطلب يرجع «جديد — 0 عروض» وباسم صاحب مختلف.
    دلوقتي بنحفظ لقطة كاملة من الحالة على الجهاز نفسه وبنسترجعها قبل أي رسم، والمزامنة مع Supabase شغالة زي ما هي فوقها. */
 var STATE_KEY='minyaStateV3';
-var STATE_FIELDS=['categories','centers','packages','users','ads','requests','paidOrders','reports','notifs','reviews','convos','reqComments','alerts','staff','favs','following','favHistory','myPackages','adminLog'];
+var STATE_FIELDS=['categories','centers','packages','users','ads','requests','paidOrders','reports','notifs','reviews','convos','reqComments','alerts','staff','favs','recent','following','favHistory','myPackages','adminLog'];
 function stateSnapshot(){
   var snap={v:3, user:S.user, adminAuthed:false, memberAuthEmail:S.memberAuthEmail||'', settings:S.settings, welcomeSeen:false};
   STATE_FIELDS.forEach(function(k){ snap[k]=S[k]; });
@@ -931,8 +931,9 @@ function addReview(adId){
   var txt=$('revText').value.trim(); if(!txt){ toast('اكتب تعليقك أولاً'); return; }
   var st=parseInt($('revStars').value,10);
   if(!S.reviews[adId]) S.reviews[adId]=[];
-  S.reviews[adId].unshift({by:userOf(S.user).name, stars:st, text:txt, date:'الآن'});
-  if(typeof sbPushReview==='function') sbPushReview(adId, st, txt);
+  var newRev={id:'rv'+Date.now(), by:userOf(S.user).name, stars:st, text:txt, date:'الآن'};
+  S.reviews[adId].unshift(newRev);
+  if(typeof sbPushReview==='function') sbPushReview(adId, st, txt, newRev.id);
   var a=adOf(adId); a.rating=Math.round((((a.rating||0)*a.ratingCount)+st)/(a.ratingCount+1)*10)/10; a.ratingCount++;
   toast('شكراً — اتنشر تقييمك'); openAd(adId, true);
 }
@@ -1064,11 +1065,14 @@ function offerAction(rid, oid, act){
     notify('fa-handshake','قبلت عرض سعر','قبلت عرض '+userOf(o.userId).name+' بـ '+fmt(o.price)+' جنيه — الطلب الآن جارٍ تنفيذه.'); toast('تم قبول العرض — الطلب جارٍ تنفيذه'); }
   if(act==='reject'){ o.status='rejected'; toast('تم رفض العرض'); }
   if(act==='negotiate'){ o.status='negotiating'; r.chat.push({from:S.user, text:'شكراً على عرضك. هل السعر قابل للتفاوض؟ الميزانية عندي '+fmt(r.budget)+' جنيه.', date:'الآن'}); toast('بدأ التفاوض — كمل في المحادثة'); }
+  /* دفع حالة العرض الجديدة للسحابة (upsert على local_offer_id) — والقبول بيغيّر حالة الطلب كمان فبتتدفع معاه */
+  if(o && typeof sbPushOffer==='function') sbPushOffer(o, r);
+  if(act==='accept' && r && typeof sbPushRequest==='function') sbPushRequest(r);
   openRequest(rid);
 }
 function reqFlow(rid, to){
   var r=reqOf(rid);
-  if(to==='closed'){ r.status='closed'; toast('اتقفل الطلب'); go('requests'); return; }
+  if(to==='closed'){ r.status='closed'; if(r && typeof sbPushRequest==='function') sbPushRequest(r); toast('اتقفل الطلب'); go('requests'); return; }
   if(to==='done'){ openRateRequest(rid); }
 }
 </script>
@@ -1191,6 +1195,7 @@ function openRateRequest(rid){
 }
 function submitRate(rid){
   var r=reqOf(rid); r.status='done';
+  if(r && typeof sbPushRequest==='function') sbPushRequest(r);
   r.rating={stars:parseInt($('rrStars').value,10), text:$('rrText').value.trim()||'تم الشغل بنجاح.'};
   closeModal(); toast('مبروك — اكتمل الطلب واتنشر تقييمك'); openRequest(rid);
 }
@@ -1369,7 +1374,11 @@ function saveAdminSetup(){
   if(a!==b){ toast('تأكيد كلمة المرور مش مطابق'); return; }
   S.settings.adminPass=a; S.adminAuthed=true; adminLog('تعيين كلمة مرور الأدمن عند أول إعداد'); closeModal(); go('admin'); renderAdmin('stats'); toast('اتعيّنت كلمة المرور — أهلاً بيك في لوحة التحكم');
 }
-function adminLog(text){ S.adminLog.unshift({text:text, date:'الآن'}); }
+function adminLog(text){ S.adminLog.unshift({text:text, date:'الآن'});
+  /* تعديل C — دفع سجل قرارات الأدمن للسحابة (جدول admin_log) best-effort: محروس بـ sbEnabled
+     وصامت تماماً عند أي فشل (الجدول لسه مش موجود لحد ما يتشغّل SQL تعديل D) — ما بيوقفش أي تدفق */
+  try{ if(typeof sbEnabled==='function' && typeof sbReqMin==='function' && sbEnabled()){ var _alp=sbReqMin('admin_log',{local_user_id:S.user||'', action:String(text||'').slice(0,300), details:''}); if(_alp && _alp.catch) _alp.catch(function(){}); } }catch(e){}
+}
 </script>
 
 <script>
@@ -1467,7 +1476,7 @@ function adminRequests(){
     +(r.status!=='closed'? '<button class="mini btn-line" onclick="adminCloseReq(\''+r.id+'\')">إغلاق</button>':'')
     +'<button class="mini btn-red" onclick="delReq(\''+r.id+'\')"><i class="fa-solid fa-trash"></i> حذف</button></div></div>'; }).join('');
 }
-function adminCloseReq(id){ var r=reqOf(id); r.status='closed'; adminLog('إغلاق طلب: '+r.title); renderAdmin('requests'); }
+function adminCloseReq(id){ var r=reqOf(id); r.status='closed'; if(r && typeof sbPushRequest==='function') sbPushRequest(r); adminLog('إغلاق طلب: '+r.title); renderAdmin('requests'); }
 function delReq(id){ var r=reqOf(id); S.requests=S.requests.filter(function(x){return x.id!==id;}); adminLog('حذف طلب: '+(r? r.title: id)); toast('اتحذف الطلب'); renderAdmin('requests'); }
 function adminPaid(){
   var list=S.paidOrders;
@@ -1514,7 +1523,7 @@ function adminReports(){
     +(r.status==='open'? '<div class="acts"><button class="mini btn-green" onclick="closeReport(\''+r.id+'\',\'تمت المراجعة ولا توجد مخالفة\')">مراجعة — لا مخالفة</button><button class="mini btn-red" onclick="closeReport(\''+r.id+'\',\'تم اتخاذ إجراء ضد المحتوى\')">اتخاذ إجراء وقفل</button></div>':'<div class="small">النتيجة: '+esc(r.result||'')+'</div>')
     +'</div>'; }).join('');
 }
-function closeReport(id, result){ var r=S.reports.filter(function(x){return x.id===id;})[0]; r.status='closed'; r.result=result; adminLog('قفل بلاغ على «'+r.target+'» — '+result); renderAdmin('reports'); }
+function closeReport(id, result){ var r=S.reports.filter(function(x){return x.id===id;})[0]; r.status='closed'; r.result=result; if(r && typeof sbPushReport==='function') sbPushReport(r); adminLog('قفل بلاغ على «'+r.target+'» — '+result); renderAdmin('reports'); }
 /* الأقسام والفروع */
 function adminCats(){
   return '<p class="small">أضف وعدّل واحذف الأقسام وفروعها — التعديل يظهر فوراً في الواجهة.</p>'
@@ -2189,13 +2198,17 @@ function sbReq(table, method, body, query){
   if(body) opts.body=JSON.stringify(body);
   return fetchWithTimeout(url, opts, 12000).then(function(r){ return r.text().then(function(t){ var j=null; try{ j=t?JSON.parse(t):null; }catch(e){} if(!r.ok) throw new Error('HTTP '+r.status+' '+(t||'').slice(0,180)); return j; }); });
 }
-function sbReqMin(table, body){
+function sbReqMin(table, body, conflictCol){
   /* POST بـ return=minimal: ضروري للصفوف اللي سياسة القراءة مش هتسمح لـ anon يقرأها بعد الإدخال
      (زي إعلان pending — سياسة قراءة ads للمعتمد بس)، لأن return=representation بيخلي RETURNING
      يعدي على سياسة القراءة ويرجع 42501 رغم إن سياسة الإدخال مفتوحة. اتأكد حياً: نفس الصف
-     بـ representation رجّع 401/42501 وبـ minimal رجّع 201 واتحفظ. */
-  var url=sbBase()+'/rest/v1/'+table;
-  var opts={method:'POST', headers:sbHeaders({'Prefer':'return=minimal'}), body:JSON.stringify(body)};
+     بـ representation رجّع 401/42501 وبـ minimal رجّع 201 واتحفظ.
+     conflictCol اختياري: لو اتمرّر اسم عمود فريد (local_*_id) بيتحوّل الطلب لـ upsert
+     (on_conflict + merge-duplicates) فإعادة دفع نفس الصف تحدّثه بدل ما تكرّره.
+     ولو غاب بيبقى السلوك مطابق لليوم تماماً (إدخال عادي بـ return=minimal). */
+  var hasConflict=(typeof conflictCol==='string' && conflictCol);
+  var url=sbBase()+'/rest/v1/'+table+(hasConflict? ('?on_conflict='+conflictCol):'');
+  var opts={method:'POST', headers:sbHeaders({'Prefer': hasConflict? 'return=minimal,resolution=merge-duplicates':'return=minimal'}), body:JSON.stringify(body)};
   return fetchWithTimeout(url, opts, 12000).then(function(r){ return r.text().then(function(t){ if(!r.ok) throw new Error('HTTP '+r.status+' '+(t||'').slice(0,180)); return true; }); });
 }
 var SB_TABLES=['profiles','ads','requests','offers','messages','paid_orders','reviews','reports','app_settings'];
@@ -2239,12 +2252,24 @@ function sbSyncNow(silent){
   /* أمان وخصوصية المحادثات الخاصة: جلب messages بيطلب بس الصفوف اللي المستخدم الحالي طرف فيها (هو المرسل أو الطرف التاني) — صفوف محادثات ناس تانية مش بتتطلب من السيرفر أصلاً. ولو أعمدة المحادثة لسه مش موجودة في الجدول (المالك لسه ما شغّلش الـ ALTER) بنرجع لفلتر المرسل بس — من غير ما نفتح الجلب على الكل أبداً */
   var meQ=encodeURIComponent(S.user);
   var msgsQ=sbReq('messages','GET',null,'select=*&order=created_at.asc&limit=200&or=(local_sender_id.eq.'+meQ+',local_peer_id.eq.'+meQ+')').catch(function(e){ return sbReq('messages','GET',null,'select=*&order=created_at.asc&limit=200&local_sender_id=eq.'+meQ).catch(function(e2){ return null; }); });
+  /* تعديل B — السحب: جلب التعليقات/التقييمات والملفات الشخصية جنب الجلب الأساسي،
+     بنداءين منفصلين best-effort — فشل أي سحب فيهم ما بيأثرش على باقي المزامنة أبداً */
+  try{ var _plRev=sbPullReviews(); if(_plRev && _plRev.then) _plRev.then(function(n){ if(n){ try{ renderHome(); }catch(e){} } }, function(){}); }catch(e){}
+  try{ var _plPro=sbPullProfiles(); if(_plPro && _plPro.catch) _plPro.catch(function(){}); }catch(e){}
+  /* تعديل C — سحوبات إضافية best-effort بنفس نمط تعديل B: المفضلة والبحث المحفوظ/الأخير
+     والإعلانات المحلية — فشل أي سحب فيهم صامت تماماً وما بيأثرش على باقي المزامنة أبداً */
+  try{ var _plFav=sbPullFavs(); if(_plFav && _plFav.catch) _plFav.catch(function(){}); }catch(e){}
+  try{ var _plSch=sbPullSearches(); if(_plSch && _plSch.catch) _plSch.catch(function(){}); }catch(e){}
+  try{ var _plLAd=sbPullLocalAds(); if(_plLAd && _plLAd.catch) _plLAd.catch(function(){}); }catch(e){}
   Promise.all([
     sbReq('ads','GET',null,'select=*&order=created_at.desc&limit=100').catch(function(e){ syncErrs.push('ads: '+e.message); return null; }),
     sbReq('requests','GET',null,'select=*&order=created_at.desc&limit=100').catch(function(e){ syncErrs.push('requests: '+e.message); return null; }),
     sbReq('app_settings','GET',null,'select=*&limit=20').catch(function(e){ syncErrs.push('app_settings: '+e.message); return null; }),
     sbReq('offers','GET',null,'select=*&order=created_at.asc&limit=200').catch(function(e){ return null; }),
-    msgsQ
+    msgsQ,
+    /* تعديل C — سحب الإشعارات: جدول notifications لسه مش موجود حياً (SQL تعديل D)،
+       فالـ catch هنا بيرجع null بصمت تام — السحب الفاشل ما بيكسرش sbSyncNow أبداً */
+    sbReq('notifications','GET',null,'select=*&order=created_at.desc&limit=100').catch(function(e){ return null; })
   ]).then(function(res){
     if(res[0]===null && res[1]===null && res[2]===null && syncErrs.length){
       dbLogAdd('مزامنة فشلت — كل الجلب اترفض. أول خطأ حرفياً: '+syncErrs[0]+(/42501|permission denied/i.test(syncErrs[0])? ' — الحل: شغّل كود إصلاح الصلاحيات (GRANT) في SQL Editor وبعدين اعمل فحص شامل (لازم 9/9) وجرّب المزامنة تاني':''));
@@ -2253,6 +2278,44 @@ function sbSyncNow(silent){
       return;
     }
     var ads=res[0], reqs=res[1];
+    /* تعديل C — تطبيق إعدادات السحابة: صف app_settings اللي key==='main' وقيمته كائن —
+       بنطبّق مفاتيحه المعروفة بس (أي مفتاح موجود أصلاً في افتراضيات S.settings زي ticker
+       و prices و homeAdTitle و homeAdText و appName، + centers على S.centers)، وأي مفتاح
+       غير معروف بيتمسك. الكتابة على app_settings تفضل للأدمن بس (sbPushSettings زي ما هو) */
+    if(Array.isArray(res[2])){
+      try{
+        var srow=null;
+        res[2].forEach(function(r){ if(r && r.key==='main' && r.value && typeof r.value==='object' && !Array.isArray(r.value)) srow=r; });
+        if(srow){
+          var sv=srow.value, sApplied=false, sk;
+          for(sk in sv){ if(Object.prototype.hasOwnProperty.call(sv,sk) && sk!=='centers' && Object.prototype.hasOwnProperty.call(S.settings,sk)){ S.settings[sk]=sv[sk]; sApplied=true; } }
+          if(Array.isArray(sv.centers) && sv.centers.length){ S.centers=sv.centers; sApplied=true; }
+          if(sApplied){ try{ persistStateNow(); }catch(e){} }
+        }
+      }catch(e){}
+    }
+    /* تعديل C — دمج الإشعارات المسحوبة في S.notifs بلا تكرار (بمعرّف السيرفر local_notif_id
+       أو id، وإلا بالعنوان+النص+التاريخ). بناخد بس إشعارات المستخدم الحالي أو العامة —
+       إشعارات أعضاء تانيين ما بتتدمجش أصلاً. غياب الجدول = res[5] null = تخطي صامت */
+    if(Array.isArray(res[5])){
+      try{
+        var nAdded=0;
+        res[5].forEach(function(r){
+          if(!r || !r.title) return;
+          if(r.local_user_id && r.local_user_id!==S.user) return;
+          var rDate=r.created_at? String(r.created_at).slice(0,10) : 'الآن';
+          var dup=S.notifs.some(function(n){
+            if(r.local_notif_id && n.id===r.local_notif_id) return true;
+            if(r.id && n.id===r.id) return true;
+            return n.title===r.title && n.text===(r.body||'') && n.date===rDate;
+          });
+          if(dup) return;
+          S.notifs.push({id:r.local_notif_id||('srv-'+r.id), icon:r.icon||'fa-bell', title:r.title, text:r.body||'', date:rDate, read:false, forUser:r.local_user_id||S.user, targetType:r.target_type||'none', targetId:r.target_id||''});
+          nAdded++;
+        });
+        if(nAdded){ try{ persistStateNow(); }catch(e){} try{ renderNotifDot(); }catch(e){} }
+      }catch(e){}
+    }
     var merged=0;
     if(Array.isArray(ads)&&ads.length){ var ids={}; S.ads.forEach(function(a){ ids[a.id]=a; }); ads.forEach(function(r){ var ma=sbMapAd(r); if(isDemoAd(ma)) return; if(ids[r.id]){ if(ma.status && ids[r.id].status!==ma.status && ids[r.id].status!=='expired') ids[r.id].status=ma.status; return; } if(S.ads.some(function(a){ return a.title===ma.title; })) return; S.ads.unshift(ma); merged++; }); }
     if(Array.isArray(reqs)&&reqs.length){ var rids={}; S.requests.forEach(function(a){ rids[a.id]=a; }); reqs.forEach(function(r){ var mr=sbMapReq(r); if(isDemoReq(mr)) return; if(rids[r.id]){ if(mr.status && rids[r.id].status==='new' && mr.status!=='new') rids[r.id].status=mr.status; return; } if(S.requests.some(function(a){ return a.title===mr.title && a.center===mr.center; })) return; S.requests.unshift(mr); merged++; }); }
@@ -2294,24 +2357,292 @@ function sbPushSettings(){
   var payload={appName:S.settings.appName,ticker:S.settings.ticker,homeAdTitle:S.settings.homeAdTitle,homeAdText:S.settings.homeAdText,prices:S.settings.prices,centers:S.centers};
   sbReq('app_settings','POST',{key:'main',value:payload},null).then(function(){ S.settings.supabaseLastSync=dbNow(); dbLogAdd('اتحفظت إعدادات التطبيق في app_settings بالسحابة'); toast('اتحفظت الإعدادات في Supabase'); }).catch(function(e){ toast('حفظ الإعدادات بمفتاح anon مقفول للأمان — الإعدادات بتتحفظ للأدمن من لوحة Supabase أو بجلسة أدمن مسجلة'); dbLogAdd('حفظ إعدادات سحابية بمفتاح anon اترفض كما هو مقصود أمنياً: '+e.message); });
 }
-function sbPush(table, payload){ if(!sbEnabled()) return Promise.resolve(null); return sbReqMin(table,payload).then(function(r){ S.settings.supabaseLastSync=dbNow(); return r; }).catch(function(e){ dbLogAdd('دفع لـ '+table+' فشل واتحفظ محلياً: '+e.message); return null; }); }
+function sbPush(table, payload, conflictCol){ if(!sbEnabled()) return Promise.resolve(null); return sbReqMin(table,payload,conflictCol).then(function(r){ S.settings.supabaseLastSync=dbNow(); return r; }).catch(function(e){ dbLogAdd('دفع لـ '+table+' فشل واتحفظ محلياً: '+e.message); return null; }); }
 function sbIsUuid(v){ return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v||'')); }
 function sbPushAd(a){ var p={title:a.title,category:a.cat,sub_category:a.sub,center:a.center,price:a.price,price_note:a.priceNote,description:a.desc,featured:!!a.featured,status:a.status}; if(sbIsUuid(a.userId)) p.user_id=a.userId;
-  /* lat/lng بتتبعت لو موجودة — ولو الدفع فشل (مثلاً عمودا lat/lng لسه مش موجودين في الجدول) بنعيد المحاولة من غيرهم عشان المزامنة ما تتعطلش أبداً */
-  if(a.lat!=null && a.lng!=null && isFinite(a.lat) && isFinite(a.lng)){ var wp={}; for(var k in p) wp[k]=p[k]; wp.lat=Number(a.lat); wp.lng=Number(a.lng); return sbPush('ads',wp).then(function(r){ return (r===null && sbEnabled())? sbPush('ads',p) : r; }); }
-  return sbPush('ads',p); }
+  /* المحاولة الأولى دايماً بـ local_ad_id (+ lat/lng لو موجودة) كـ upsert على local_ad_id:
+     إعادة دفع نفس الإعلان (تغيير حالة مثلاً) بتحدّث الصف الموجود بدل ما تكرّره.
+     ولو الدفع فشل (مثلاً عمود local_ad_id أو فهرسه الفريد أو عمودا lat/lng لسه مش موجودين
+     في الجدول) بنعيد المحاولة بالحمولة الأساسية من غيرهم عشان المزامنة ما تتعطلش أبداً */
+  var wp={}; for(var k in p) wp[k]=p[k]; wp.local_ad_id=a.id;
+  if(a.lat!=null && a.lng!=null && isFinite(a.lat) && isFinite(a.lng)){ wp.lat=Number(a.lat); wp.lng=Number(a.lng); }
+  return sbPush('ads',wp,'local_ad_id').then(function(r){ return (r===null && sbEnabled())? sbPush('ads',p) : r; }); }
 function sbPushRequest(r){ var p={title:r.title,category:r.cat,center:r.center,budget:r.budget,description:r.desc,status:r.status}; if(sbIsUuid(r.userId)) p.user_id=r.userId;
-  if(r.lat!=null && r.lng!=null && isFinite(r.lat) && isFinite(r.lng)){ var wp={}; for(var k in p) wp[k]=p[k]; wp.lat=Number(r.lat); wp.lng=Number(r.lng); return sbPush('requests',wp).then(function(res){ return (res===null && sbEnabled())? sbPush('requests',p) : res; }); }
-  return sbPush('requests',p); }
+  /* نفس نمط الإعلان: المحاولة الأولى بـ local_request_id (+ lat/lng لو موجودة) كـ upsert،
+     وإعادة المحاولة بالحمولة الأساسية لو أعمدة/فهرس local_request_id لسه مش موجودة */
+  var wp={}; for(var k in p) wp[k]=p[k]; wp.local_request_id=r.id;
+  if(r.lat!=null && r.lng!=null && isFinite(r.lat) && isFinite(r.lng)){ wp.lat=Number(r.lat); wp.lng=Number(r.lng); }
+  return sbPush('requests',wp,'local_request_id').then(function(res){ return (res===null && sbEnabled())? sbPush('requests',p) : res; }); }
 function sbPushPaid(p){ var q={feature:p.feature,price:p.price,phone:p.phone,receipt:p.receipt,status:p.status}; if(sbIsUuid(p.userId)) q.user_id=p.userId; return sbPush('paid_orders',q); }
-function sbPushOffer(o, req){ var p={price:o.price,duration:o.days,message:o.msg,status:o.status||'pending'}; if(sbIsUuid(o.userId)) p.user_id=o.userId; if(req&&sbIsUuid(req.id)) p.request_id=req.id; p.local_offer_id=o.id; p.local_request_id=req?req.id:null; p.local_user_id=o.userId; return sbPush('offers',p); }
+function sbPushOffer(o, req){ var p={price:o.price,duration:o.days,message:o.msg,status:o.status||'pending'}; if(sbIsUuid(o.userId)) p.user_id=o.userId; if(req&&sbIsUuid(req.id)) p.request_id=req.id; p.local_offer_id=o.id; p.local_request_id=req?req.id:null; p.local_user_id=o.userId;
+  /* المحاولة الأولى بالحمولة الكاملة كـ upsert على local_offer_id (تغيير حالة العرض بيحدّث
+     نفس الصف)؛ ولو فشلت (فهرس local_offer_id الفريد لسه مش موجود) بنعيد المحاولة بحمولة
+     من غير أي حقول محلية عشان العرض ما يضيعش */
+  return sbPush('offers',p,'local_offer_id').then(function(r){ if(r!==null || !sbEnabled()) return r; var b={price:o.price,duration:o.days,message:o.msg,status:o.status||'pending'}; if(req&&sbIsUuid(req.id)) b.request_id=req.id; return sbPush('offers',b); }); }
 function sbPushMessage(reqId, bodyText, extra){ var p={body:bodyText}; if(sbIsUuid(reqId)) p.request_id=reqId; p.local_request_id=reqId; p.local_sender_id=S.user;
   /* حقول المحادثة الخاصة (local_convo_id/local_ad_id/local_peer_id) اختيارية: لو الدفع بيها فشل (الأعمدة لسه مش موجودة في جدول messages) بنعيد المحاولة من غيرها عشان المزامنة ما تتعطلش أبداً — نفس نمط إعادة محاولة lat/lng في sbPushAd */
   if(extra && (extra.convoId||extra.adId||extra.peerId)){ var wp={}; for(var k in p) wp[k]=p[k]; if(extra.convoId) wp.local_convo_id=extra.convoId; if(extra.adId) wp.local_ad_id=extra.adId; if(extra.peerId) wp.local_peer_id=extra.peerId; return sbPush('messages',wp).then(function(r){ return (r===null && sbEnabled())? sbPush('messages',p) : r; }); }
   return sbPush('messages',p); }
-function sbPushComment(targetType, targetId, text){ var p={target_type:targetType, target_id:String(targetId), stars:null, body:text}; p.local_user_id=S.user; return sbPush('reviews',p); }
-function sbPushReview(targetId, stars, bodyText){ var p={target_type:'ad',target_id:String(targetId),stars:stars,body:bodyText}; p.local_user_id=S.user; return sbPush('reviews',p); }
-function sbPushReport(rep){ return sbPush('reports',{target:rep.target,reporter:rep.by,reason:rep.reason,status:rep.status||'open'}); }
+function sbPushComment(targetType, targetId, text, localReviewId){ var p={target_type:targetType, target_id:String(targetId), stars:null, body:text}; p.local_user_id=S.user;
+  /* لو موقع الإنشاء مرّر معرّف التعليق المحلي: المحاولة الأولى بيه كـ upsert على
+     local_review_id، وإعادة المحاولة من غيره لو العمود/الفهرس لسه مش موجود */
+  if(localReviewId){ var wp={}; for(var k in p) wp[k]=p[k]; wp.local_review_id=localReviewId; return sbPush('reviews',wp,'local_review_id').then(function(r){ return (r===null && sbEnabled())? sbPush('reviews',p) : r; }); }
+  return sbPush('reviews',p); }
+function sbPushReview(targetId, stars, bodyText, localReviewId){ var p={target_type:'ad',target_id:String(targetId),stars:stars,body:bodyText}; p.local_user_id=S.user;
+  if(localReviewId){ var wp={}; for(var k in p) wp[k]=p[k]; wp.local_review_id=localReviewId; return sbPush('reviews',wp,'local_review_id').then(function(r){ return (r===null && sbEnabled())? sbPush('reviews',p) : r; }); }
+  return sbPush('reviews',p); }
+function sbPushReport(rep){ var p={target:rep.target,reporter:rep.by,reason:rep.reason,status:rep.status||'open'};
+  /* المحاولة الأولى بـ local_report_id كـ upsert (إغلاق البلاغ بيحدّث نفس الصف)،
+     وإعادة المحاولة من غيره لو العمود/الفهرس لسه مش موجود */
+  if(rep && rep.id){ var wp={}; for(var k in p) wp[k]=p[k]; wp.local_report_id=rep.id; return sbPush('reports',wp,'local_report_id').then(function(r){ return (r===null && sbEnabled())? sbPush('reports',p) : r; }); }
+  return sbPush('reports',p); }
+/* ================= تعديل B — السحب: التعليقات/التقييمات والملفات الشخصية =================
+   لحد دلوقتي التعليقات والملفات كانت بتتدفع بس (sbPushComment/sbPushReview/sbSyncProfile)،
+   فجهاز جديد ما كانش بيشوف تعليقات/تقييمات الأعضاء التانيين ولا يقدر يستعيد قايمة الأعضاء.
+   الدالتان دول بيجلبوا الصفوف من السيرفر ويدمجوها محلياً من غير حذف ولا تكرار،
+   وكل أخطائهم best-effort صامتة (catch بيرجع null) عشان المزامنة ما تتعطلش أبداً. */
+/* مستخدمو البذرة التسعة اللي في الحالة الافتراضية (u1..u7 و me و guest) — دول بيانات
+   المعاينة المحلية، والسحب ما بيعدّلهمش أبداً مهما كان صف السيرفر المطابق */
+var SB_SEED_USER_IDS={u1:1,u2:1,u3:1,u4:1,u5:1,u6:1,u7:1,me:1,guest:1};
+function sbIsSeedUser(u){ return !!u && Object.prototype.hasOwnProperty.call(SB_SEED_USER_IDS, String(u.id)); }
+function sbPulledAuthorName(localUserId){
+  if(!localUserId) return '';
+  for(var i=0;i<S.users.length;i++){ if(S.users[i].id===localUserId) return S.users[i].name||''; }
+  return '';
+}
+function sbMapPulledReview(r){
+  /* تحويل صف reviews من السيرفر للشكل المحلي: by هو اسم صاحب التعليق (بيتحل من
+     local_user_id لو العضو معروف محلياً، وإلا بيبقى المعرّف نفسه)، و text هي نفس body
+     عشان شاشات العرض الحالية اللي بتقرأ text تشتغل من غير أي تغيير */
+  var st=(r.stars!=null && isFinite(Number(r.stars)))? Number(r.stars) : 0;
+  return { id:r.id, targetType:r.target_type||'ad', targetId:String(r.target_id||''), stars:st,
+    body:r.body||'', text:r.body||'', by:sbPulledAuthorName(r.local_user_id)||r.local_user_id||'', byId:r.local_user_id||'',
+    date:r.created_at? String(r.created_at).slice(0,10) : 'الآن', commentOnly: !(st>0) };
+}
+function sbReviewRowExists(list, r){
+  /* منع التكرار: المطابقة أولاً بمعرّف صف السيرفر لو موجود محلياً، وبعدين بالمعرّف المحلي
+     اللي الصف اتدفع بيه أصلاً (local_review_id)، وبعدين بالمفتاح (الهدف ضمن القايمة نفسها
+     + النص + صاحب التعليق من local_user_id) */
+  var body=(r.body||''), au=(r.local_user_id||''), auName=sbPulledAuthorName(au);
+  for(var i=0;i<list.length;i++){ var e=list[i]; if(!e) continue;
+    if(r.id && e.id===r.id) return true;
+    if(r.local_review_id && e.id===r.local_review_id) return true;
+    var eBody=(e.text!=null? e.text : (e.body||''));
+    if(eBody===body){
+      if(e.byId){ if(e.byId===au) return true; }
+      else if(auName){ if(e.by===auName) return true; }
+      else if(e.by===au) return true;
+    }
+  }
+  return false;
+}
+function sbPullReviews(){
+  if(typeof sbEnabled!=='function' || !sbEnabled()) return Promise.resolve(null);
+  return sbReq('reviews','GET',null,'select=*&order=created_at.desc&limit=200').then(function(rows){
+    if(!Array.isArray(rows)) return null;
+    if(!S.reviews) S.reviews={};
+    if(!S.reqComments) S.reqComments={};
+    var added=0;
+    rows.forEach(function(r){
+      if(!r || !r.target_id || r.body==null) return;
+      var tid=String(r.target_id);
+      if(!S.reviews[tid]) S.reviews[tid]=[];
+      if(!sbReviewRowExists(S.reviews[tid], r)){ S.reviews[tid].push(sbMapPulledReview(r)); added++; }
+      if((r.target_type||'')==='request'){
+        if(!S.reqComments[tid]) S.reqComments[tid]=[];
+        if(!sbReviewRowExists(S.reqComments[tid], r)){ S.reqComments[tid].push(sbMapPulledReview(r)); added++; }
+      }
+    });
+    if(added && typeof persistStateNow==='function'){ try{ persistStateNow(); }catch(e){} }
+    return added;
+  }).catch(function(){ return null; });
+}
+function sbPhoneDigits(v){ return String(v||'').replace(/[^0-9]/g,''); }
+function sbPullProfiles(){
+  if(typeof sbEnabled!=='function' || !sbEnabled()) return Promise.resolve(null);
+  return sbReq('profiles','GET',null,'select=*&limit=200').then(function(rows){
+    if(!Array.isArray(rows)) return null;
+    var changed=0;
+    rows.forEach(function(r){
+      if(!r) return;
+      var u=null, i;
+      /* ترتيب المطابقة: (أ) معرّف السيرفر r.id، (ب) local_user_id، (ج) الهاتف —
+         ولو أكتر من مستخدم محلي بيشاركوا نفس الهاتف بناخد أول مطابق له نفس الدور، وإلا أول مطابق */
+      if(r.id){ for(i=0;i<S.users.length;i++){ if(S.users[i].id===r.id){ u=S.users[i]; break; } } }
+      if(!u && r.local_user_id){ for(i=0;i<S.users.length;i++){ if(S.users[i].id===r.local_user_id){ u=S.users[i]; break; } } }
+      if(!u && r.phone){
+        var rd=sbPhoneDigits(r.phone), cands=[];
+        if(rd){ for(i=0;i<S.users.length;i++){ if(S.users[i].phone && sbPhoneDigits(S.users[i].phone)===rd) cands.push(S.users[i]); } }
+        if(cands.length){ for(i=0;i<cands.length;i++){ if(cands[i].role===r.role){ u=cands[i]; break; } } if(!u) u=cands[0]; }
+      }
+      if(u){
+        if(sbIsSeedUser(u)) return; /* مستخدمو البذرة التسعة ما بيتمسّوش أبداً */
+        /* تحديث حقول المستخدم المطابق من صف السيرفر — بالقيم الموجودة فعلاً بس،
+           من غير مسح أي بيانات محلية (قيمة فاضية من السيرفر ما بتصفّرش المحلي) */
+        if(r.name) u.name=r.name;
+        if(r.role) u.role=r.role;
+        if(r.phone) u.phone=r.phone;
+        if(r.whatsapp){ u.whats=r.whatsapp; u.whatsapp=r.whatsapp; }
+        if(r.center) u.center=r.center;
+        if(r.category){ u.cat=r.category; u.category=r.category; }
+        if(r.about) u.about=r.about;
+        if(r.avatar_url) u.avatar=r.avatar_url;
+        changed++;
+      } else if(r.id){
+        /* ملف مش معروف محلياً خالص: بيضاف كمستخدم جديد من صف السيرفر */
+        S.users.push({ id:r.id, name:r.name||'عضو', role:r.role||'client', phone:r.phone||'',
+          whatsapp:r.whatsapp||'', whats:r.whatsapp||'', center:r.center||'المنيا',
+          category:r.category||'', cat:r.category||'', about:r.about||'', avatar:r.avatar_url||'',
+          verified:!!r.verified, gold:!!r.gold, banned:!!r.banned,
+          online:false, joined:r.created_at? String(r.created_at).slice(0,4):'', done:0, follows:0, email:'' });
+        changed++;
+      }
+    });
+    if(changed && typeof persistStateNow==='function'){ try{ persistStateNow(); }catch(e){} }
+    return changed;
+  }).catch(function(){ return null; });
+}
+/* ================= تعديل C — مزامنة البيانات الشخصية والإعلانات المحلية وسجل الأدمن =================
+   الجداول الجديدة (user_favs / saved_searches / local_ads / admin_log — و notifications لسه
+   مش متشغّلة حياً) SQL بتاعها بييجي في تعديل D، فكل دفع/سحب هنا best-effort: محروس بـ
+   sbEnabled()، وأخطاؤه صامتة تماماً (catch بيرجع null)، ولا بيوقف واجهة ولا بيغيّر أي تدفق قائم.
+   الدفعات/السحوبات الخاصة بالمستخدم بتتخطى تماماً لو مفيش مستخدم مسجّل (ضيف). */
+function sbSignedInUser(){ return !!(S.user && S.user!=='guest'); }
+/* ---------- (1) المفضلة — جدول user_favs (local_user_id, ad_id) ---------- */
+function sbPushFav(adId, on){
+  if(typeof sbEnabled!=='function' || !sbEnabled() || !sbSignedInUser()) return Promise.resolve(null);
+  if(on){
+    /* إدخال كـ upsert على (local_user_id, ad_id) — إعادة التفضيل ما بتكررش الصف */
+    return sbReqMin('user_favs',{local_user_id:S.user, ad_id:String(adId)},'local_user_id,ad_id').catch(function(){ return null; });
+  }
+  /* إلغاء التفضيل = حذف الصف من السيرفر */
+  return sbReq('user_favs','DELETE',null,'local_user_id=eq.'+encodeURIComponent(S.user)+'&ad_id=eq.'+encodeURIComponent(String(adId))).catch(function(){ return null; });
+}
+function sbPullFavs(){
+  if(typeof sbEnabled!=='function' || !sbEnabled() || !sbSignedInUser()) return Promise.resolve(null);
+  return sbReq('user_favs','GET',null,'select=*&local_user_id=eq.'+encodeURIComponent(S.user)+'&limit=200').then(function(rows){
+    if(!Array.isArray(rows)) return null;
+    if(!Array.isArray(S.favs)) S.favs=[];
+    var added=0;
+    rows.forEach(function(r){ if(r && r.ad_id!=null && S.favs.indexOf(String(r.ad_id))===-1){ S.favs.push(String(r.ad_id)); added++; } });
+    if(added && typeof persistStateNow==='function'){ try{ persistStateNow(); }catch(e){} }
+    return added;
+  }).catch(function(){ return null; });
+}
+/* ---------- (2) البحث المحفوظ والأخير — جدول saved_searches (local_user_id, query, kind) ---------- */
+function sbPushSearchItem(query, kind){
+  if(typeof sbEnabled!=='function' || !sbEnabled() || !sbSignedInUser()) return Promise.resolve(null);
+  var q=String(query||'').trim(); if(!q) return Promise.resolve(null);
+  return sbReqMin('saved_searches',{local_user_id:S.user, query:q, kind:(kind==='recent'? 'recent':'saved')},'local_user_id,query,kind').catch(function(){ return null; });
+}
+function sbPushSavedSearches(){
+  /* بيتنادى من srchStoreSet لما مفتاح المحفوظة يتكتب: بندفع كل عنصر محفوظ كـ upsert */
+  if(typeof sbEnabled!=='function' || !sbEnabled() || !sbSignedInUser()) return;
+  if(typeof srchSaved!=='function') return;
+  try{ srchSaved().forEach(function(it){ if(it && it.q) sbPushSearchItem(it.q,'saved'); }); }catch(e){}
+}
+function sbPullSearches(){
+  if(typeof sbEnabled!=='function' || !sbEnabled() || !sbSignedInUser()) return Promise.resolve(null);
+  return sbReq('saved_searches','GET',null,'select=*&local_user_id=eq.'+encodeURIComponent(S.user)+'&order=created_at.desc&limit=200').then(function(rows){
+    if(!Array.isArray(rows)) return null;
+    if(typeof srchStoreGet!=='function') return null;
+    /* الدمج في المفتاحين المحليين بلا تكرار — المحفوظ الأول، وبنكتب localStorage مباشرة
+       (مش عبر srchStoreSet) عشان الدمج نفسه ما يعملش دفعات راجعة */
+    var saved=srchStoreGet(SRCH_SAVED_KEY, []); if(!Array.isArray(saved)) saved=[];
+    var recents=srchStoreGet(SRCH_RECENT_KEY, []); if(!Array.isArray(recents)) recents=[];
+    var changed=0;
+    rows.forEach(function(r){
+      if(!r || !r.query) return;
+      var q=String(r.query);
+      if(r.kind==='recent'){
+        if(recents.indexOf(q)===-1){ recents.push(q); changed++; }
+      } else {
+        var dup=saved.some(function(x){ return x && String(x.q)===q; });
+        if(!dup){ saved.push({q:q, count:0, at:r.created_at? Date.parse(r.created_at)||Date.now() : Date.now()}); changed++; }
+      }
+    });
+    if(changed){
+      try{ localStorage.setItem(SRCH_SAVED_KEY, JSON.stringify(saved.slice(0,10))); }catch(e){}
+      try{ localStorage.setItem(SRCH_RECENT_KEY, JSON.stringify(recents.slice(0,10))); }catch(e){}
+    }
+    return changed;
+  }).catch(function(){ return null; });
+}
+/* ---------- (4) الإعلانات المحلية — جدول local_ads ---------- */
+function sbLocalAdPayload(a, withId){
+  var p={title:a.title||'', text:a.text||'', link:a.link||'',
+    image_url:(a.img && /^https:\/\//i.test(a.img))? a.img : null,
+    priority:(a.order!=null? a.order : 99),
+    active:(a.status==='active' && !a.paused),
+    starts_at:a.startsAt? new Date(a.startsAt).toISOString() : null,
+    ends_at:a.expiresAt? new Date(a.expiresAt).toISOString() : null};
+  if(withId) p.local_ad_id=a.id;
+  return p;
+}
+function sbPushLocalAd(ad){
+  if(!ad || typeof sbPush!=='function' || !sbEnabled()) return Promise.resolve(null);
+  /* نفس نمط تعديل A: المحاولة الأولى بـ local_ad_id كـ upsert، وإعادة المحاولة من غيره
+     لو العمود/فهرسه الفريد لسه مش موجود في الجدول — الدفع ما يعطّلش الإعلان المحلي أبداً */
+  return sbPush('local_ads', sbLocalAdPayload(ad, true), 'local_ad_id').then(function(r){ return (r===null && sbEnabled())? sbPush('local_ads', sbLocalAdPayload(ad, false)) : r; });
+}
+function sbPullLocalAds(){
+  if(typeof sbEnabled!=='function' || !sbEnabled()) return Promise.resolve(null);
+  return sbReq('local_ads','GET',null,'select=*&order=created_at.desc&limit=100').then(function(rows){
+    if(!Array.isArray(rows)) return null;
+    if(!Array.isArray(S.localAds)) S.localAds=[];
+    var changed=0;
+    rows.forEach(function(r){
+      if(!r || !r.local_ad_id) return;
+      var ex=null;
+      S.localAds.forEach(function(a){ if(a.id===r.local_ad_id) ex=a; });
+      var stMs=r.starts_at? Date.parse(r.starts_at) : NaN;
+      var enMs=r.ends_at? Date.parse(r.ends_at) : NaN;
+      if(ex){
+        /* السيرفر بيحدّث المطابق — ولا حذف محلي أبداً */
+        if(r.title) ex.title=r.title;
+        if(r.text!=null) ex.text=r.text;
+        if(r.link!=null) ex.link=r.link;
+        if(r.image_url) ex.img=r.image_url;
+        if(r.priority!=null) ex.order=r.priority;
+        if(!isNaN(stMs)) ex.startsAt=stMs;
+        if(!isNaN(enMs)) ex.expiresAt=enMs;
+        changed++;
+      } else {
+        S.localAds.push({id:r.local_ad_id, title:r.title||'إعلان محلي', text:r.text||'', img:r.image_url||'', link:r.link||'', whats:'',
+          userId:'', userName:'الإدارة', orderId:'', order:(r.priority!=null? r.priority:99),
+          paused:(r.active===false), status:'active',
+          startsAt:!isNaN(stMs)? stMs : Date.now(), expiresAt:!isNaN(enMs)? enMs : (Date.now()+30*86400000),
+          views:0, clicks:0, notified2d:false});
+        changed++;
+      }
+    });
+    if(changed && typeof persistStateNow==='function'){ try{ persistStateNow(); }catch(e){} }
+    return changed;
+  }).catch(function(){ return null; });
+}
+/* ---------- (7) سجل الأدمن — سحب ودمج عند فتح تبويب السجل ---------- */
+function sbPullAdminLog(){
+  if(typeof sbEnabled!=='function' || !sbEnabled()) return Promise.resolve(null);
+  return sbReq('admin_log','GET',null,'select=*&order=created_at.desc&limit=200').then(function(rows){
+    if(!Array.isArray(rows)) return null;
+    if(!Array.isArray(S.adminLog)) S.adminLog=[];
+    var added=0;
+    rows.forEach(function(r){
+      if(!r || !r.action) return;
+      var txt=String(r.action)+(r.details? ' — '+String(r.details) : '');
+      var rDate=r.created_at? String(r.created_at).slice(0,10) : 'الآن';
+      var dup=S.adminLog.some(function(l){ return (r.id && l.sbId===r.id) || (l.text===txt && (l.sbId || l.date===rDate)); });
+      if(dup) return;
+      S.adminLog.push({text:txt, date:rDate, sbId:r.id});
+      added++;
+    });
+    if(added){
+      if(typeof persistStateNow==='function'){ try{ persistStateNow(); }catch(e){} }
+      if(typeof adminTab!=='undefined' && adminTab==='log' && S.adminAuthed){ var B=$('adminBody'); if(B) B.innerHTML=adminLogHtml(); }
+    }
+    return added;
+  }).catch(function(){ return null; });
+}
 function sbAutoPing(){
   if(!S.settings.supabaseAutoSync||!sbBase()) return;
   pingSupabase().then(function(){ S.settings.supabaseStatus='online'; S.settings.supabaseLastCheck=dbNow(); var pill=$('dbStatusPill'); if(pill) pill.innerHTML=dbStatusHtml(); }).catch(function(){});
@@ -2459,6 +2790,8 @@ function checkExpiry(){
     }
     if(a.status==='approved' && a.expiresAt && now>a.expiresAt){
       a.status='expired'; changed=true;
+      /* دفع حالة الانتهاء للسحابة (upsert على local_ad_id) عشان ما يفضلش الإعلان ظاهر بحالته القديمة على أجهزة تانية */
+      if(typeof sbPushAd==='function') sbPushAd(a);
       notifyFor(a.userId,'fa-clock','انتهى إعلانك','إعلانك «'+a.title+'» انتهت فترته واتحفظ عندك في حسابك — اضغط الإشعار ده عشان تختار: حذف أو تجديد.','ad-expired',a.id);
     }
   });
@@ -2496,6 +2829,8 @@ function toggleFav(id){
     }
     toast('اتضاف للمفضلة');
   }
+  /* تعديل C — مزامنة المفضلة للسحابة بعد تغيير المصفوفة المحلية (best-effort صامت) */
+  if(typeof sbPushFav==='function'){ try{ sbPushFav(id, S.favs.indexOf(id)>-1); }catch(e){} }
   if(currentView==='home') renderHome(); if(currentView==='favs') renderFavs(); if(currentView==='cat') renderCat(); if(currentView==='ad') openAd(id, true);
 }
 /* ===== المتابعة بإشعار لصاحب الحساب (13) ===== */
@@ -2701,6 +3036,8 @@ function submitPaidOrder2(feature, price){
 function modAd(id, ok){
   var a=adOf(id); if(!a) return;
   a.status= ok? 'approved':'rejected';
+  /* دفع الحالة الجديدة للسحابة (upsert على local_ad_id) عشان أي جهاز تاني يشوف قرار الإدارة */
+  if(typeof sbPushAd==='function') sbPushAd(a);
   if(ok && !a.createdAt){ a.createdAt=Date.now(); }
   if(ok && !a.expiresAt){ a.expiresAt=Date.now()+(S.settings.prices.ordinaryDays||10)*DAYMS; }
   adminLog((ok?'قبول ونشر إعلان: ':'رفض إعلان: ')+a.title);
@@ -2756,11 +3093,16 @@ function offerAction(rid, oid, act){
   if(act==='accept'){ r.offers.forEach(function(x){ x.status= x.id===oid? 'accepted':'rejected'; }); r.status='progress';
     notify('fa-handshake','قبلت عرض سعر','قبلت عرض '+userOf(o.userId).name+' بـ '+fmt(o.price)+' جنيه — الطلب الآن جارٍ تنفيذه.');
     if(o.userId!==S.user) notifyFor(o.userId,'fa-circle-check','اتقبل عرضك', 'صاحب طلب «'+r.title+'» قبل عرضك بـ '+fmt(o.price)+' جنيه — الطلب بقى جارٍ تنفيذه. اضغط هنا لفتحه.','request',rid);
+    /* دفع حالة العرض المقبول وحالة الطلب (جارٍ التنفيذ) للسحابة — upsert بيحدّث نفس الصفوف */
+    if(typeof sbPushOffer==='function') sbPushOffer(o, r);
+    if(r && typeof sbPushRequest==='function') sbPushRequest(r);
     toast('تم قبول العرض — الطلب جارٍ تنفيذه'); }
   if(act==='reject'){ o.status='rejected';
+    if(typeof sbPushOffer==='function') sbPushOffer(o, r);
     if(o.userId!==S.user) notifyFor(o.userId,'fa-circle-xmark','اترفض عرضك','عرضك على طلب «'+r.title+'» اترفض من صاحب الطلب.','request',rid);
     toast('تم رفض العرض'); }
   if(act==='negotiate'){ o.status='negotiating';
+    if(typeof sbPushOffer==='function') sbPushOffer(o, r);
     /* التفاوض بقى في محادثة خاصة 1:1 بين صاحب الطلب ومقدم العرض — مش في شات الطلب المشترك */
     var negText='شكراً على عرضك. هل السعر قابل للتفاوض؟ الميزانية عندي '+fmt(r.budget)+' جنيه.';
     var negConvo=ensureConvo('request', rid, o.userId);
@@ -3033,8 +3375,9 @@ function addReview(adId){
   var txt=$('revText').value.trim(); if(!txt){ toast('اكتب تعليقك أولاً'); return; }
   var st=pickVal('adrev');
   if(!S.reviews[adId]) S.reviews[adId]=[];
-  S.reviews[adId].unshift({by:userOf(S.user).name, stars:st, text:txt, date:'الآن'});
-  if(typeof sbPushReview==='function') sbPushReview(adId, st, txt);
+  var newRev={id:'rv'+Date.now(), by:userOf(S.user).name, stars:st, text:txt, date:'الآن'};
+  S.reviews[adId].unshift(newRev);
+  if(typeof sbPushReview==='function') sbPushReview(adId, st, txt, newRev.id);
   var a=adOf(adId); a.rating=Math.round((((a.rating||0)*a.ratingCount)+st)/(a.ratingCount+1)*10)/10; a.ratingCount++;
   var owner=a.userId;
   if(owner!==S.user) notifyFor(owner,'fa-star','تقييم جديد على إعلانك', userOf(S.user).name+' قيّم إعلانك «'+a.title+'» بـ '+st+' نجوم.','ad',adId);
@@ -3044,13 +3387,15 @@ function submitProviderReview(uid){
   var txtEl=$('pvRevText'); var txt=txtEl? txtEl.value.trim():''; if(!txt){ toast('اكتب تعليقك أولاً'); return; }
   var st=pickVal('pvrev');
   if(!S.reviews[uid]) S.reviews[uid]=[];
-  S.reviews[uid].unshift({by:userOf(S.user).name, stars:st, text:txt, date:'الآن'});
-  if(typeof sbPushReview==='function') sbPushReview(uid, st, txt);
+  var newPvRev={id:'rv'+Date.now(), by:userOf(S.user).name, stars:st, text:txt, date:'الآن'};
+  S.reviews[uid].unshift(newPvRev);
+  if(typeof sbPushReview==='function') sbPushReview(uid, st, txt, newPvRev.id);
   if(uid!==S.user) notifyFor(uid,'fa-star','تقييم جديد على صفحتك', userOf(S.user).name+' قيّمك بـ '+st+' نجوم: '+txt,'provider',S.user);
   toast('شكراً — اتنشر تقييمك لمقدم الخدمة'); openProvider(uid);
 }
 function submitRate(rid){
   var r=reqOf(rid); r.status='done';
+  if(r && typeof sbPushRequest==='function') sbPushRequest(r);
   r.rating={stars:pickVal('reqrate'), text:($('rrText')? $('rrText').value.trim():'')||'تم الشغل بنجاح.'};
   var acc=r.offers.filter(function(o){return o.status==='accepted';})[0];
   if(acc && acc.userId!==S.user) notifyFor(acc.userId,'fa-star','اتقيّمت بعد إتمام الشغل', 'صاحب طلب «'+r.title+'» أكّد الإتمام وقيّمك بـ '+r.rating.stars+' نجوم.','request',rid);
@@ -3312,9 +3657,12 @@ function sbUploadReceipt(dataUrl, fileName, orderId){
   /* محاولة تانية واحدة عند الفشل — فشل مؤقت في الشبكة/الجلسة ما يضيّعش الصورة من أول مرة */
   return doUp().then(function(url){ return url || doUp(); });
 }
-function sbPostMin(table, body){
-  var headers={'Content-Type':'application/json','apikey':S.settings.supabaseAnonKey,'Authorization':'Bearer '+sbBestToken(),'Prefer':'return=minimal'};
-  return fetchWithTimeout(sbBase()+'/rest/v1/'+table,{method:'POST',headers:headers,body:JSON.stringify(body)},15000).then(function(r){
+function sbPostMin(table, body, conflictCol){
+  /* conflictCol اختياري زي sbReqMin بالظبط: بيحوّل الإرسال لـ upsert على العمود الفريد،
+     ولو غاب بيبقى السلوك مطابق لليوم تماماً */
+  var hasConflict=(typeof conflictCol==='string' && conflictCol);
+  var headers={'Content-Type':'application/json','apikey':S.settings.supabaseAnonKey,'Authorization':'Bearer '+sbBestToken(),'Prefer': hasConflict? 'return=minimal,resolution=merge-duplicates':'return=minimal'};
+  return fetchWithTimeout(sbBase()+'/rest/v1/'+table+(hasConflict? ('?on_conflict='+conflictCol):''),{method:'POST',headers:headers,body:JSON.stringify(body)},15000).then(function(r){
     return r.text().then(function(t){ if(!r.ok) throw new Error('HTTP '+r.status+' '+(t||'').slice(0,180)); return true; });
   });
 }
@@ -3333,8 +3681,9 @@ function sbPushPaid(p){
   /* الإرسال بـ return=minimal وبأفضل جلسة متاحة: return=representation كان بيخلي RETURNING
      يتصدم بسياسة قراءة paid_orders (لصاحب الطلب بس) فيترفض الإدخال كله رغم إن الإدخال نفسه مسموح —
      فنفس الطلب وصورته ما كانوش بيوصلوا السحابة أبداً. */
-  return sbPostMin('paid_orders',q).then(function(){ S.settings.supabaseLastSync=dbNow(); return true; }).catch(function(e){
+  return sbPostMin('paid_orders',q,'local_paid_id').then(function(){ S.settings.supabaseLastSync=dbNow(); return true; }).catch(function(e){
     dbLogAdd('دفع الطلب المدفوع بالحقول الكاملة (ad_id/receipt_img) اترفض ('+e.message+') — إعادة المحاولة بالحقول الأساسية بـ return=minimal عشان الطلب ما يضيعش.');
+    /* الحمولة الأساسية بديل ما قبل الـ SQL: من غير local_paid_id ومن غير on_conflict خالص */
     var b={feature:p.feature,price:p.price,phone:p.phone,receipt:p.receipt,status:p.status};
     if(receiptForCloud) b.receipt_img=receiptForCloud;
     if(sbIsUuid(p.userId)) b.user_id=p.userId;
@@ -4640,6 +4989,105 @@ supabaseSql = function(){
   lines.push('create policy "paid owner read" on paid_orders for select using ((auth.jwt() ->> \'email\') = \''+oe+'\');');
   return lines;
 }
+/* ---------- تعديل D — SQL المزامنة الكاملة: أعمدة المعرّفات المحلية والفهارس الفريدة وسياسات التحديث والجداول الجديدة ----------
+   نصوص SQL بس بتتلحق بنهاية كود تبويب قاعدة البيانات (supabaseSql) بنفس نمط الغلافات اللي قبلها —
+   مفيش أي سطر SQL موجود اتغيّر، والمالك بيشغّل الكتل الجديدة مرة واحدة من SQL Editor. */
+var _supabaseSqlSyncD=supabaseSql;
+supabaseSql = function(){
+  var lines=_supabaseSqlSyncD();
+  lines.push('-- ===== تعديل D (1): أعمدة المعرّفات المحلية local_*_id + فهارس فريدة لمنع التكرار — شغّل الكتلة دي مرة واحدة من SQL Editor =====');
+  lines.push('-- دي الأعمدة اللي دفعات الـ upsert في التطبيق بتتطابق عليها (on_conflict)، والفهرس الفريد هو اللي بيخلي إعادة دفع نفس الصف تحدّثه بدل ما تعمل نسخة مكررة منه');
+  lines.push('-- تنبيه مهم: لو إنشاء أي فهرس فريد فشل عشان فيه صفوف مكررة موجودة أصلاً بنفس المعرّف، احذف الصفوف المكررة الأول يدوياً من لوحة Supabase (Table Editor) وخلي صف واحد لكل معرّف، وبعدين شغّل الكود تاني');
+  lines.push('alter table ads add column if not exists local_ad_id text;');
+  lines.push('create unique index if not exists uq_ads_local_ad_id on ads(local_ad_id);');
+  lines.push('alter table requests add column if not exists local_request_id text;');
+  lines.push('create unique index if not exists uq_requests_local_request_id on requests(local_request_id);');
+  lines.push('-- عمود offers.local_offer_id موجود أصلاً في كود إنشاء جدول العروض اللي فوق — هنا الفهرس الفريد بس');
+  lines.push('create unique index if not exists uq_offers_local_offer_id on offers(local_offer_id);');
+  lines.push('alter table reviews add column if not exists local_review_id text;');
+  lines.push('create unique index if not exists uq_reviews_local_review_id on reviews(local_review_id);');
+  lines.push('alter table reports add column if not exists local_report_id text;');
+  lines.push('create unique index if not exists uq_reports_local_report_id on reports(local_report_id);');
+  lines.push('-- عمود paid_orders.local_paid_id مضاف أصلاً فوق في تحديث جدول المدفوعات — هنا الفهرس الفريد بس');
+  lines.push('create unique index if not exists uq_paid_orders_local_paid_id on paid_orders(local_paid_id);');
+  lines.push('-- ملحوظة: مفيش local_message_id لجدول الرسائل قصداً — الرسائل إدخال بس ومش بتتعدّل، فمش محتاجة معرّف upsert');
+  lines.push('-- ===== تعديل D (2): سياسات تحديث anon للجداول الستة — شغّل الكتلة دي مرة واحدة من SQL Editor =====');
+  lines.push('-- الـ upsert (ON CONFLICT DO UPDATE) محتاج سياسة UPDATE تحت RLS عشان يشتغل عند التعارض، وسياسات الإدخال الـ bootstrap اللي فوق مش بتكفي لوحدها — من غير السياسات دي إعادة دفع نفس الصف (تغيير حالة إعلان/طلب/عرض/تقييم/طلب مدفوع/بلاغ) هتترفض');
+  lines.push('drop policy if exists "ads anon update bootstrap" on ads;');
+  lines.push('create policy "ads anon update bootstrap" on ads for update to anon, authenticated using (true) with check (true);');
+  lines.push('drop policy if exists "requests anon update bootstrap" on requests;');
+  lines.push('create policy "requests anon update bootstrap" on requests for update to anon, authenticated using (true) with check (true);');
+  lines.push('drop policy if exists "offers anon update bootstrap" on offers;');
+  lines.push('create policy "offers anon update bootstrap" on offers for update to anon, authenticated using (true) with check (true);');
+  lines.push('drop policy if exists "reviews anon update bootstrap" on reviews;');
+  lines.push('create policy "reviews anon update bootstrap" on reviews for update to anon, authenticated using (true) with check (true);');
+  lines.push('drop policy if exists "paid_orders anon update bootstrap" on paid_orders;');
+  lines.push('create policy "paid_orders anon update bootstrap" on paid_orders for update to anon, authenticated using (true) with check (true);');
+  lines.push('drop policy if exists "reports anon update bootstrap" on reports;');
+  lines.push('create policy "reports anon update bootstrap" on reports for update to anon, authenticated using (true) with check (true);');
+  lines.push('-- ===== تعديل D (3): سياسات جدول الإشعارات notifications — شغّل الكتلة دي مرة واحدة من SQL Editor =====');
+  lines.push('-- الجدول نفسه متعمل فوق أصلاً وRLS مفعّل عليه — دول بس سياسات الإدخال والقراءة الناقصة بمفتاح anon بنفس نمط الـ bootstrap، والتطبيق بيفلتر الإشعارات حسب المستخدم في الكود');
+  lines.push('drop policy if exists "notifications anon insert bootstrap" on notifications;');
+  lines.push('create policy "notifications anon insert bootstrap" on notifications for insert to anon, authenticated with check (true);');
+  lines.push('drop policy if exists "notifications anon select bootstrap" on notifications;');
+  lines.push('create policy "notifications anon select bootstrap" on notifications for select to anon, authenticated using (true);');
+  lines.push('-- ===== تعديل D (4): جدول المفضلة user_favs — شغّله مرة واحدة من SQL Editor =====');
+  lines.push('-- مفضلة كل عضو بتتزامن بين أجهزته: دفع كـ upsert على (local_user_id, ad_id)، وإلغاء التفضيل بيحذف الصف، والفلترة حسب العضو بتتم في كود التطبيق زي جدول الرسائل');
+  lines.push('create table if not exists user_favs (');
+  lines.push('  local_user_id text, ad_id text, created_at timestamptz default now()');
+  lines.push(');');
+  lines.push('alter table user_favs enable row level security;');
+  lines.push('create unique index if not exists uq_user_favs_user_ad on user_favs(local_user_id, ad_id);');
+  lines.push('drop policy if exists "user_favs anon insert bootstrap" on user_favs;');
+  lines.push('create policy "user_favs anon insert bootstrap" on user_favs for insert to anon, authenticated with check (true);');
+  lines.push('drop policy if exists "user_favs anon select bootstrap" on user_favs;');
+  lines.push('create policy "user_favs anon select bootstrap" on user_favs for select to anon, authenticated using (true);');
+  lines.push('drop policy if exists "user_favs anon update bootstrap" on user_favs;');
+  lines.push('create policy "user_favs anon update bootstrap" on user_favs for update to anon, authenticated using (true) with check (true);');
+  lines.push('drop policy if exists "user_favs anon delete bootstrap" on user_favs;');
+  lines.push('create policy "user_favs anon delete bootstrap" on user_favs for delete to anon, authenticated using (true);');
+  lines.push('-- ===== تعديل D (5): جدول البحث المحفوظ saved_searches — شغّله مرة واحدة من SQL Editor =====');
+  lines.push('-- عمليات البحث المحفوظة والأخيرة (kind = saved أو recent) بتتزامن لكل عضو بين أجهزته كـ upsert على (local_user_id, query, kind)، والفلترة حسب العضو بتتم في كود التطبيق');
+  lines.push('create table if not exists saved_searches (');
+  lines.push('  local_user_id text, query text, kind text, created_at timestamptz default now()');
+  lines.push(');');
+  lines.push('alter table saved_searches enable row level security;');
+  lines.push('create unique index if not exists uq_saved_searches_user_query_kind on saved_searches(local_user_id, query, kind);');
+  lines.push('drop policy if exists "saved_searches anon insert bootstrap" on saved_searches;');
+  lines.push('create policy "saved_searches anon insert bootstrap" on saved_searches for insert to anon, authenticated with check (true);');
+  lines.push('drop policy if exists "saved_searches anon select bootstrap" on saved_searches;');
+  lines.push('create policy "saved_searches anon select bootstrap" on saved_searches for select to anon, authenticated using (true);');
+  lines.push('drop policy if exists "saved_searches anon update bootstrap" on saved_searches;');
+  lines.push('create policy "saved_searches anon update bootstrap" on saved_searches for update to anon, authenticated using (true) with check (true);');
+  lines.push('-- ===== تعديل D (6): جدول الإعلانات المحلية local_ads — شغّله مرة واحدة من SQL Editor =====');
+  lines.push('-- الإعلانات المحلية المدفوعة اللي الأدمن بيديرها من لوحته بتتزامن كـ upsert على local_ad_id عشان تظهر بنفس حالتها على كل الأجهزة');
+  lines.push('create table if not exists local_ads (');
+  lines.push('  local_ad_id text, title text, text text, link text, image_url text, priority int default 0,');
+  lines.push('  active boolean default true, starts_at timestamptz, ends_at timestamptz, created_at timestamptz default now()');
+  lines.push(');');
+  lines.push('alter table local_ads enable row level security;');
+  lines.push('create unique index if not exists uq_local_ads_local_ad_id on local_ads(local_ad_id);');
+  lines.push('drop policy if exists "local_ads anon insert bootstrap" on local_ads;');
+  lines.push('create policy "local_ads anon insert bootstrap" on local_ads for insert to anon, authenticated with check (true);');
+  lines.push('drop policy if exists "local_ads anon select bootstrap" on local_ads;');
+  lines.push('create policy "local_ads anon select bootstrap" on local_ads for select to anon, authenticated using (true);');
+  lines.push('drop policy if exists "local_ads anon update bootstrap" on local_ads;');
+  lines.push('create policy "local_ads anon update bootstrap" on local_ads for update to anon, authenticated using (true) with check (true);');
+  lines.push('-- ===== تعديل D (7): جدول سجل قرارات الأدمن admin_log — شغّله مرة واحدة من SQL Editor =====');
+  lines.push('-- قرارات وإجراءات الأدمن بتتسجل هنا وبتتشاف من أي جهاز يفتح تبويب السجل — الإدخال والقراءة بمفتاح anon بنفس نمط الـ bootstrap');
+  lines.push('create table if not exists admin_log (');
+  lines.push('  local_user_id text, action text, details text, created_at timestamptz default now()');
+  lines.push(');');
+  lines.push('alter table admin_log enable row level security;');
+  lines.push('drop policy if exists "admin_log anon insert bootstrap" on admin_log;');
+  lines.push('create policy "admin_log anon insert bootstrap" on admin_log for insert to anon, authenticated with check (true);');
+  lines.push('drop policy if exists "admin_log anon select bootstrap" on admin_log;');
+  lines.push('create policy "admin_log anon select bootstrap" on admin_log for select to anon, authenticated using (true);');
+  lines.push('-- ===== تعديل D (8): صلاحيات الوصول (GRANT) للجداول الجديدة — شغّل السطر ده مرة واحدة من SQL Editor =====');
+  lines.push('-- من غير الـ GRANT ده PostgREST بيرجع 42501 permission denied حتى لو الجداول والسياسات موجودة — والصفوف نفسها بتفضل محكومة بسياسات RLS اللي فوق');
+  lines.push('grant select, insert, update, delete on user_favs, saved_searches, local_ads, admin_log, notifications to anon, authenticated, service_role;');
+  return lines;
+}
 function resetReqPanelHtml(){
   return '<div class="panel-card mt"><b><i class="fa-solid fa-key" style="color:var(--brand2)"></i> طلبات إعادة تعيين كلمة السر بالرقم (من السحابة — بتظهر على أي جهاز)</b>'
   +'<p class="small">العضو اللي يطلب رمز إعادة تعيين لرقمه بيظهر طلبه هنا من قاعدة البيانات مباشرة — ابعت له الرمز على واتساب رقمه، وبعدها علّم الطلب «تم». رؤية الطلبات محتاجة جلسة Supabase بإيميل المالك (من بوابة الإدارة أو تبويب قاعدة البيانات). الخدمة مجانية تماماً — مفيش أي SMS مدفوع.</p>'
@@ -4952,6 +5400,8 @@ paidAction = function(id, ok, reason){
     userId:p.userId, userName:p.userName||'', orderId:p.id, order:maxOrder+1, paused:false, status:'active',
     startsAt:now, expiresAt:now+laDays()*DAYMS, views:0, clicks:0, notified2d:false};
   S.localAds.push(ad);
+  /* تعديل C — دفع الإعلان المحلي الجديد للسحابة (best-effort صامت) */
+  if(typeof sbPushLocalAd==='function') sbPushLocalAd(ad);
   p.expiresAt=ad.expiresAt; p.expires='إعلان محلي لحد '+new Date(ad.expiresAt).toLocaleDateString('ar-EG');
   persistStateNow();
   notifyFor(p.userId,'fa-rectangle-ad','إعلانك المحلي بقى شغال','إعلانك «'+ad.title+'» بيظهر دلوقتي في خانة الإعلانات المحلية في الواجهة الرئيسية، ومدته لحد '+new Date(ad.expiresAt).toLocaleDateString('ar-EG')+'.','paid','');
@@ -5042,11 +5492,16 @@ function saveLocalAdForm(){
   if(id){
     var a=S.localAds.filter(function(x){ return x.id===id; })[0]; if(!a) return;
     a.title=title; a.img=img; a.link=link; a.whats=whats; a.order=ord;
+    /* تعديل C — دفع تعديل الإعلان المحلي للسحابة (best-effort صامت) */
+    if(typeof sbPushLocalAd==='function') sbPushLocalAd(a);
     adminLog('تعديل إعلان محلي: '+title); toast('اتعدّل الإعلان');
   } else {
     if(S.localAds.filter(function(x){ return x.status==='active'; }).length>=LA_MAX){ toast('وصلت لحد '+LA_MAX+' إعلان شغال'); return; }
     var now=Date.now();
-    S.localAds.push({id:'la'+now, title:title, img:img, link:link, whats:whats, userId:'', userName:'الإدارة', orderId:'', order:ord, paused:false, status:'active', startsAt:now, expiresAt:now+laDays()*DAYMS, views:0, clicks:0, notified2d:false});
+    var newLa={id:'la'+now, title:title, img:img, link:link, whats:whats, userId:'', userName:'الإدارة', orderId:'', order:ord, paused:false, status:'active', startsAt:now, expiresAt:now+laDays()*DAYMS, views:0, clicks:0, notified2d:false};
+    S.localAds.push(newLa);
+    /* تعديل C — دفع الإعلان المحلي الجديد للسحابة (best-effort صامت) */
+    if(typeof sbPushLocalAd==='function') sbPushLocalAd(newLa);
     adminLog('إضافة إعلان محلي من الإدارة: '+title); toast('اتضاف الإعلان وبيظهر في الرئيسية دلوقتي');
   }
   laAdminImg=''; persistStateNow(); renderAdmin('localads'); if(currentView==='home') renderHome();
@@ -5060,7 +5515,7 @@ function laEditForm(id){
   var pv=$('lafImgPreview'); if(pv && a.img){ pv.src=laSafeImg(a.img); pv.style.display='block'; }
   window.scrollTo({top:0, behavior:'smooth'}); toast('عدّل بيانات الإعلان من النموذج اللي فوق وبعدين دوس حفظ');
 }
-function laTogglePause(id){ var a=S.localAds.filter(function(x){ return x.id===id; })[0]; if(!a) return; a.paused=!a.paused; persistStateNow(); adminLog((a.paused? 'إيقاف مؤقت' : 'استئناف')+' إعلان محلي: '+a.title); toast(a.paused? 'اتوقف الإعلان مؤقتاً' : 'رجع الإعلان يظهر'); renderAdmin('localads'); if(currentView==='home') renderHome(); }
+function laTogglePause(id){ var a=S.localAds.filter(function(x){ return x.id===id; })[0]; if(!a) return; a.paused=!a.paused; persistStateNow(); if(typeof sbPushLocalAd==='function') sbPushLocalAd(a); adminLog((a.paused? 'إيقاف مؤقت' : 'استئناف')+' إعلان محلي: '+a.title); toast(a.paused? 'اتوقف الإعلان مؤقتاً' : 'رجع الإعلان يظهر'); renderAdmin('localads'); if(currentView==='home') renderHome(); }
 function laMoveOrder(id, d){
   var list=S.localAds.slice().sort(function(x,y){ return (x.order||99)-(y.order||99); });
   var ids=list.map(function(x){ return x.id; });
@@ -5069,7 +5524,7 @@ function laMoveOrder(id, d){
   var t=list[i].order; list[i].order=list[j].order; list[j].order=t;
   persistStateNow(); renderAdmin('localads'); if(currentView==='home') renderHome();
 }
-function laRenew(id){ var a=S.localAds.filter(function(x){ return x.id===id; })[0]; if(!a) return; a.status='active'; a.paused=false; a.notified2d=false; a.startsAt=Date.now(); a.expiresAt=Date.now()+laDays()*DAYMS; persistStateNow(); adminLog('تجديد إعلان محلي: '+a.title); toast('اتجدد الإعلان '+laDays()+' يوم'); renderAdmin('localads'); if(currentView==='home') renderHome(); }
+function laRenew(id){ var a=S.localAds.filter(function(x){ return x.id===id; })[0]; if(!a) return; a.status='active'; a.paused=false; a.notified2d=false; a.startsAt=Date.now(); a.expiresAt=Date.now()+laDays()*DAYMS; persistStateNow(); if(typeof sbPushLocalAd==='function') sbPushLocalAd(a); adminLog('تجديد إعلان محلي: '+a.title); toast('اتجدد الإعلان '+laDays()+' يوم'); renderAdmin('localads'); if(currentView==='home') renderHome(); }
 function laDelete(id){ var a=S.localAds.filter(function(x){ return x.id===id; })[0]; if(!a) return; S.localAds=S.localAds.filter(function(x){ return x.id!==id; }); persistStateNow(); adminLog('حذف إعلان محلي: '+a.title); toast('اتحذف الإعلان'); renderAdmin('localads'); if(currentView==='home') renderHome(); }
 
 /* ---------- ربط تبويب الإعلانات المحلية + لوحة طلبات إعادة التعيين بتبويب الأعضاء ---------- */
@@ -5079,6 +5534,8 @@ renderAdmin = function(tab){
   if(!S.adminAuthed) return;
   var B=$('adminBody'); if(!B) return;
   if(adminTab==='localads'){ B.innerHTML=adminLocalAds(); }
+  /* تعديل C — عند فتح تبويب سجل القرارات: جلب سجل الأدمن من السحابة ودمجه (best-effort صامت) */
+  if(adminTab==='log' && typeof sbPullAdminLog==='function'){ sbPullAdminLog(); }
   if(adminTab==='members' && !document.getElementById('resetReqList')){
     var d=document.createElement('div'); d.innerHTML=resetReqPanelHtml(); B.appendChild(d.firstChild); loadResetRequests();
   }
@@ -5146,6 +5603,9 @@ applyAuthIdentity = (function(prev){
         _sbProfileSyncedAuthId=aid;
         var _pu=(typeof userOf==='function')? userOf(S.user) : null;
         if(_pu && _pu.id && typeof sbSyncProfile==='function'){ try{ var _pr=sbSyncProfile(_pu); if(_pr && _pr.catch) _pr.catch(function(){}); }catch(e){} }
+        /* تعديل B: سحب الملفات الشخصية مرة واحدة مع كل تسجيل دخول (نفس حارس مزامنة الملف
+           _sbProfileSyncedAuthId — مش عند كل رسم للصفحة) عشان الجهاز الجديد يستعيد قايمة الأعضاء بعد الدخول على طول */
+        if(typeof sbPullProfiles==='function'){ try{ var _pp=sbPullProfiles(); if(_pp && _pp.catch) _pp.catch(function(){}); }catch(e){} }
       }
     }catch(e){}
     var m=signupLinkLoad(), k=normId(email), link=m[k];
@@ -5887,6 +6347,9 @@ function srchStoreGet(k, fb){
 }
 function srchStoreSet(k, v){
   try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){}
+  /* تعديل C — مزامنة البحث المحفوظ للسحابة (جدول saved_searches) best-effort صامت:
+     أي كتابة لمفتاح المحفوظة بتدفع كل العناصر المحفوظة كـ upsert */
+  if(k===SRCH_SAVED_KEY && typeof sbPushSavedSearches==='function'){ try{ sbPushSavedSearches(); }catch(e){} }
 }
 function srchRecents(){ var r=srchStoreGet(SRCH_RECENT_KEY, []); return Array.isArray(r)? r : []; }
 function srchSaved(){ var r=srchStoreGet(SRCH_SAVED_KEY, []); return Array.isArray(r)? r : []; }
@@ -6116,6 +6579,9 @@ function srchAddRecent(q){
   var r=srchRecents().filter(function(x){ return srchNorm(x)!==srchNorm(q); });
   r.unshift(q); r=r.slice(0,10);
   srchStoreSet(SRCH_RECENT_KEY, r);
+  /* تعديل C — دفع العنصر الأخير للسحابة مرة واحدة عند تنفيذ البحث (مش مع كل حرف):
+     srchAddRecent بيتنادى عند التنفيذ بس، والدفع best-effort صامت */
+  if(typeof sbPushSearchItem==='function'){ try{ sbPushSearchItem(q,'recent'); }catch(e){} }
 }
 function srchDelRecent(i){
   var r=srchRecents(); r.splice(i,1); srchStoreSet(SRCH_RECENT_KEY, r);
@@ -6641,8 +7107,9 @@ function convoInboxHtml(){
 function addComment(adId){
   var el=$('cmtText'); var txt=el? el.value.trim():''; if(!txt){ toast('اكتب تعليقك أولاً'); return; }
   if(!S.reviews[adId]) S.reviews[adId]=[];
-  S.reviews[adId].unshift({by:userOf(S.user).name, stars:0, text:txt, date:'الآن', commentOnly:true});
-  if(typeof sbPushComment==='function') sbPushComment('ad', adId, txt);
+  var newCmt={id:'rv'+Date.now(), by:userOf(S.user).name, stars:0, text:txt, date:'الآن', commentOnly:true};
+  S.reviews[adId].unshift(newCmt);
+  if(typeof sbPushComment==='function') sbPushComment('ad', adId, txt, newCmt.id);
   if(typeof persistStateNow==='function') persistStateNow();
   toast('اتنشر تعليقك'); openAd(adId, true);
 }
@@ -6656,8 +7123,9 @@ function addReqComment(rid){
   var el=$('reqCmtText'); var txt=el? el.value.trim():''; if(!txt){ toast('اكتب تعليقك أولاً'); return; }
   if(!S.reqComments) S.reqComments={};
   if(!S.reqComments[rid]) S.reqComments[rid]=[];
-  S.reqComments[rid].unshift({by:userOf(S.user).name, text:txt, date:'الآن'});
-  if(typeof sbPushComment==='function') sbPushComment('request', rid, txt);
+  var newReqCmt={id:'rv'+Date.now(), by:userOf(S.user).name, text:txt, date:'الآن'};
+  S.reqComments[rid].unshift(newReqCmt);
+  if(typeof sbPushComment==='function') sbPushComment('request', rid, txt, newReqCmt.id);
   if(typeof persistStateNow==='function') persistStateNow();
   toast('اتنشر تعليقك'); openRequest(rid);
 }
