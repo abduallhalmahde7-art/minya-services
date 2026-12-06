@@ -2386,7 +2386,12 @@ function sbReqMin(table, body, conflictCol){
      (local_*_id) — فإعادة الدفع تحدّث بدل ما تكرّر، وصف جديد بيتحفظ بكل حقوله. */
   var hasConflict=(typeof conflictCol==='string' && conflictCol);
   var url=sbBase()+'/rest/v1/'+table+(hasConflict? ('?on_conflict='+conflictCol):'');
-  var opts={method:'POST', headers:sbHeaders({'Prefer':'return=minimal'}), body:JSON.stringify(body)};
+  /* تعديل دفعة 3 — الحذف السحابي المُصادق عليه: الإدخال الأول بيتبعت بجلسة المستخدم
+     (sbAuthHeaders → sbBestToken) لما تكون موجودة، وبيرجع لمفتاح anon لما مفيش جلسة —
+     الجلسة بتخلي صاحب الصف يشوف صفه الـ pending (auth.uid()=user_id) فأي تحديث/حذف
+     بعد كده على نفس الصف يلاقيه. الإدخال نفسه كان بيشتغل بـ anon، بس من غير الجلسة
+     الصف بيتسجّل من غير هوية صاحبه وبعدين ماينفعش يتمسح. */
+  var opts={method:'POST', headers:sbAuthHeaders({'Prefer':'return=minimal'}), body:JSON.stringify(body)};
   return fetchWithTimeout(url, opts, 12000).then(function(r){ return r.text().then(function(t){ if(!r.ok) throw new Error('HTTP '+r.status+' '+(t||'').slice(0,180)); return true; }); });
 }
 var SB_TABLES=['profiles','ads','requests','offers','messages','paid_orders','reviews','reports','app_settings'];
@@ -2617,7 +2622,7 @@ function sbReqAuth(table, method, body, query){
      الصف بعد التحديث، والرجوع ده بيعدي على سياسة القراءة — فصف pending (مخفي عن
      قراءة anon) كان التحديث عليه بيفشل 42501 رغم إن سياسة UPDATE سامحة. نفس فخ
      الإدخال + representation، بس في التحديث. GET زي ما هو. */
-  var opts={method:method||'GET', headers:sbAuthHeaders({'Prefer': method==='POST'?'return=representation':(method==='PATCH'?'return=minimal':'')})};
+  var opts={method:method||'GET', headers:sbAuthHeaders({'Prefer': method==='POST'?'return=representation':((method==='PATCH'||method==='DELETE')?'return=minimal':'')})};
   if(body) opts.body=JSON.stringify(body);
   return fetchWithTimeout(url, opts, 12000).then(function(r){ return r.text().then(function(t){ var j=null; try{ j=t?JSON.parse(t):null; }catch(e){} if(!r.ok) throw new Error('HTTP '+r.status+' '+(t||'').slice(0,180)); return j; }); });
 }
@@ -2721,7 +2726,13 @@ function sbPushRequest(r){ var p={title:r.title,category:r.cat,center:r.center,b
    فالـ DELETE بيرجع 0 صفوف وبيعدّي من غير أي خطأ. */
 function sbDeleteRow(table, idCol, id){
   if(!sbEnabled() || !id) return Promise.resolve(null);
-  return sbReq(table,'DELETE',null,idCol+'=eq.'+encodeURIComponent(String(id))).then(function(){ dbLogAdd('اتحذف من السحابة: '+table+' '+id); return true; }).catch(function(e){ dbLogAdd('حذف سحابي فشل ('+table+' '+id+') — اتحذف محلياً بس: '+e.message); return null; });
+  /* تعديل دفعة 3 — الحذف السحابي المُصادق عليه: الحذف بيتبعت بجلسة المستخدم
+     (sbReqAuth → sbBestToken) مش بمفتاح anon. الحذف بـ anon على صف pending
+     بيرجّع 204 بس بيمسح 0 صف (مثبت حياً بـ curl) لأن تعديلات PostgREST لازم
+     الصف يكون مرئي عبر سياسة القراءة، والقراءة للمعتمد بس أو لصاحب الصف
+     (auth.uid()=user_id) — والجلسة هي اللي بتخلي صاحب الصف يشوف صفه ويمسحه.
+     من غير جلسة بيرجع لمفتاح anon زي قبل كده بالظبط. */
+  return sbReqAuth(table,'DELETE',null,idCol+'=eq.'+encodeURIComponent(String(id))).then(function(){ dbLogAdd('اتحذف من السحابة: '+table+' '+id); return true; }).catch(function(e){ dbLogAdd('حذف سحابي فشل ('+table+' '+id+') — اتحذف محلياً بس: '+e.message); return null; });
 }
 function sbDeleteAd(a){
   if(!a) return Promise.resolve(null);
@@ -2884,8 +2895,8 @@ function sbPushFav(adId, on){
     /* إدخال كـ upsert على (local_user_id, ad_id) — إعادة التفضيل ما بتكررش الصف */
     return sbReqMin('user_favs',{local_user_id:S.user, ad_id:String(adId)},'local_user_id,ad_id').catch(function(){ return null; });
   }
-  /* إلغاء التفضيل = حذف الصف من السيرفر */
-  return sbReq('user_favs','DELETE',null,'local_user_id=eq.'+encodeURIComponent(S.user)+'&ad_id=eq.'+encodeURIComponent(String(adId))).catch(function(){ return null; });
+  /* إلغاء التفضيل = حذف الصف من السيرفر — بجلسة المستخدم (دفعة 3) زي sbDeleteRow */
+  return sbReqAuth('user_favs','DELETE',null,'local_user_id=eq.'+encodeURIComponent(S.user)+'&ad_id=eq.'+encodeURIComponent(String(adId))).catch(function(){ return null; });
 }
 function sbPullFavs(){
   if(typeof sbEnabled!=='function' || !sbEnabled() || !sbSignedInUser()) return Promise.resolve(null);
