@@ -661,6 +661,10 @@ function starsHtml(r, count){ if(!r) return '<span class="stars"><span class="n"
   return '<span class="stars">'+s+' <span class="n">'+r+' ('+fmt(count)+' تقييم)</span></span>'; }
 function verifiedBadge(u){ return u.verified ? ' <i class="fa-solid fa-circle-check verified" title="حساب موثّق"></i>' : ''; }
 function goldBadge(u){ return u.gold ? ' <span class="pill gold"><i class="fa-solid fa-crown"></i> ذهبي</span>' : ''; }
+/* ===== تعديل D — شارة «مقدم خدمة نشط» لحامل الباقة =====
+   pkgBadge: شارة خضراء تظهر لحامل باقة نشطة فقط (اشتقاق حي من الطلبات المدفوعة
+   عبر pkgActiveFor — مش علامة مخزنة)، وتختفي بانتهاء الباقة. تظهر حتى لو مش ذهبي. */
+function pkgBadge(u){ return (u && typeof pkgActiveFor==='function' && pkgActiveFor(u.id)) ? ' <span class="pill green"><i class="fa-solid fa-bolt"></i> مقدم خدمة نشط</span>' : ''; }
 function coverHtml(ad, cls){ var c=catOf(ad.cat); var img=safeImgUrl(ad.img);
   if(img) return '<img src="'+esc(img)+'" alt="'+esc(ad.title)+'" loading="lazy">';
   return '<div class="tileic" style="background:linear-gradient(135deg,'+c.color+','+c.color+'cc)"><i class="fa-solid '+c.icon+'"></i></div>'; }
@@ -780,7 +784,7 @@ function adCard(a){
   + starsHtml(a.rating, a.ratingCount)
   +'<div class="meta"><span><i class="fa-solid fa-location-dot"></i> '+a.center+'</span><span><i class="fa-solid fa-layer-group"></i> '+esc(a.sub)+'</span><span><i class="fa-solid fa-eye"></i> '+fmt(a.views)+'</span><span><i class="fa-regular fa-clock"></i> '+a.date+'</span></div>'
   +'<div class="spread"><span class="price">'+fmt(a.price)+' جنيه <small>'+esc(a.priceNote)+'</small></span>'+(u.gold?'<span class="pill gold"><i class="fa-solid fa-crown"></i> بائع ذهبي</span>':'')+'</div>'
-  +'<div class="small"><button onclick="openProvider(\''+u.id+'\')" style="background:none;border:none;color:var(--ink2);font-weight:700;padding:4px 0;font-size:12.5px">'+esc(u.name)+verifiedBadge(u)+(u.online?' <span class="pill green">نشط الآن</span>':'')+'</button></div>'
+  +'<div class="small"><button onclick="openProvider(\''+u.id+'\')" style="background:none;border:none;color:var(--ink2);font-weight:700;padding:4px 0;font-size:12.5px">'+esc(u.name)+verifiedBadge(u)+pkgBadge(u)+(u.online?' <span class="pill green">نشط الآن</span>':'')+'</button></div>'
   +'<div class="row-btns"><a class="btn btn-dark grow" href="tel:'+u.phone.replace(/\s/g,'')+'"><i class="fa-solid fa-phone"></i> اتصال</a>'
   +'<a class="btn btn-wa grow" target="_blank" rel="noopener" href="https://wa.me/'+u.whats+'?text='+encodeURIComponent('سلام عليكم، شفت إعلانك «'+a.title+'» على خدمات المنيا وعايز أستفسر.')+'"><i class="fa-brands fa-whatsapp"></i> واتساب</a>'
   +'<button class="btn btn-ghost" onclick="openAd(\''+a.id+'\')" aria-label="التفاصيل"><i class="fa-solid fa-arrow-left"></i></button></div>'
@@ -789,10 +793,15 @@ function adCard(a){
 function sortAds(list){
   var s=$('sortSel') ? $('sortSel').value : 'new';
   var arr=list.slice();
-  if(s==='cheap') arr.sort(function(a,b){return a.price-b.price;});
-  if(s==='exp') arr.sort(function(a,b){return b.price-a.price;});
-  if(s==='rate') arr.sort(function(a,b){return b.rating-a.rating;});
-  if(s==='near') arr.sort(function(a,b){return (a.dist||99)-(b.dist||99);});
+  /* تعديل C — أولوية الباقة في الأقسام: كسر تعادل ثانوي فقط — يشتغل بس لما المقارنة
+     الأساسية تساوي 0، فترتيب الفرز نفسه (الأحدث/الأرخص/الأغلى/الأعلى تقييماً/الأقرب لي) ما يتغيرش.
+     (هذا التعريف الأول يُستبدل لاحقاً بتعريف sortAds الموحّد — نفس التعديل مطبَّق هناك.) */
+  function tierCmp(a,b){ return (typeof pkgScoreBoost==='function' ? pkgScoreBoost(b.userId||'')-pkgScoreBoost(a.userId||'') : 0); }
+  if(s==='cheap') arr.sort(function(a,b){return (a.price-b.price) || tierCmp(a,b);});
+  if(s==='exp') arr.sort(function(a,b){return (b.price-a.price) || tierCmp(a,b);});
+  if(s==='rate') arr.sort(function(a,b){return (b.rating-a.rating) || tierCmp(a,b);});
+  if(s==='near') arr.sort(function(a,b){return ((a.dist||99)-(b.dist||99)) || tierCmp(a,b);});
+  if(s==='new') arr.sort(function(a,b){return ((b.createdAt||0)-(a.createdAt||0)) || tierCmp(a,b);});
   return arr;
 }
 function renderHome(){
@@ -948,7 +957,7 @@ function openProvider(uid){
    '<button class="btn btn-ghost mt" onclick="go(\'home\')"><i class="fa-solid fa-arrow-right"></i> رجوع</button>'
   +'<div class="panel-card mt"><div class="flex" style="align-items:flex-start"><span class="avatar lg">'+esc(u.name.charAt(0))+'</span>'
   +'<div class="grow"><h2 style="margin:0; font-size:20px">'+esc(u.name)+verifiedBadge(u)+'</h2>'
-  +'<div class="flex" style="flex-wrap:wrap">'+goldBadge(u)+(u.online?'<span class="pill green"><i class="fa-solid fa-circle" style="font-size:8px"></i> نشط الآن</span>':'<span class="pill">غير متصل حالياً</span>')+'<span class="pill blue"><i class="fa-solid fa-shield-halved"></i> '+(u.verified?'رقم موثّق':'رقم غير موثّق')+'</span></div>'
+  +'<div class="flex" style="flex-wrap:wrap">'+goldBadge(u)+pkgBadge(u)+(u.online?'<span class="pill green"><i class="fa-solid fa-circle" style="font-size:8px"></i> نشط الآن</span>':'<span class="pill">غير متصل حالياً</span>')+'<span class="pill blue"><i class="fa-solid fa-shield-halved"></i> '+(u.verified?'رقم موثّق':'رقم غير موثّق')+'</span></div>'
   +'<div class="meta mt"><span><i class="fa-solid fa-location-dot"></i> '+u.center+'</span><span><i class="fa-solid fa-circle-check"></i> أتمّ '+u.done+' عملية</span><span><i class="fa-solid fa-users"></i> '+fmt(u.follows + (following?1:0))+' متابِع</span><span><i class="fa-regular fa-calendar"></i> عضو منذ '+u.joined+'</span></div>'
   +(avg? '<div class="mt">'+starsHtml(parseFloat(avg), revs.length)+'</div>':'')
   +'</div></div>'
@@ -1255,10 +1264,21 @@ function checkAlerts(ad){
 function openPaid(){
   var p=S.settings.prices;
   openModal('<h3>الميزات المدفوعة</h3><p class="small">الدفع بفودافون كاش على رقم الإدارة <b>'+S.settings.vodafone+'</b> — حوّل، ارفع بيانات الوصل، والإدارة هتراجع وتفعّل ميزتك. هتوصلك حالة الطلب لحظة بلحظة.</p><div class="f-row">'
-  +(S.settings.monFeatured? '<div class="offer"><div class="spread"><b><i class="fa-solid fa-bolt" style="color:var(--brand2)"></i> إعلان مميز</b><span class="price" style="font-size:15px">'+fmt(p.featured)+' جنيه / '+p.featuredDays+' أيام</span></div><p class="small">إعلانك يظهر أول الصفحة وفي قسمه وفي البحث بشارة «مميز».</p><button class="btn btn-amber grow" style="width:100%" onclick="openPaidOrder(\'إعلان مميز\','+p.featured+')">اطلب الآن</button></div>':'')
+  +(S.settings.monFeatured? '<div class="offer"><div class="spread"><b><i class="fa-solid fa-bolt" style="color:var(--brand2)"></i> إعلان مميز</b><span class="price" style="font-size:15px">'+fmt(p.featured)+' جنيه / '+p.featuredDays+' أيام</span></div><p class="small">إعلانك يظهر أول الصفحة وفي قسمه وفي البحث بشارة «مميز».</p><button class="btn btn-amber grow" style="width:100%" onclick="requestFeaturedAd()">اطلب الآن</button></div>':'')
   +(S.settings.monGold? '<div class="offer"><div class="spread"><b><i class="fa-solid fa-crown" style="color:var(--gold)"></i> العضوية الذهبية</b><span class="price" style="font-size:15px">'+fmt(p.gold)+' جنيه / شهري</span></div><p class="small">شارة «ذهبي» جنب اسمك وإعلاناتك وثقة أعلى عند العملاء.</p><button class="btn btn-dark grow" style="width:100%" onclick="openPaidOrder(\'عضوية ذهبية\','+p.gold+')">اطلب الآن</button></div>':'')
   +(S.settings.monSponsor? '<div class="offer"><div class="spread"><b><i class="fa-solid fa-flag" style="color:var(--brand2)"></i> رعاية قسم كامل</b><span class="price" style="font-size:15px">'+fmt(p.sponsor)+' جنيه / شهري</span></div><p class="small">اسم نشاطك راعي رسمي لقسم كامل داخل التطبيق.</p><button class="btn btn-amber grow" style="width:100%" onclick="openPaidOrder(\'رعاية قسم\','+p.sponsor+')">اطلب الآن</button></div>':'')
   +'<button class="btn btn-line" onclick="closeModal(); go(\'account\')">متابعة طلباتي المدفوعة من حسابي</button></div>');
+}
+/* تعديل B — زر «اطلب الآن» للإعلان المميز من قائمة الميزات المدفوعة: مفيش إعلان
+   محدد هنا فماينفعش تمييز مجاني تلقائي؛ المنع بس لو حصة الباقة خلصت، غير كده
+   مسار الدفع الحالي كما هو. */
+function requestFeaturedAd(){
+  var act=(typeof pkgActiveFor==='function')? pkgActiveFor(S.user) : null;
+  if(act){
+    var chk=(typeof pkgCanFeature==='function')? pkgCanFeature(S.user) : {ok:false, used:0, limit:0, nextPkg:null};
+    if(!chk.ok){ toast(pkgQuotaBlockMsg(chk)); return; }
+  }
+  openPaidOrder('إعلان مميز', S.settings.prices.featured);
 }
 function openPaidOrder(feature, price){
   openModal('<h3>طلب ميزة: '+feature+'</h3><div class="f-row">'
@@ -1345,7 +1365,7 @@ function adCardAdminState(a){
   return '<article class="card"><div class="body"><h3>'+esc(a.title)+'</h3><span class="pill '+(a.status==='pending'?'gold':'red')+'">'+(a.status==='pending'?'قيد مراجعة الإدارة':'مرفوض من الإدارة')+'</span><div class="meta"><span>'+a.center+'</span><span>'+fmt(a.price)+' جنيه</span></div></div></article>';
 }
 function paidRowUser(p){
-  var st= p.status==='pending'? '<span class="pill gold"><i class="fa-solid fa-clock"></i> قيد مراجعة الإدارة</span>' : p.status==='approved'? '<span class="pill green"><i class="fa-solid fa-circle-check"></i> اتفعّلت'+(p.expires?' — '+p.expires:'')+'</span>' : '<span class="pill red">مرفوضة'+(p.reason?' — '+esc(p.reason):'')+'</span>';
+  var st= p.status==='pending'? '<span class="pill gold"><i class="fa-solid fa-clock"></i> قيد مراجعة الإدارة</span>' : p.status==='approved'? '<span class="pill green"><i class="fa-solid fa-circle-check"></i> اتفعّلت'+(p.expires?' — '+p.expires:'')+'</span>' : p.status==='expired'? '<span class="pill"><i class="fa-solid fa-hourglass-end"></i> منتهية'+(p.expires?' — '+p.expires:'')+'</span>' : '<span class="pill red">مرفوضة'+(p.reason?' — '+esc(p.reason):'')+'</span>';
   return '<div class="tbl-row"><div class="spread"><b>'+esc(p.feature)+'</b>'+st+'</div><div class="small">'+fmt(p.price)+' جنيه — '+p.date+' — الدفع من: '+esc(p.phone)+'</div></div>';
 }
 function switchUser(id){ S.user=id; toast('انت دلوقتي: '+userOf(id).name); renderAccount(); renderNotifDot(); }
@@ -1482,12 +1502,78 @@ function adminPaid(){
   var list=S.paidOrders;
   if(!list.length) return '<div class="empty panel-card"><i class="fa-solid fa-money-bill-wave"></i>لا توجد طلبات مدفوعة.</div>';
   return '<p class="small">راجع الوصل، وقارن المبلغ والرقم برقم فودافون كاش الإدارة ('+S.settings.vodafone+')، وبعدها اقبل أو ارفض بسبب واضح يوصل للمستخدم.</p>'+list.map(function(p){
-    var st= p.status==='pending'? '<span class="pill gold">قيد المراجعة</span>' : p.status==='approved'? '<span class="pill green">مقبول ومفعّل'+(p.expires?' — '+p.expires:'')+'</span>' : '<span class="pill red">مرفوض'+(p.reason?' — '+esc(p.reason):'')+'</span>';
+    var st= p.status==='pending'? '<span class="pill gold">قيد المراجعة</span>' : p.status==='approved'? '<span class="pill green">مقبول ومفعّل'+(p.expires?' — '+p.expires:'')+'</span>' : p.status==='expired'? '<span class="pill">منتهية'+(p.expires?' — '+p.expires:'')+'</span>' : '<span class="pill red">مرفوض'+(p.reason?' — '+esc(p.reason):'')+'</span>';
     return '<div class="tbl-row"><div class="spread"><b>'+esc(p.feature)+' — '+esc(p.userName)+'</b>'+st+'</div>'
     +'<div class="small">المبلغ: <b>'+fmt(p.price)+' جنيه</b> — التحويل من: '+esc(p.phone)+' — '+p.date+'</div>'
     +'<div class="offer" style="margin-top:7px"><b>بيانات الوصل:</b> <span class="small">'+esc(p.receipt)+'</span></div>'
     +(p.status==='pending'? '<div class="acts"><button class="mini btn-green" onclick="paidAction(\''+p.id+'\',true)"><i class="fa-solid fa-check"></i> قبول وتفعيل</button><button class="mini btn-red" onclick="paidRejectPrompt(\''+p.id+'\')"><i class="fa-solid fa-xmark"></i> رفض بسبب</button></div>':'')
     +'</div>'; }).join('');
+}
+/* ===== تفعيل الباقات (تعديل A — التفعيل) =====
+   paid_orders هو مصدر الحقيقة؛ S.myPackages نسخة عمل محلية بس تُعاد بناؤها منه.
+   «دعم أولوية» و«مدير حساب» خدمتان بشريتان من المالك — مش كود. */
+function pkgFromPaidOrder(p){
+  if(!p || !p.feature) return null;
+  var found=null;
+  (S.packages||[]).forEach(function(pk){ if(String(p.feature).indexOf(pk.name)>-1) found=pk; });
+  return found;
+}
+function rebuildMyPackages(){
+  var byUser={};
+  (S.paidOrders||[]).forEach(function(p){
+    if(!p || p.status!=='approved') return;
+    var pk=pkgFromPaidOrder(p); if(!pk) return;
+    var exp=Number(p.expiresAt)||0; if(!exp || exp<=Date.now()) return;
+    var cur=byUser[p.userId];
+    if(!cur || exp>cur.expiresAt) byUser[p.userId]={userId:p.userId, pkgId:pk.id, expiresAt:exp, paidId:p.id};
+  });
+  var out=[]; for(var k in byUser){ if(Object.prototype.hasOwnProperty.call(byUser,k)) out.push(byUser[k]); }
+  S.myPackages=out;
+  try{ persistStateNow(); }catch(e){}
+}
+function pkgActiveFor(uid){
+  var best=null, bestExp=0, bestTier=0;
+  (S.paidOrders||[]).forEach(function(p){
+    if(!p || p.userId!==uid || p.status!=='approved') return;
+    var pk=pkgFromPaidOrder(p); if(!pk) return;
+    var exp=Number(p.expiresAt)||0; if(!exp || exp<=Date.now()) return;
+    var tier=(pk.id==='monthly')?1:(pk.id==='quarter')?2:(pk.id==='yearly')?3:0;
+    if(!best || exp>bestExp || (exp===bestExp && tier>bestTier)){ best={pkg:pk, expiresAt:exp, paidId:p.id}; bestExp=exp; bestTier=tier; }
+  });
+  return best;
+}
+function pkgTierOf(uid){ var a=pkgActiveFor(uid); if(!a) return 0; return (a.pkg.id==='monthly')?1:(a.pkg.id==='quarter')?2:(a.pkg.id==='yearly')?3:0; }
+/* ===== تعديل C — أولوية الباقة في البحث والأقسام =====
+   pkgScoreBoost: 0/1/2/3 حسب باقة المقدّم (بلا/شهرية/3 شهور/سنوية).
+   في البحث: +1/+2/+3 على نتيجة المطابقة فقط — الفارق بين درجات الملاءمة
+   (100/82/65/42/26) أكبر من 3 دائماً، فالباقة لا تقفز فوق درجة ملاءمة أعلى.
+   في الأقسام: كسر تعادل ثانوي فقط داخل sortAds (المقارنة الأساسية أولاً).
+   «دعم أولوية» و«مدير حساب» خدمتان بشريتان من المالك — مش كود. */
+function pkgScoreBoost(uid){ return pkgTierOf(uid); }
+function pkgQuotaOf(uid){ var t=pkgTierOf(uid); return t===1?5:(t===2?20:(t===3?Infinity:0)); }
+/* ===== تعديل B — حصة التمييز داخل الباقة =====
+   الإعلان المميز بياخد مدة التمييز الخاصة بيه (7 أيام افتراضياً) حتى لو الباقة
+   خلصت قبلها؛ انتهاء الباقة بيمنع تمييز جديد بس، مش بيلغي تمييز شغال.
+   «دعم أولوية» و«مدير حساب» خدمتان بشريتان من المالك — مش كود. */
+function pkgFeaturedUsed(uid){
+  var now=Date.now(), n=0;
+  (S.ads||[]).forEach(function(a){ if(a && a.userId===uid && a.featured && Number(a.featuredExpiresAt||0)>now) n++; });
+  return n;
+}
+function pkgCanFeature(uid){
+  var act=pkgActiveFor(uid);
+  var used=pkgFeaturedUsed(uid);
+  if(!act) return {ok:true, used:used, limit:0, nextPkg:null};
+  var limit=pkgQuotaOf(uid);
+  var tier=pkgTierOf(uid);
+  var nextId=tier===1?'quarter':(tier===2?'yearly':null);
+  var nextPkg=null;
+  if(nextId){ (S.packages||[]).forEach(function(pk){ if(pk && pk.id===nextId) nextPkg=pk; }); }
+  return {ok:used<limit, used:used, limit:limit, nextPkg:nextPkg};
+}
+function pkgQuotaBlockMsg(chk){
+  if(chk.nextPkg) return 'وصلت لحد الإعلانات المميزة في باقتك ('+chk.used+'/'+chk.limit+') — اشترك في '+chk.nextPkg.name+' عشان تميّز إعلانات أكتر';
+  return 'وصلت لحد الإعلانات المميزة في باقتك ('+chk.used+'/'+chk.limit+')';
 }
 function paidAction(id, ok, reason){
   var p=S.paidOrders.filter(function(x){return x.id===id;})[0]; if(!p) return;
@@ -1495,7 +1581,10 @@ function paidAction(id, ok, reason){
   if(ok){ p.expires='ينتهي بعد 30 يوم'; var u=userOf(p.userId);
     if(p.feature.indexOf('ذهبية')>-1 && u) u.gold=true;
     if(p.feature.indexOf('إعلان مميز')>-1){ var myAd=S.ads.filter(function(a){return a.userId===p.userId && a.status==='approved';})[0]; if(myAd) myAd.featured=true; }
+    if(p.feature.indexOf('باقة')>-1 && typeof rebuildMyPackages==='function') rebuildMyPackages();
   }
+  /* تعديل A2 — دفع حالة الطلب (قبول/رفض + expires_at) للسحابة عشان جهاز جديد يستعيد الباقة */
+  if(typeof sbPushPaid==='function') sbPushPaid(p);
   adminLog((ok?'قبول':'رفض')+' طلب مدفوع: '+p.feature+' — '+p.userName+(reason?' ('+reason+')':''));
   toast(ok? 'اتفعّلت الميزة للمستخدم':'اترفض الطلب ووصل السبب للمستخدم'); renderAdmin('paid');
 }
@@ -2261,6 +2350,10 @@ function sbSyncNow(silent){
   try{ var _plFav=sbPullFavs(); if(_plFav && _plFav.catch) _plFav.catch(function(){}); }catch(e){}
   try{ var _plSch=sbPullSearches(); if(_plSch && _plSch.catch) _plSch.catch(function(){}); }catch(e){}
   try{ var _plLAd=sbPullLocalAds(); if(_plLAd && _plLAd.catch) _plLAd.catch(function(){}); }catch(e){}
+  /* تعديل A — سحب الطلبات المدفوعة best-effort بنفس نمط تعديل B/C: الجهاز الجديد
+     يستعيد الباقات المفعّلة من السحابة؛ إعادة البناء بتحصل جوّه sbPullPaidOrders
+     بعد الدمج، وفشل السحب صامت وما بيأثرش على باقي المزامنة أبداً */
+  try{ if(typeof sbPullPaidOrders==='function') sbPullPaidOrders(); }catch(e){}
   Promise.all([
     sbReq('ads','GET',null,'select=*&order=created_at.desc&limit=100').catch(function(e){ syncErrs.push('ads: '+e.message); return null; }),
     sbReq('requests','GET',null,'select=*&order=created_at.desc&limit=100').catch(function(e){ syncErrs.push('requests: '+e.message); return null; }),
@@ -2373,7 +2466,7 @@ function sbPushRequest(r){ var p={title:r.title,category:r.cat,center:r.center,b
   var wp={}; for(var k in p) wp[k]=p[k]; wp.local_request_id=r.id;
   if(r.lat!=null && r.lng!=null && isFinite(r.lat) && isFinite(r.lng)){ wp.lat=Number(r.lat); wp.lng=Number(r.lng); }
   return sbPush('requests',wp,'local_request_id').then(function(res){ return (res===null && sbEnabled())? sbPush('requests',p) : res; }); }
-function sbPushPaid(p){ var q={feature:p.feature,price:p.price,phone:p.phone,receipt:p.receipt,status:p.status}; if(sbIsUuid(p.userId)) q.user_id=p.userId; return sbPush('paid_orders',q); }
+function sbPushPaid(p){ var q={feature:p.feature,price:p.price,phone:p.phone,receipt:p.receipt,status:p.status}; if(p.expiresAt) q.expires_at=new Date(p.expiresAt).toISOString(); /* تعديل A2 — تاريخ الانتهاء: جهاز جديد يشتق الباقة منه */ if(sbIsUuid(p.userId)) q.user_id=p.userId; return sbPush('paid_orders',q); }
 function sbPushOffer(o, req){ var p={price:o.price,duration:o.days,message:o.msg,status:o.status||'pending'}; if(sbIsUuid(o.userId)) p.user_id=o.userId; if(req&&sbIsUuid(req.id)) p.request_id=req.id; p.local_offer_id=o.id; p.local_request_id=req?req.id:null; p.local_user_id=o.userId;
   /* المحاولة الأولى بالحمولة الكاملة كـ upsert على local_offer_id (تغيير حالة العرض بيحدّث
      نفس الصف)؛ ولو فشلت (فهرس local_offer_id الفريد لسه مش موجود) بنعيد المحاولة بحمولة
@@ -2731,6 +2824,8 @@ function openNotif(id){
   else if(t==='request' && tid && reqOf(tid)) openRequest(tid);
   else if(t==='provider' && tid) openProvider(tid);
   else if(t==='paid') go('account');
+  /* تعديل E — وجهة تجديد الباقة: الصفحة الرئيسية عند قسم «باقات مقدمي الخدمة» (#pkgSec) */
+  else if(t==='packages'){ go('home'); setTimeout(function(){ var el=$('pkgSec'); if(el && el.scrollIntoView) el.scrollIntoView(); }, 120); }
   else if(t==='admin'){ if(isAdminOrStaff()){ openAdminLogin(); } else { go('notifs'); renderNotifs(); } }
   else { go('notifs'); renderNotifs(); }
 }
@@ -2796,6 +2891,27 @@ function checkExpiry(){
     }
   });
   S.paidOrders.forEach(function(p){
+    /* ===== تعديل E — انتهاء الباقة =====
+       باقة مدفوعة مقبولة وانتهت مدتها: الحالة بتبقى 'expired' مرة واحدة بس
+       (والإشعار/الدفع مرة واحدة بس بعلامة notifiedExpired)، والدفع للسحابة عبر
+       sbPushPaid (upsert على local_paid_id — تعديل A2)، وإعادة بناء S.myPackages
+       عشان المزايا تختفي فوراً (pkgActiveFor بيشتق حي من الطلبات المقبولة السارية).
+       الإعلانات المميزة اللي اتعملت من الباقة بتفضل بمدتها الخاصة (7 أيام افتراضياً) —
+       انتهاء الباقة بيمنع تمييز جديد بس (تعديل B)، مش بيلغي تمييز شغال.
+       «دعم أولوية» و«مدير حساب» خدمتان بشريتان من المالك — مش كود. */
+    if(p.status==='approved' && p.expiresAt && now>p.expiresAt){
+      var pkE=(typeof pkgFromPaidOrder==='function')? pkgFromPaidOrder(p) : null;
+      if(pkE){
+        var firstExp=!p.notifiedExpired;
+        p.status='expired'; p.notifiedExpired=true; changed=true;
+        if(firstExp){
+          if(typeof sbPushPaid==='function') sbPushPaid(p);
+          if(typeof rebuildMyPackages==='function') rebuildMyPackages();
+          notifyFor(p.userId,'fa-hourglass-end','انتهت باقتك','باقة «'+pkE.name+'» انتهت — جدّدها من قسم «باقات مقدمي الخدمة» في الصفحة الرئيسية عشان ترجع لك مزاياها. اضغط الإشعار ده عشان تروح للقسم وتشترك من تاني.','packages',p.id);
+        }
+        return;
+      }
+    }
     if(p.status==='approved' && p.expiresAt && !p.notified2d){
       var left=p.expiresAt-now;
       if(left>0 && left<=2*DAYMS){ p.notified2d=true; notifyFor(p.userId,'fa-hourglass-half','ميزتك قربت تنتهي','ميزة «'+p.feature+'» هتنتهي خلال يومين — جدّدها من حسابك قبل ما تنتهي.','paid',p.id); }
@@ -2894,7 +3010,25 @@ function confirmDeleteMyAd(id){
   S.favs=S.favs.filter(function(x){ return x!==id; });
   closeModal(); toast('اتحذف إعلانك'); renderAccount();
 }
-function featureMyAd(id){ var a=adOf(id); if(!a) return; openPaidOrder('إعلان مميز', S.settings.prices.featured, id); }
+function featureMyAd(id){
+  var a=adOf(id); if(!a) return;
+  /* تعديل B — حصة التمييز داخل الباقة: باقة نشطة وحصة متبقية = تمييز مجاني فوري؛
+     الحصة خلصت = منع مع ترشيح الباقة الأكبر؛ مفيش باقة = مسار الدفع الحالي كما هو. */
+  var uid=a.userId||S.user;
+  var act=(typeof pkgActiveFor==='function')? pkgActiveFor(uid) : null;
+  if(act){
+    var chk=(typeof pkgCanFeature==='function')? pkgCanFeature(uid) : {ok:false, used:0, limit:0, nextPkg:null};
+    if(!chk.ok){ toast(pkgQuotaBlockMsg(chk)); return; }
+    a.featured=true;
+    a.featuredExpiresAt=Date.now()+(S.settings.prices.featuredDays||7)*DAYMS;
+    try{ persistStateNow(); }catch(e){}
+    if(typeof sbPushAd==='function') sbPushAd(a);
+    toast('اتميّز إعلانك «'+a.title+'» ضمن باقتك — من غير دفع تاني');
+    try{ if(typeof renderAccount==='function') renderAccount(); }catch(e){}
+    return;
+  }
+  openPaidOrder('إعلان مميز', S.settings.prices.featured, id);
+}
 function renewAd(id){
   var a=adOf(id); if(!a || a.userId!==S.user){ toast('الإعلان ده مش بتاعك'); return; }
   var nid='a'+Date.now();
@@ -3067,8 +3201,11 @@ function paidAction(id, ok, reason){
     } else if(p.feature.indexOf('باقة')>-1){
       var days=30; S.packages.forEach(function(pk){ if(p.feature.indexOf(pk.name)>-1) days=pk.days; });
       p.expiresAt=now+days*DAYMS; p.expires='ينتهي بعد '+days+' يوم';
+      if(typeof rebuildMyPackages==='function') rebuildMyPackages();
     } else { p.expiresAt=now+30*DAYMS; p.expires='ينتهي بعد 30 يوم'; }
   }
+  /* تعديل A2 — دفع حالة الطلب (قبول/رفض + expires_at) للسحابة عشان جهاز جديد يستعيد الباقة */
+  if(typeof sbPushPaid==='function') sbPushPaid(p);
   adminLog((ok?'قبول':'رفض')+' طلب مدفوع: '+p.feature+' — '+p.userName+(reason?' ('+reason+')':''));
   if(p.userId!==S.user || true){
     if(ok) notifyFor(p.userId,'fa-circle-check','اتوافق على طلبك المدفوع واتفعّل','طلب «'+p.feature+'» بـ '+fmt(p.price)+' جنيه اتفعّل — '+(p.expires||'')+'. اضغط هنا لفتحه.',''+targetType,targetId);
@@ -3676,6 +3813,7 @@ function sbPushPaid(p){
     else if(p.receiptImg.indexOf('data:')===0 && p.receiptImg.length<150000) receiptForCloud=p.receiptImg;
   }
   var q={feature:p.feature,price:p.price,phone:p.phone,receipt:p.receipt,status:p.status,ad_id:p.adId||null,local_user_id:p.userId,local_paid_id:p.id};
+  if(p.expiresAt) q.expires_at=new Date(p.expiresAt).toISOString(); /* تعديل A2 — تاريخ الانتهاء: جهاز جديد يشتق الباقة منه */
   if(receiptForCloud) q.receipt_img=receiptForCloud;
   if(sbIsUuid(p.userId)) q.user_id=p.userId;
   /* الإرسال بـ return=minimal وبأفضل جلسة متاحة: return=representation كان بيخلي RETURNING
@@ -3722,6 +3860,11 @@ function sbPullPaidOrders(){
       S.paidOrders.push(np); byLocal[np.id]=np; if(np.sbId) bySb[np.sbId]=np; changed++;
     });
     if(changed){ persistStateNow(); if(currentView==='admin' && adminTab==='paid') renderAdmin('paid'); }
+    /* تعديل A — بعد دمج صفوف paid_orders المسحوبة: إعادة بناء myPackages من
+       السحابة، فالجهاز الجديد يستعيد الباقة المفعّلة. الـ np المسحوب بيحمل
+       status و expiresAt أصلاً (من r.status و r.expires_at) — من غيرهم ما كانش
+       ينفع نشتق الباقة على جهاز جديد */
+    if(changed && typeof rebuildMyPackages==='function'){ try{ rebuildMyPackages(); }catch(e){} }
   }).catch(function(){});
 }
 var _supabaseSqlV12=supabaseSql;
@@ -3761,7 +3904,7 @@ function adminPaid(){
   var list=S.paidOrders;
   if(!list.length) return '<div class="empty panel-card"><i class="fa-solid fa-money-bill-wave"></i>لا توجد طلبات مدفوعة.</div>';
   return '<p class="small">راجع الوصل، وقارن المبلغ والرقم برقم فودافون كاش الإدارة ('+S.settings.vodafone+')، وبعدها اقبل أو ارفض بسبب واضح يوصل للمستخدم.</p>'+list.map(function(p){
-    var st= p.status==='pending'? '<span class="pill gold">قيد المراجعة</span>' : p.status==='approved'? '<span class="pill green">مقبول ومفعّل'+(p.expires?' — '+p.expires:'')+'</span>' : '<span class="pill red">مرفوض'+(p.reason?' — '+esc(p.reason):'')+'</span>';
+    var st= p.status==='pending'? '<span class="pill gold">قيد المراجعة</span>' : p.status==='approved'? '<span class="pill green">مقبول ومفعّل'+(p.expires?' — '+p.expires:'')+'</span>' : p.status==='expired'? '<span class="pill">منتهية'+(p.expires?' — '+p.expires:'')+'</span>' : '<span class="pill red">مرفوض'+(p.reason?' — '+esc(p.reason):'')+'</span>';
     var ad=p.adId? adOf(p.adId): null;
     var imgOk=!!(p.receiptImg && (p.receiptImg.indexOf('data:image')===0 || /^https:\/\//.test(p.receiptImg)));
     var memberAds=S.ads.filter(function(a){ return a.userId===p.userId && a.status!=='expired'; });
@@ -3794,8 +3937,11 @@ function paidAction(id, ok, reason){
     } else if(p.feature.indexOf('باقة')>-1){
       var days=30; S.packages.forEach(function(pk){ if(p.feature.indexOf(pk.name)>-1) days=pk.days; });
       p.expiresAt=now+days*DAYMS; p.expires='ينتهي بعد '+days+' يوم';
+      if(typeof rebuildMyPackages==='function') rebuildMyPackages();
     } else { p.expiresAt=now+30*DAYMS; p.expires='ينتهي بعد 30 يوم'; }
   }
+  /* تعديل A2 — دفع حالة الطلب (قبول/رفض + expires_at) للسحابة عشان جهاز جديد يستعيد الباقة */
+  if(typeof sbPushPaid==='function') sbPushPaid(p);
   adminLog((ok?'قبول':'رفض')+' طلب مدفوع: '+p.feature+' — '+p.userName+(reason?' ('+reason+')':''));
   if(ok && featMissing) notifyFor(p.userId,'fa-triangle-exclamation','اتوافق على طلب التمييز','طلب «'+p.feature+'» اتقبل، بس التمييز هيتركب أول ما الإدارة تربطه بإعلان محدد من إعلاناتك من لوحة التحكم.','paid','');
   else if(ok) notifyFor(p.userId,'fa-circle-check','اتوافق على طلبك المدفوع واتفعّل','طلب «'+p.feature+'» بـ '+fmt(p.price)+' جنيه اتفعّل — '+(p.expires||'')+'. اضغط هنا لفتحه.',''+targetType,targetId);
@@ -5606,6 +5752,10 @@ applyAuthIdentity = (function(prev){
         /* تعديل B: سحب الملفات الشخصية مرة واحدة مع كل تسجيل دخول (نفس حارس مزامنة الملف
            _sbProfileSyncedAuthId — مش عند كل رسم للصفحة) عشان الجهاز الجديد يستعيد قايمة الأعضاء بعد الدخول على طول */
         if(typeof sbPullProfiles==='function'){ try{ var _pp=sbPullProfiles(); if(_pp && _pp.catch) _pp.catch(function(){}); }catch(e){} }
+        /* تعديل A: سحب الطلبات المدفوعة مرة واحدة مع كل تسجيل دخول (نفس حارس
+           _sbProfileSyncedAuthId) عشان الجهاز الجديد يستعيد الباقة المفعّلة بعد
+           الدخول على طول؛ إعادة البناء بتحصل جوّه sbPullPaidOrders بعد الدمج */
+        if(typeof sbPullPaidOrders==='function'){ try{ sbPullPaidOrders(); }catch(e){} }
       }
     }catch(e){}
     var m=signupLinkLoad(), k=normId(email), link=m[k];
@@ -6049,10 +6199,15 @@ function ensureMyLocForNear(){
 sortAds = function(list){
   var s=(S.filter && S.filter.sort) || ($('sortSel') ? $('sortSel').value : 'new');
   var arr=list.slice();
-  if(s==='cheap') arr.sort(function(a,b){return (Number(a.price)||0)-(Number(b.price)||0);});
-  if(s==='exp') arr.sort(function(a,b){return (Number(b.price)||0)-(Number(a.price)||0);});
-  if(s==='rate') arr.sort(function(a,b){return (b.rating||0)-(a.rating||0);});
-  if(s==='near'){ if(S.myLoc) arr.sort(function(a,b){return myDistTo(a)-myDistTo(b);}); else arr.sort(function(a,b){return (a.dist||99)-(b.dist||99);}); }
+  /* تعديل C — أولوية الباقة في الأقسام: كسر تعادل ثانوي فقط — يشتغل بس لما المقارنة
+     الأساسية تساوي 0، فترتيب الفرز نفسه (الأحدث/الأرخص/الأغلى/الأعلى تقييماً/الأقرب لي) ما يتغيرش.
+     «الأحدث»: المفتاح الأساسي createdAt تنازلياً (مطابق لترتيب الإدراج المعتاد — الأحدث أولاً). */
+  function tierCmp(a,b){ return (typeof pkgScoreBoost==='function' ? pkgScoreBoost(b.userId||'')-pkgScoreBoost(a.userId||'') : 0); }
+  if(s==='cheap') arr.sort(function(a,b){return ((Number(a.price)||0)-(Number(b.price)||0)) || tierCmp(a,b);});
+  if(s==='exp') arr.sort(function(a,b){return ((Number(b.price)||0)-(Number(a.price)||0)) || tierCmp(a,b);});
+  if(s==='rate') arr.sort(function(a,b){return ((b.rating||0)-(a.rating||0)) || tierCmp(a,b);});
+  if(s==='near'){ if(S.myLoc) arr.sort(function(a,b){return (myDistTo(a)-myDistTo(b)) || tierCmp(a,b);}); else arr.sort(function(a,b){return ((a.dist||99)-(b.dist||99)) || tierCmp(a,b);}); }
+  if(s==='new') arr.sort(function(a,b){return ((b.createdAt||0)-(a.createdAt||0)) || tierCmp(a,b);});
   return arr;
 };
 
@@ -6477,6 +6632,8 @@ function srchScoreItem(it, exp, allowFuzzy){
     if(e.syn) sc=Math.round(sc*0.72);
     if(sc>best) best=sc;
   });
+  /* تعديل C — أولوية الباقة في البحث: تُضاف للمطابقة فقط (best>0)، فلا تدخل نتيجة بلا مطابقة */
+  if(best>0 && typeof pkgScoreBoost==='function'){ best+=pkgScoreBoost(it.provId||''); }
   return best;
 }
 function srchPassesFilters(it){
