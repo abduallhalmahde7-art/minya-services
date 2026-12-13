@@ -9131,6 +9131,128 @@ if(S.settings.supabaseAutoSync!==false&&sbEnabled()){
   setTimeout(function(){ sbSyncNow(true); },800);
   setInterval(function(){ sbSyncNow(true); },180000);
 }
+/* ============================================================================
+   Batch 2 (2026-12-13): canonical identity + tombstones.
+   - Auth UID is the only user id: local m... id migrates to UID on sign-in.
+   - link_my_staff() links staff row user_id; failure ignored pre-SQL.
+   - Deleted ads/requests tombstoned locally: no pull/push resurrection.
+   ============================================================================ */
+function sbCanonUid(){ var s=sbMemberSess(); var id=(s&&s.user&&s.user.id)||''; return sbIsUuid(id)?String(id):null; }
+function sbRemapIdIn(obj,oldId,uid,depth){
+  if(!obj||typeof obj!=='object'||depth>8) return;
+  if(Array.isArray(obj)){ for(var i=0;i<obj.length;i++){ if(obj[i]===oldId) obj[i]=uid; else sbRemapIdIn(obj[i],oldId,uid,depth+1); } return; }
+  for(var k in obj){ if(!Object.prototype.hasOwnProperty.call(obj,k)) continue;
+    if(obj[k]===oldId) obj[k]=uid; else if(obj[k]&&typeof obj[k]==='object') sbRemapIdIn(obj[k],oldId,uid,depth+1); }
+}
+function sbMigrateIdentityToUid(){
+  var uid=sbCanonUid(); if(!uid) return false;
+  var me=null; S.users.forEach(function(u){ if(u.id===S.user) me=u; });
+  if(!me||me.id===uid){ if(me) me._sbId=uid; return false; }
+  var em=normId(S.memberAuthEmail||me.email||'');
+  if(!me.email||normId(me.email)!==em) return false; /* never re-own another local user */
+  var oldId=me.id;
+  ['users','ads','requests','paidOrders','reports','notifs','reviews','reqComments','following','favHistory','myPackages'].forEach(function(f){
+    if(S[f]) sbRemapIdIn(S[f],oldId,uid,0);
+  });
+  me.id=uid; me._sbId=uid; S.user=uid;
+  if(S.convos){ var nc={}; for(var cid in S.convos){ if(!Object.prototype.hasOwnProperty.call(S.convos,cid)) continue;
+    var c=S.convos[cid]; sbRemapIdIn(c,oldId,uid,0);
+    var nid=(typeof convoIdFor==='function'&&c.kind&&c.refId&&c.peerId)?convoIdFor(c.kind,c.refId,c.peerId):cid;
+    c.id=nid; nc[nid]=c; } S.convos=nc; }
+  try{ persistStateNow(); }catch(e){}
+  return true;
+}
+var _applyAuthIdentityB2=applyAuthIdentity;
+applyAuthIdentity=function(email){
+  _applyAuthIdentityB2(email);
+  try{ sbMigrateIdentityToUid(); }catch(e){}
+};
+/* staff linking before role probe (RPC absent pre-SQL: ignored) */
+var _sbProbeRoleB2=sbProbeRole;
+sbProbeRole=function(force){
+  if(sbCtxToken('member')||sbCtxToken('admin')){
+    return sbRpc('link_my_staff',{},sbAdminSess()?'admin':'member')
+      .catch(function(){ return null; })
+      .then(function(){ return _sbProbeRoleB2(force); });
+  }
+  return _sbProbeRoleB2(force);
+};
+/* profile sync: canonical local_user_id + clear phone-limit error */
+function sbSyncProfile(u){
+  if(!u||!sbEnabled()) return Promise.resolve(null);
+  if(u.id!==S.user){ return S.adminAuthed?sbPushProfile(u):Promise.resolve(null); }
+  if(!sbCtxToken('member')) return Promise.resolve(null);
+  try{ sbMigrateIdentityToUid(); }catch(e){}
+  return sbRpc('ensure_my_profile',{},'member').catch(function(){ return null; }).then(function(){
+    var authId=sbCanonUid();
+    var role=(u.role==='provider'||u.role==='client')?u.role:'client';
+    var row={name:u.name,role:role,phone:u.phone||null,whatsapp:u.whats||u.whatsapp||null,center:u.center||null,category:u.cat||u.category||null,about:u.about||null,local_user_id:authId||u.id};
+    var av=''; try{ av=avatarUrl(u)||''; }catch(e){}
+    if(av&&/^https:\/\//.test(av)) row.avatar_url=av;
+    if(authId){
+      row.id=authId;
+      return sbReq('profiles','POST',row,'on_conflict=id','member').then(function(){ return true; }).catch(function(e){
+        if(/409/.test(e.message||'')) return sbPatchById('profiles',authId,row,'member');
+        throw e;
+      });
+    }
+    return sbPush('profiles',row,'local_user_id','member');
+  }).then(function(r){ if(r!==null) S.settings.supabaseLastSync=dbNow(); return r; }).catch(function(e){
+    if(/PHONE_LIMIT/.test(e.message||'')){ toast(typeof PHONE_LIMIT_MSG!=='undefined'?PHONE_LIMIT_MSG:'كل رقم هاتف يقدر يعمل 3 حسابات بس كحد أقصى.'); }
+    dbLogAdd('مزامنة ملف شخصي فشلت: '+e.message); return null;
+  });
+}
+function sbPushProfile(u){
+  if(!u||!u.id||!sbEnabled()) return Promise.resolve(null);
+  var av=''; try{ av=avatarUrl(u)||''; }catch(e){}
+  var full={name:u.name,role:(u.role==='provider'||u.role==='admin')?u.role:'client',phone:u.phone||null,whatsapp:u.whats||u.whatsapp||null,
+    center:u.center||null,category:u.cat||u.category||null,about:u.about||null,local_user_id:u._sbId||u.id,
+    verified:!!u.verified,gold:!!u.gold,gold_expires_at:u.goldExpiresAt?new Date(u.goldExpiresAt).toISOString():null,banned:!!u.banned};
+  if(av&&/^https:\/\//.test(av)) full.avatar_url=av;
+  if(u._sbId) return sbPatchVerified('profiles','id=eq.'+encodeURIComponent(u._sbId),full,'admin').then(function(){ u._sbPushed=true; return true; }).catch(function(e){ dbLogAdd('دفع ملف عضو فشل: '+e.message); return null; });
+  if(sbIsUuid(u.id)) return sbPatchVerified('profiles','id=eq.'+encodeURIComponent(u.id),full,'admin').then(function(){ u._sbId=u.id; u._sbPushed=true; return true; }).catch(function(e){ dbLogAdd('دفع ملف عضو فشل: '+e.message); return null; });
+  return sbPush('profiles',full,'local_user_id','admin').then(function(r){ if(r!==null) u._sbPushed=true; return r; });
+}
+/* ---------- tombstones (finding 25 partial) ---------- */
+var SB_TOMB_KEY='minyaTombstonesV1';
+function sbTombLoad(){ try{ var t=JSON.parse(localStorage.getItem(SB_TOMB_KEY)||'{}'); return {ads:t.ads||{},requests:t.requests||{}}; }catch(e){ return {ads:{},requests:{}}; } }
+function sbTombSave(t){
+  var cutoff=Date.now()-180*86400000;
+  ['ads','requests'].forEach(function(kind){
+    var keys=Object.keys(t[kind]).filter(function(k){ return t[kind][k]>cutoff; })
+      .sort(function(a,b){ return t[kind][b]-t[kind][a]; }).slice(0,500);
+    var out={}; keys.forEach(function(k){ out[k]=t[kind][k]; }); t[kind]=out;
+  });
+  try{ localStorage.setItem(SB_TOMB_KEY,JSON.stringify(t)); }catch(e){}
+}
+function sbTombAdd(kind,entity){
+  if(!entity) return; var t=sbTombLoad();
+  if(entity.id) t[kind][entity.id]=Date.now();
+  if(entity._sbId) t[kind][entity._sbId]=Date.now();
+  sbTombSave(t);
+}
+function sbTombHas(kind,entity){
+  if(!entity) return false; var t=sbTombLoad();
+  return !!((entity.id&&t[kind][entity.id])||(entity._sbId&&t[kind][entity._sbId]));
+}
+var _isDemoAdB2=(typeof isDemoAd==='function')?isDemoAd:function(){ return false; };
+isDemoAd=function(a){ return _isDemoAdB2(a)||sbTombHas('ads',a); };
+var _isDemoReqB2=(typeof isDemoReq==='function')?isDemoReq:function(){ return false; };
+isDemoReq=function(r){ return _isDemoReqB2(r)||sbTombHas('requests',r); };
+var _sbPushAdB2=sbPushAd;
+sbPushAd=function(a,opts){ if(sbTombHas('ads',a)) return Promise.resolve(null); return _sbPushAdB2(a,opts); };
+var _sbPushRequestB2=sbPushRequest;
+sbPushRequest=function(r,opts){ if(sbTombHas('requests',r)) return Promise.resolve(null); return _sbPushRequestB2(r,opts); };
+var _confirmDeleteMyAdB2=confirmDeleteMyAd;
+confirmDeleteMyAd=function(id){ sbTombAdd('ads',adOf(id)||{id:id}); return _confirmDeleteMyAdB2(id); };
+var _confirmDeleteMyRequestB2=confirmDeleteMyRequest;
+confirmDeleteMyRequest=function(id){ sbTombAdd('requests',reqOf(id)||{id:id}); return _confirmDeleteMyRequestB2(id); };
+var _delAdB2=delAd;
+delAd=function(id){ sbTombAdd('ads',adOf(id)||{id:id}); return _delAdB2(id); };
+var _delReqB2=delReq;
+delReq=function(id){ sbTombAdd('requests',reqOf(id)||{id:id}); return _delReqB2(id); };
+/* boot: session may already exist (earlier boot call predates this section) */
+try{ var _b2sess=sbMemberSess(); if(_b2sess&&_b2sess.user&&_b2sess.user.email) applyAuthIdentity(_b2sess.user.email); }catch(e){}
 </script>
 
 </body>
