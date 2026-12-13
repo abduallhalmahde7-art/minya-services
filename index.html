@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#005734">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <!-- Batch 4 (XSS): conservative CSP. Inline scripts/handlers are architectural
      in this single-file app, so script-src keeps 'unsafe-inline'; the policy
      still blocks object/base/form hijacking and pins connect/img/font sources. -->
@@ -9809,5 +9812,6 @@ deleteMyAccount=function(){
   });
 };
 </script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 </body>
 </html>
