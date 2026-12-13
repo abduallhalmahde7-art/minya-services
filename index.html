@@ -509,7 +509,7 @@ var S = {
     appName: 'خدمات المنيا',
     vodafone: '01031323687', adminPhone: '01031323687', adminWhats: '201031323687',
     tickerOn: true,
-    ticker: ['تنبيه إداري: تأكد من تحويل رسوم الميزات المدفوعة على محفظة فودافون كاش الرسمية فقط لتجنب النصب', 'جديد: دلوقتي تقدر تستقبل عروض أسعار على طلبك وتتابع حالته خطوة بخطوة', 'خصم 20% على باقة العضوية الذهبية بكوبون MINYA20'],
+    ticker: ['تنبيه إداري: تأكد من تحويل رسوم الميزات المدفوعة على محفظة فودافون كاش الرسمية فقط لتجنب النصب', 'جديد: دلوقتي تقدر تستقبل عروض أسعار على طلبك وتتابع حالته خطوة بخطوة', 'تابع عروض باقات مقدمي الخدمة والعضوية الذهبية من الصفحة الرئيسية'],
     homeAdOn: false, homeAdTitle: 'معرض النيل للأجهزة المنزلية — المنيا', homeAdText: 'تقسيط بدون فوائد على الغسالات والثلاجات والتكييفات، وتوصيل مجاني داخل مدينة المنيا هذا الأسبوع.', homeAdBtn: 'اتصل الآن', homeAdLink: 'tel:01031323687',
     googleOn: true, googleCode: '', amazonOn: true, amazonLink: '', amazonText: 'عروض أمازون مصر — أجهزة وإلكترونيات بتوصيل للمنيا',
     monFeatured: true, monGold: true, monSponsor: true, monPackages: true, monHomeAd: true,
@@ -518,7 +518,7 @@ var S = {
     supabaseStatus: 'online', supabaseLastCheck: 'فحص حي بعد فتح إدخال RLS والرفع الأولي: صحة 200 و GET على الجداول التسعة كلها 200 — 9/9 جاهز', supabaseLastRevive: '', supabaseLastSync: 'الرفع الأولي اكتمل: 13 صف وصلت Supabase (8 إعلانات + 4 طلبات + صف إعدادات main) — و GET بعد الرفع أكد الصفوف فعلاً', supabaseAutoSync: true, supabaseTablesOk: '9 / 9 جاهز (GET 200) — والرفع POST شغال بعد فتح إدخال RLS: ads و requests و app_settings رجّعت 201',
     prices: { featured: 30, featuredDays: 7, ordinaryDays: 10, goldDays: 30, sponsorDays: 30, gold: 200, sponsor: 500, featuredReq: 20, featuredReqDays: 7, broadcastReq: 20 },
     ownerEmail: 'abduallhalmahde7@gmail.com',
-    coupons: [ {code:'MINYA20', pct:20, active:true}, {code:'AHLA10', pct:10, active:true} ]
+    coupons: []
   },
   centers: ['المنيا','بني مزار','مطاي','سمالوط','مغاغة','العدوة','أبو قرقاص','ملوي','دير مواس'],
   categories: [
@@ -652,6 +652,11 @@ function persistStateNow(){
   /* إصلاح الدخول المعتمد (4): دخول الأدمن (adminAuthed) بينتهي بقفل التبويب — ما بيتحفظش أبداً في اللقطة */
   S.adminAuthed=false;
   S.memberAuthEmail=snap.memberAuthEmail||'';
+  /* Batch 1: pinned identity/connection constants — persisted or cloud settings can never move them; coupon list is never kept on a member device. */
+  S.settings.supabaseUrl='https://pyjgonvytukofhemmhsd.supabase.co';
+  S.settings.supabaseAnonKey='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB5amdvbnZ5dHVrb2ZoZW1taHNkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMTQ1MDEsImV4cCI6MjExMTg5MDUwMX0.qcq3NsuIhkbeQ_IejzeXsU5ljBNKoAsgWr9EhMA9Phk';
+  S.settings.supabaseRef='pyjgonvytukofhemmhsd'; S.settings.ownerEmail='abduallhalmahde7@gmail.com';
+  S.settings.coupons=[];
   if(snap.welcomeSeen){ try{ sessionStorage.setItem('minya_welcome_v1','1'); }catch(e){} }
 })();
 /* ===== حارس تنظيف بيانات الاختبار/العرض عند الفتح (خطوة التنظيف 3) =====
@@ -1951,160 +1956,11 @@ function supabaseRefFromUrl(url){
   var m=String(url||'').match(/https?:\/\/([a-z0-9-]+)\.supabase\.co/i);
   return m? m[1] : '';
 }
-function supabaseSql(){
-  return [
-  '-- خدمات المنيا — جداول Supabase (شغّل الكود ده مرة واحدة في SQL Editor)',
-  'create table if not exists profiles (',
-  '  id uuid primary key, name text, role text default \'client\', phone text, whatsapp text,',
-  '  center text, category text, verified boolean default false, gold boolean default false,',
-  '  banned boolean default false, about text, created_at timestamptz default now()',
-  ');',
-  'create table if not exists ads (',
-  '  id uuid primary key default gen_random_uuid(), user_id uuid references profiles(id),',
-  '  title text, category text, sub_category text, center text, price numeric, price_note text,',
-  '  description text, image_url text, featured boolean default false,',
-  '  status text default \'pending\', views int default 0, created_at timestamptz default now()',
-  ');',
-  'create table if not exists requests (',
-  '  id uuid primary key default gen_random_uuid(), user_id uuid references profiles(id),',
-  '  title text, category text, center text, budget numeric, description text,',
-  '  status text default \'new\', created_at timestamptz default now()',
-  ');',
-  'create table if not exists offers (',
-  '  id uuid primary key default gen_random_uuid(), request_id uuid references requests(id) on delete cascade,',
-  '  user_id uuid references profiles(id), price numeric, duration text, message text,',
-  '  status text default \'pending\', local_offer_id text, local_request_id text, local_user_id text, created_at timestamptz default now()',
-  ');',
-  'create table if not exists messages (',
-  '  id uuid primary key default gen_random_uuid(), request_id uuid references requests(id) on delete cascade,',
-  '  sender_id uuid references profiles(id), body text, local_request_id text, local_sender_id text, created_at timestamptz default now()',
-  ');',
-  'create table if not exists paid_orders (',
-  '  id uuid primary key default gen_random_uuid(), user_id uuid references profiles(id),',
-  '  feature text, price numeric, phone text, receipt text, status text default \'pending\',',
-  '  reason text, expires_at timestamptz, created_at timestamptz default now()',
-  ');',
-  'create table if not exists reviews (',
-  '  id uuid primary key default gen_random_uuid(), target_type text, target_id text,',
-  '  user_id uuid references profiles(id), stars int, body text, local_user_id text, created_at timestamptz default now()',
-  ');',
-  'create table if not exists reports (',
-  '  id uuid primary key default gen_random_uuid(), target text, reporter text, reason text,',
-  '  status text default \'open\', result text, created_at timestamptz default now()',
-  ');',
-  'create table if not exists app_settings (key text primary key, value jsonb);',
-  'alter table profiles enable row level security;',
-  'alter table ads enable row level security;',
-  'alter table requests enable row level security;',
-  'alter table offers enable row level security;',
-  'alter table messages enable row level security;',
-  'alter table paid_orders enable row level security;',
-  'alter table reviews enable row level security;',
-  'alter table reports enable row level security;',
-  'alter table app_settings enable row level security;',
-  '-- سياسات RLS آمنة: القراءة العامة للإعلانات المعتمدة والطلبات بس، والبيانات الحساسة لصاحبها فقط عبر Supabase Auth (auth.uid()). الأدمن يقرأ الكل من لوحة Supabase أو بـ service_role اللي بيعدي RLS — ممنوع أي سياسة select using(true) على paid_orders/messages/profiles/reports',
-  'create policy "profiles own read" on profiles for select using (auth.uid() = id);',
-  'create policy "profiles own insert" on profiles for insert with check (auth.uid() = id);',
-  'create policy "profiles own update" on profiles for update using (auth.uid() = id);',
-  'create policy "ads public read approved" on ads for select using (status = \'approved\' or auth.uid() = user_id);',
-  'create policy "ads owner insert" on ads for insert with check (auth.uid() = user_id);',
-  'create policy "ads owner update" on ads for update using (auth.uid() = user_id);',
-  'create policy "ads owner delete" on ads for delete using (auth.uid() = user_id);',
-  'create policy "requests public read" on requests for select using (true);',
-  'create policy "requests owner insert" on requests for insert with check (auth.uid() = user_id);',
-  'create policy "requests owner update" on requests for update using (auth.uid() = user_id);',
-  'create policy "offers participant read" on offers for select using (auth.uid() = user_id or exists (select 1 from requests r where r.id = offers.request_id and r.user_id = auth.uid()));',
-  'create policy "offers owner insert" on offers for insert with check (auth.uid() = user_id);',
-  'create policy "offers owner update" on offers for update using (auth.uid() = user_id or exists (select 1 from requests r where r.id = offers.request_id and r.user_id = auth.uid()));',
-  'create policy "messages participant read" on messages for select using (auth.uid() = sender_id or exists (select 1 from requests r where r.id = messages.request_id and r.user_id = auth.uid()));',
-  'create policy "messages sender insert" on messages for insert with check (auth.uid() = sender_id);',
-  'create policy "paid own read" on paid_orders for select using (auth.uid() = user_id);',
-  'create policy "paid own insert" on paid_orders for insert with check (auth.uid() = user_id);',
-  'create policy "paid own update" on paid_orders for update using (auth.uid() = user_id);',
-  'create policy "reviews public read" on reviews for select using (true);',
-  'create policy "reviews owner insert" on reviews for insert with check (auth.uid() = user_id);',
-  'create policy "reports insert only" on reports for insert with check (true);',
-  '-- reports: لا توجد سياسة select/insert عامة للقراءة — القراءة والتعديل للأدمن فقط عبر لوحة Supabase / service_role',
-  'create policy "settings public read" on app_settings for select using (true);',
-  '-- app_settings: الكتابة للأدمن فقط عبر لوحة Supabase / service_role — لا توجد سياسة كتابة عامة بمفتاح anon',
-  'create index if not exists idx_ads_status on ads(status);',
-  'create index if not exists idx_ads_cat on ads(category);',
-  'create index if not exists idx_req_status on requests(status);',
-  '-- صلاحيات الوصول (GRANT) — خطوة إجبارية: من غيرها PostgREST بيرجع 42501 permission denied حتى لو الجدول والسياسات موجودين',
-  '-- الـ GRANT بيفتح الوصول على مستوى الجدول بس، وصفوف البيانات نفسها بتفضل محكومة بسياسات RLS اللي فوق',
-  'grant usage on schema public to anon, authenticated, service_role;',
-  'grant select, insert, update, delete on all tables in schema public to anon, authenticated, service_role;',
-  'alter default privileges in schema public grant select, insert, update, delete on tables to anon, authenticated, service_role;',
-  '-- أعمدة الموقع lat/lng (تحديد الموقع): شغّل السطرين دول مرة واحدة في SQL Editor عشان إحداثيات الإعلانات والطلبات تتزامن — التطبيق بيشتغل وبيزامن من غيرهم عادي لحد ما تشغّلهم (الدفع بيتراجع تلقائياً لنسخة من غير lat/lng لو فشل)',
-  'alter table ads add column if not exists lat double precision, add column if not exists lng double precision;',
-  'alter table requests add column if not exists lat double precision, add column if not exists lng double precision;',
-  '-- أعمدة المحادثات الخاصة 1:1 (المراسلة): شغّل السطر ده مرة واحدة في SQL Editor عشان رسائل المحادثات الخاصة تتزامن بمعرّف المحادثة — التطبيق بيشتغل وبيزامن من غيره عادي لحد ما تشغّله (الدفع بيتراجع تلقائياً لنسخة من غير الأعمدة الجديدة لو فشل)',
-  'alter table messages add column if not exists local_convo_id text, add column if not exists local_ad_id text, add column if not exists local_peer_id text;',
-  '-- خصوصية المحادثات: التطبيق نفسه بيطلب من جدول messages بس الصفوف اللي المستخدم الحالي طرف فيها (local_sender_id أو local_peer_id)، وسياسات RLS اللي فوق بتفضل هي الحارس على مستوى قاعدة البيانات — ما تضيفش أي سياسة select using(true) على messages أبداً',
-  '-- Storage: أنشئ Bucket عام باسم ad-images من Storage ← New bucket (Public) لصور الإعلانات — 1GB مجاناً'
-  ];
-}
-function supabaseFixSql(){
-  return [
-  '-- إصلاح صلاحيات الوصول (GRANT) — خدمات المنيا',
-  '-- امتى تستخدمه؟ لو الفحص الشامل طلع الجداول «موجودة» لكن مش «جاهزة»،',
-  '-- أو أي طلب رجّع: HTTP 401 {"code":"42501","message":"permission denied for table ..."}',
-  '-- الجداول والسياسات موجودة فعلاً (مفيش PGRST205) — الناقص هو منح الوصول لأدوار PostgREST.',
-  '-- الكود آمن ويتكرر: شغّله مرة واحدة في SQL Editor ← New query ← Run، وبعده ارجع للتطبيق',
-  '-- واضغط «فحص شامل» (لازم يطلع 9/9 جاهز) وبعدين «رفع البيانات الحالية لـ Supabase».',
-  'grant usage on schema public to anon, authenticated, service_role;',
-  'grant select, insert, update, delete on public.profiles to anon, authenticated, service_role;',
-  'grant select, insert, update, delete on public.ads to anon, authenticated, service_role;',
-  'grant select, insert, update, delete on public.requests to anon, authenticated, service_role;',
-  'grant select, insert, update, delete on public.offers to anon, authenticated, service_role;',
-  'grant select, insert, update, delete on public.messages to anon, authenticated, service_role;',
-  'grant select, insert, update, delete on public.paid_orders to anon, authenticated, service_role;',
-  'grant select, insert, update, delete on public.reviews to anon, authenticated, service_role;',
-  'grant select, insert, update, delete on public.reports to anon, authenticated, service_role;',
-  'grant select, insert, update, delete on public.app_settings to anon, authenticated, service_role;',
-  'alter default privileges in schema public grant select, insert, update, delete on tables to anon, authenticated, service_role;',
-  '-- ملحوظة أمان: الـ GRANT لوحده مش بيفتح البيانات — سياسات RLS بتفضل هي اللي بتقرر كل صف يتشاف أو يتعدل لمين (auth.uid()).'
-  ].join('\n');
-}
-function copySupabaseFixSql(){
-  var ta=$('sbFixSql'); if(!ta) return;
-  function done(){ toast('اتنسخ كود إصلاح الصلاحيات — الصقه في SQL Editor في Supabase وشغّله، وبعدين ارجع اعمل فحص شامل'); }
-  if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(ta.value).then(done, function(){ ta.select(); document.execCommand('copy'); done(); }); }
-  else { ta.select(); document.execCommand('copy'); done(); }
-}
-function supabaseRlsFixSql(){
-  return [
-  '-- فتح إدخال RLS لمرحلة التشغيل الأول — خدمات المنيا',
-  '-- امتى تستخدمه؟ بعد ما الـ GRANT يشتغل والفحص يطلع 9/9 قراءة، لكن الرفع (POST)',
-  '-- يرجع: HTTP 401 {"code":"42501","message":"new row violates row-level security policy for table ..."}',
-  '-- السبب: سياسات الإدخال الحالية مشترطة auth.uid() والتطبيق شغال بمفتاح anon من غير جلسة Auth.',
-  '-- الكود ده بيضيف سياسات إدخال anon للجداول العامة بس (تشغيل أولي)، وبيسيب قراءة',
-  '-- المدفوعات والرسائل والملفات مقفولة على أصحابها زي ما هي. للإنتاج الأقوى: فعّل Supabase Auth',
-  '-- واحذف سياسات الـ anon insert دي وارجع لسياسات auth.uid(). آمن للتكرار (drop if exists).',
-  'drop policy if exists "ads anon insert bootstrap" on ads;',
-  'create policy "ads anon insert bootstrap" on ads for insert to anon, authenticated with check (true);',
-  'drop policy if exists "requests anon insert bootstrap" on requests;',
-  'create policy "requests anon insert bootstrap" on requests for insert to anon, authenticated with check (true);',
-  'drop policy if exists "offers anon insert bootstrap" on offers;',
-  'create policy "offers anon insert bootstrap" on offers for insert to anon, authenticated with check (true);',
-  'drop policy if exists "reviews anon insert bootstrap" on reviews;',
-  'create policy "reviews anon insert bootstrap" on reviews for insert to anon, authenticated with check (true);',
-  'drop policy if exists "reports anon insert bootstrap" on reports;',
-  'create policy "reports anon insert bootstrap" on reports for insert to anon, authenticated with check (true);',
-  'drop policy if exists "settings anon insert bootstrap" on app_settings;',
-  'create policy "settings anon insert bootstrap" on app_settings for insert to anon, authenticated with check (true);',
-  'drop policy if exists "settings anon update bootstrap" on app_settings;',
-  'create policy "settings anon update bootstrap" on app_settings for update to anon, authenticated using (true) with check (true);',
-  '-- ملحوظة: messages و paid_orders و profiles ما اتفتحتش هنا قصداً — دي بيانات حساسة',
-  '-- وإدخالها الصح يكون بجلسة مستخدم مسجل (Supabase Auth) أو من لوحة Supabase نفسها.'
-  ].join('\n');
-}
-function copySupabaseRlsFixSql(){
-  var ta=$('sbRlsSql'); if(!ta) return;
-  function done(){ toast('اتنسخ كود فتح إدخال RLS — الصقه في SQL Editor في Supabase وشغّله، وبعدين ارجع دوس «رفع البيانات الحالية»'); }
-  if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(ta.value).then(done, function(){ ta.select(); document.execCommand('copy'); done(); }); }
-  else { ta.select(); document.execCommand('copy'); done(); }
-}
+function supabaseSql(){ return ['-- Batch 1: database migrations are NOT run from the app.','-- Run only the reviewed migration file (fix-batch1-design.md) from the Supabase dashboard SQL Editor.','-- This panel is read-only status guidance; no bootstrap or policy-opening SQL is embedded in the app.']; }
+function supabaseFixSql(){ return supabaseSql().join('\n'); }
+function copySupabaseFixSql(){ toast('مفيش كود SQL داخل التطبيق — الهجرات بتتنفذ من ملف التصميم المراجَع في لوحة Supabase بس'); }
+function supabaseRlsFixSql(){ return supabaseSql().join('\n'); }
+function copySupabaseRlsFixSql(){ toast('مفيش كود SQL داخل التطبيق — الهجرات بتتنفذ من ملف التصميم المراجَع في لوحة Supabase بس'); }
 function adminDatabase(){
   var st=S.settings;
   return '<div class="revive-hero"><div class="spread" style="flex-wrap:wrap; align-items:flex-start"><div><h3><i class="fa-solid fa-heart-pulse"></i> زر الانتعاش — إعادة تشغيل قاعدة البيانات</h3><p id="reviveStatusText">'+dbStatusText()+'</p></div><span class="pill" style="background:rgba(255,255,255,.16); color:#fff">'+dbStatusHtml()+'</span></div>'
@@ -2116,9 +1972,9 @@ function adminDatabase(){
   +'<div class="panel-card mt"><b><i class="fa-solid fa-link" style="color:var(--brand2)"></i> ربط مشروع Supabase (مجاني بالكامل)</b>'
   +'<p class="small">الخطة المجانية: قاعدة Postgres ‏500MB + تخزين ملفات ‏1GB + ‏50 ألف مستخدم شهرياً — من غير بطاقة. المشروع <span class="mono">pyjgonvytukofhemmhsd</span> جاهز وحالته Healthy، والرابط ومفتاح anon محفوظين فوق والربط مفعّل افتراضياً — واختبار الاتصال الحي رجّع صحة 200. <b>تحديث بعد فتح إدخال RLS والرفع الأولي (فحص حي):</b> الفحص الشامل لسه <b>9/9 جاهز</b> — GET على الجداول التسعة كلها HTTP 200، والرفع الأولي نجح: <b>13 صف وصلت</b> (8 إعلانات + 4 طلبات + صف إعدادات)، و POST على <span class="mono">ads</span> و <span class="mono">requests</span> و <span class="mono">app_settings</span> رجّع <span class="mono">201</span> من غير 401/42501، و GET بعد الرفع أكد الصفوف فعلاً مش <span class="mono">[]</span>. ومخزن <span class="mono">ad-images</span> موجود و PUBLIC وسرده رجّع 200.</p>'
   +'<div class="toggle-row"><div><b>تفعيل الربط بـ Supabase</b><div class="small">لما يبقى شغال، التطبيق بيعتبر Supabase هي قاعدة البيانات الأساسية</div></div><label class="switch"><input type="checkbox" '+(st.supabaseOn?'checked':'')+' onchange="S.settings.supabaseOn=this.checked; adminLog(this.checked?\'تفعيل ربط Supabase\':\'إيقاف ربط Supabase\'); toast(\'اتحفظ التغيير\')"><span class="tr"></span></label></div>'
-  +'<div class="f-row"><div><label>رابط المشروع — Project URL</label><input id="sbUrl" dir="ltr" style="text-align:left" placeholder="https://xxxxxxxxxxxx.supabase.co" value="'+esc(st.supabaseUrl)+'" oninput="var r=supabaseRefFromUrl(this.value); if(r) $(\'sbRef\').value=r"></div>'
-  +'<div><label>مفتاح anon public — من Project Settings ← API</label><textarea id="sbAnon" class="mono" rows="2" placeholder="eyJhbGciOi…">'+esc(st.supabaseAnonKey)+'</textarea></div>'
-  +'<div class="f2"><div><label>معرّف المشروع — Project Ref (بيتملى تلقائياً من الرابط)</label><input id="sbRef" dir="ltr" style="text-align:left" placeholder="xxxxxxxxxxxx" value="'+esc(st.supabaseRef)+'"></div>'
+  +'<div class="f-row"><div><label>رابط المشروع — Project URL</label><input id="sbUrl" readonly dir="ltr" style="text-align:left" placeholder="https://xxxxxxxxxxxx.supabase.co" value="'+esc(st.supabaseUrl)+'" oninput="var r=supabaseRefFromUrl(this.value); if(r) $(\'sbRef\').value=r"></div>'
+  +'<div><label>مفتاح anon public — من Project Settings ← API</label><textarea id="sbAnon" readonly class="mono" rows="2" placeholder="eyJhbGciOi…">'+esc(st.supabaseAnonKey)+'</textarea></div>'
+  +'<div class="f2"><div><label>معرّف المشروع — Project Ref (بيتملى تلقائياً من الرابط)</label><input id="sbRef" readonly dir="ltr" style="text-align:left" placeholder="xxxxxxxxxxxx" value="'+esc(st.supabaseRef)+'"></div>'
   +'<div><label>اسم دالة الانتعاش — Edge Function</label><input id="sbFn" dir="ltr" style="text-align:left" value="'+esc(st.supabaseFn||'revive-project')+'"></div></div>'
   +'<p class="small" style="margin:0"><b>أمان المفاتيح:</b> اللي بيتحط في التطبيق هو مفتاح <span class="mono">anon</span> العام بس، وحمايته بتيجي من Row Level Security على الجداول. أما توكن إدارة Supabase السري فممنوع يتحط في كود التطبيق — أي حد يفتح مصدر الصفحة هيشوفه حتى لو لوحة التحكم مخفية، لأن إخفاء الواجهة مش إخفاء للكود. مكانه الصح والوحيد: سرّ (Secret) محفوظ جوه الـ Edge Function نفسها عند Supabase، وزر الانتعاش بينادي الدالة وهي اللي بتستخدم السر — شوف خطوات إعداد الدالة تحت.</p>'
   +'<div class="flex" style="flex-wrap:wrap"><button class="btn btn-amber" onclick="saveSupabase()"><i class="fa-solid fa-floppy-disk"></i> حفظ الربط</button><button class="btn btn-dark" id="sbTestBtn" onclick="testSupabaseConnection()"><i class="fa-solid fa-plug-circle-check"></i> اختبار الاتصال</button></div>'
@@ -2133,16 +1989,8 @@ function adminDatabase(){
   +'<div class="flex mt" style="flex-wrap:wrap"><button class="btn btn-green" onclick="sbFullCheck()"><i class="fa-solid fa-list-check"></i> فحص شامل — كل الجداول</button><button class="btn btn-amber" onclick="sbSyncNow()"><i class="fa-solid fa-rotate"></i> مزامنة الآن — جلب من Supabase</button><button class="btn btn-dark" onclick="sbUploadLocal()"><i class="fa-solid fa-cloud-arrow-up"></i> رفع البيانات الحالية لـ Supabase</button><button class="btn btn-line" onclick="sbPushSettings()"><i class="fa-solid fa-gears"></i> حفظ إعدادات التطبيق في السحابة</button></div>'
   +'<p class="small" style="margin-bottom:0">• <b>فحص شامل:</b> بيجرب كل جدول (profiles / ads / requests / offers / messages / paid_orders / reviews / reports / app_settings) وبيفرّق بين ثلاث حالات: «جاهز ✓» و«موجود — ناقص صلاحيات GRANT (42501)» و«غير موجود (PGRST205)».<br>• <b>مزامنة الآن:</b> بتجلب أحدث الإعلانات والطلبات من Supabase وتدمجها في الواجهة فوراً.<br>• <b>رفع البيانات الحالية:</b> بيرفع الإعلانات والطلبات المعروضة حالياً كبداية تشغيل (تشغيلها مرة واحدة بعد إنشاء الجداول وبعد إصلاح الصلاحيات).<br>• أي إعلان أو طلب أو عرض أو طلب مدفوع جديد بعد تفعيل الربط بيتبعت لـ Supabase تلقائياً في الخلفية، ولو الاتصال فشل بيبقى محفوظ محلياً ويتزامن في المزامنة الجاية.</p></div>'
 
-  +'<div class="panel-card mt" style="border-color:var(--green)"><b><i class="fa-solid fa-circle-check" style="color:var(--green)"></i> إصلاح الصلاحيات (GRANT) — اتعملت ✅ والفحص بقى 9/9</b>'
-  +'<p class="small">كود الـ GRANT اتشغّل في Supabase بنجاح (<span class="mono">Success. No rows returned</span>) والفحص الشامل الحي اتعاد من برّه التطبيق: <b>النتيجة رقماً 9/9 جاهز للوصول بالقراءة</b> — GET على <span class="mono">profiles / ads / requests / offers / messages / paid_orders / reviews / reports / app_settings</span> رجّع <span class="mono">HTTP 200</span> و <span class="mono">[]</span> على التسعة كلهم، وفحص الصحة <span class="mono">auth/v1/health</span> رجّع 200، ومفيش <span class="mono">401 / 42501 permission denied for table</span> على أي جدول تاني. اختبار الاتصال ناجح، والمزامنة (جلب GET) ناجحة تقنياً — بس رجّعت 0 صفوف لأن الجداول فاضية. الكود ده بقى للمرجع بس لو احتجته تاني:</p>'
-  +'<div class="f-row"><textarea id="sbFixSql" class="mono" rows="6" readonly>'+esc(supabaseFixSql())+'</textarea>'
-  +'<button class="btn btn-ghost" onclick="copySupabaseFixSql()"><i class="fa-solid fa-copy"></i> نسخ كود إصلاح الصلاحيات (GRANT) — اتشغّل خلاص</button></div></div>'
-
-  +'<div class="panel-card mt" style="border-color:var(--green)"><b><i class="fa-solid fa-circle-check" style="color:var(--green)"></i> فتح إدخال RLS اتعمل ✅ — والرفع الأولي نجح: 13 صف وصلت فعلاً</b>'
-  +'<p class="small">كود فتح إدخال RLS اتشغّل في Supabase بنجاح (<span class="mono">Success. No rows returned</span>) ومخزن <span class="mono">ad-images</span> موجود و PUBLIC، وبعده اتعمل الرفع الأولي حياً بنفس حمولة زر «رفع البيانات الحالية» + حفظ الإعدادات: <b>النتيجة رقماً: 13 صف ناجح</b> — POST على <span class="mono">ads</span> ‏8 مرات و <span class="mono">requests</span> ‏4 مرات و <span class="mono">app_settings</span> مرة واحدة، وكلها رجّعت <span class="mono">HTTP 201</span> من غير 401/42501 في المسار الطبيعي. و GET بعد الرفع أكد الصفوف فعلاً مش <span class="mono">[]</span>: ‏<span class="mono">ads</span> ظاهر منه 7 صفوف لـ anon (الإعلانات المعتمدة)، و <span class="mono">requests</span> ‏4 صفوف، و <span class="mono">app_settings</span> صف واحد (<span class="mono">key=main</span>)، وباقي الجداول 0 لأن الرفع الأولي ما بيرفعش لها بيانات بداية. <b>الخطأ الوحيد اللي ظهر حرفياً:</b> الإعلان الوحيد بحالة <span class="mono">pending</span> اترفض لما اتبعت بـ <span class="mono">return=representation</span>: <span class="mono">HTTP 401 {"code":"42501","message":"new row violates row-level security policy for table \\"ads\\""}</span> — لأن سياسة قراءة ads بتسمح لـ anon بالمعتمد بس، فالصف الـ pending مش بيعدي فحص الـ RETURNING؛ ولما اتبعت بـ <span class="mono">return=minimal</span> رجّع <span class="mono">201</span> واتحفظ (وهو موجود في الجدول لكن مش ظاهر لـ anon لحد ما يتعتمد — سلوك آمن ومقصود). زر الرفع في التبويب اتعدّل يرفع بـ <span class="mono">return=minimal</span> فالرفع الجاي من جوه التطبيق هيطلع 13/13. الكود ده بقى للمرجع بس لو احتجته تاني:</p>'
-  +'<div class="f-row"><textarea id="sbRlsSql" class="mono" rows="10" readonly>'+esc(supabaseRlsFixSql())+'</textarea>'
-  +'<button class="btn btn-ghost" onclick="copySupabaseRlsFixSql()"><i class="fa-solid fa-copy"></i> نسخ كود فتح إدخال RLS — اتشغّل خلاص</button></div></div>'
-
+  +'<div class="panel-card mt" style="border-color:var(--green)"><b><i class="fa-solid fa-shield-halved" style="color:var(--green)"></i> حماية قاعدة البيانات — Batch 1</b>'
+  +'<p class="small">الهجرات ما بتتنفذش من داخل التطبيق أبداً، ومفيش أي كود SQL قابل للنسخ هنا. أي تغيير في الجداول أو سياسات RLS بيتنفذ من ملف التصميم المراجَع (fix-batch1-design.md) في لوحة Supabase بس — عشان ما حدش يفتح الصلاحيات بالغلط. استخدم «فحص شامل» فوق للتأكد من حالة الربط.</p></div>'
   +'<div class="panel-card mt"><b><i class="fa-solid fa-list-check" style="color:var(--brand2)"></i> خطوات الربط الكامل (مرة واحدة — بالترتيب)</b><ol class="db-steps">'
   +'<li>✅ <b>اتعملت:</b> مشروع <span class="mono">minya-services</span> اتعمل على الخطة المجانية وحالته Healthy (منطقة West EU — Ireland).</li>'
   +'<li>✅ <b>اتعملت:</b> رابط المشروع ومفتاح <b>anon public</b> محفوظين فوق والربط مفعّل افتراضياً، واختبار الاتصال أثبت إن المشروع بيرد وشغال.</li>'
@@ -2157,10 +2005,7 @@ function adminDatabase(){
   +'<li><b>الخطوة المتبقية عشان الانتعاش يشتغل فعلياً — حساب الأدمن في Supabase Auth:</b> من نموذج «تسجيل دخول الأدمن في Supabase» اللي في أول التبويب ده، اعمل حساب أدمن أول مرة بإيميل <span class="mono">abduallhalmahde7@gmail.com</span> وباسورد من اختيارك (وأكّد الإيميل من رسالة التأكيد لو وصلتك)، وتأكد إن نفس الإيميل موجود في سر <span class="mono">ADMIN_EMAILS</span> عند دالة الانتعاش — من غير الحساب ده الدالة هتفضل ترد 401 وأي ضغطة انتعاش هتطلب تسجيل الدخول الأول.</li>'
   +'<li>بعد كده، لو المشروع وقف في أي وقت، <b>زر الانتعاش</b> اللي فوق (وموجود كمان في رأس اللوحة والإحصائيات) بيرجّعه بضغطة واحدة.</li></ol></div>'
 
-  +'<div class="panel-card mt"><b><i class="fa-solid fa-table" style="color:var(--brand2)"></i> كود إنشاء الجداول (SQL)</b><p class="small">الجداول دي هي نفس نظام التطبيق الحالي: أعضاء، إعلانات، طلبات، عروض أسعار، محادثات، طلبات مدفوعة، تقييمات، بلاغات، وإعدادات.</p>'
-  +'<div class="f-row"><textarea id="sbSql" class="mono" rows="12" readonly>'+esc(supabaseSql().join('\n'))+'</textarea>'
-  +'<button class="btn btn-amber" onclick="copySupabaseSql()"><i class="fa-solid fa-copy"></i> نسخ كود SQL</button></div></div>'
-
+  +'<div class="panel-card mt"><b><i class="fa-solid fa-table" style="color:var(--brand2)"></i> حالة الهجرات</b><p class="small">إصدار الهجرة المستهدف: Batch 1 (RLS/RPC + أعمدة محمية). التنفيذ من لوحة Supabase بملف التصميم المراجَع فقط — التطبيق نفسه ما بيحتويش أي SQL إنشاء أو فتح صلاحيات.</p></div>'
   +'<div class="panel-card mt"><b><i class="fa-solid fa-shield-halved" style="color:var(--brand2)"></i> دالة الانتعاش الآمنة (Edge Function) — السرّ برّه التطبيق</b>'
   +'<p class="small">دي الوسيط الآمن بين زر الانتعاش وSupabase: الدالة شغالة على سيرفرات Supabase نفسها (خطة مجانية)، بتتحقق إن اللي بيناديها أدمن مسجّل دخوله، وبعدين بتستخدم توكن الإدارة من أسرارها هي — فالزر بيشتغل بضغطة واحدة من لوحة التحكم من غير ما أي مفتاح سري يبقى موجود في كود التطبيق أو يوصل لمتصفح أي حد.</p>'
   +'<ol class="db-steps">'
@@ -2177,23 +2022,14 @@ function adminDatabase(){
   +'</section>';
 }
 function saveSupabase(){
-  var st=S.settings;
-  st.supabaseUrl=$('sbUrl').value.trim().replace(/\/+$/,'');
-  st.supabaseAnonKey=$('sbAnon').value.trim();
-  st.supabaseRef=$('sbRef').value.trim() || supabaseRefFromUrl(st.supabaseUrl);
-  st.supabaseFn=($('sbFn').value.trim()||'revive-project').replace(/[^a-z0-9-_]/gi,'');
-  if(st.supabaseUrl && !supabaseRefFromUrl(st.supabaseUrl) && st.supabaseUrl.indexOf('supabase.co')===-1){ toast('رابط المشروع شكله غير صحيح — لازم يكون بصيغة https://xxxx.supabase.co'); return; }
-  if(st.supabaseUrl){ st.supabaseOn=true; if(st.supabaseStatus==='not-linked') st.supabaseStatus='local'; dbLogAdd('حفظ إعدادات ربط Supabase — المشروع: '+(st.supabaseRef||st.supabaseUrl)); }
-  adminLog('حفظ إعدادات ربط Supabase');
-  toast(st.supabaseUrl? 'اتحفظ الربط — جرّب «اختبار الاتصال» دلوقتي' : 'اتحفظت الإعدادات');
-  renderAdmin('database');
+  /* Batch 1: connection identity is pinned in code — settings/cloud values cannot move it. */
+  S.settings.supabaseUrl='https://pyjgonvytukofhemmhsd.supabase.co';
+  S.settings.supabaseAnonKey='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB5amdvbnZ5dHVrb2ZoZW1taHNkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMTQ1MDEsImV4cCI6MjExMTg5MDUwMX0.qcq3NsuIhkbeQ_IejzeXsU5ljBNKoAsgWr9EhMA9Phk';
+  S.settings.supabaseRef='pyjgonvytukofhemmhsd'; S.settings.ownerEmail='abduallhalmahde7@gmail.com';
+  S.settings.supabaseFn='revive-project'; S.settings.supabaseOn=true;
+  adminLog('تأكيد ربط Supabase المثبّت في الكود'); toast('الربط مثبّت في الكود لأمان الحساب — جرّب «اختبار الاتصال»'); renderAdmin('database');
 }
-function copySupabaseSql(){
-  var ta=$('sbSql'); if(!ta) return;
-  function done(){ toast('اتنسخ كود SQL — الصقه في SQL Editor في Supabase وشغّله'); }
-  if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(ta.value).then(done, function(){ ta.select(); document.execCommand('copy'); done(); }); }
-  else { ta.select(); document.execCommand('copy'); done(); }
-}
+function copySupabaseSql(){ toast('مفيش كود SQL داخل التطبيق — الهجرات من ملف التصميم المراجَع في لوحة Supabase بس'); }
 function reviveFnCode(){
   return [
   '// دالة الانتعاش — Supabase Edge Function (Deno)',
@@ -2419,8 +2255,8 @@ function sbFullCheck(){
       return '<div class="spread" style="background:var(--surface2);border-radius:10px;padding:8px 11px; flex-wrap:wrap"><span class="mono">'+r.t+'</span>'+pill+errLine+'</div>';
     }).join('')+'</div>'
     +(ok===SB_TABLES.length? '<p class="small" style="color:var(--green);font-weight:800">النتيجة: '+ok+'/9 — كل الجداول جاهزة، الربط الكامل شغال. دوس «مزامنة الآن» وبعدين «رفع البيانات الحالية لـ Supabase» للمزامنة الأولية.</p>'
-      : (grantN && !missN? '<p class="small" style="color:var(--red);font-weight:800">النتيجة: الجداول '+exists+'/9 موجودة و'+ok+'/9 بس جاهزة للوصول — مفيش PGRST205، المشكلة صلاحيات بس. شغّل «كود إصلاح الصلاحيات (GRANT)» اللي تحت مرة واحدة في SQL Editor وبعدين اعمل الفحص تاني — لازم يطلع 9/9 جاهز قبل المزامنة والرفع.</p>'
-      : '<p class="small">فيه جداول غير موجودة (PGRST205) — انسخ كود إنشاء الجداول اللي تحت وشغّله في SQL Editor، وبعده كود إصلاح الصلاحيات، وبعدين اعمل الفحص تاني.</p>'));
+      : (grantN && !missN? '<p class="small" style="color:var(--red);font-weight:800">النتيجة: الجداول '+exists+'/9 موجودة و'+ok+'/9 بس جاهزة للوصول — مفيش PGRST205، المشكلة صلاحيات بس. راجع هجرة Batch 1 المراجَعة في لوحة Supabase وبعدين اعمل الفحص تاني.</p>'
+      : '<p class="small">فيه جداول غير موجودة (PGRST205) — راجع هجرة Batch 1 المراجَعة في لوحة Supabase وبعدين اعمل الفحص تاني.</p>'));
     toast(ok===SB_TABLES.length? 'الفحص الشامل: 9/9 — كل الجداول جاهزة' : (grantN && !missN? 'الفحص الشامل: الجداول 9/9 موجودة لكن '+ok+'/9 جاهز — ناقص GRANT (42501)' : 'الفحص خلص: '+ok+' من '+SB_TABLES.length+' جدول جاهز'));
     if(adminTab!=='database') renderAdmin(adminTab);
   });
@@ -2458,7 +2294,7 @@ function sbSyncNow(silent){
     sbReq('notifications','GET',null,'select=*&order=created_at.desc&limit=100').catch(function(e){ return null; })
   ]).then(function(res){
     if(res[0]===null && res[1]===null && res[2]===null && syncErrs.length){
-      dbLogAdd('مزامنة فشلت — كل الجلب اترفض. أول خطأ حرفياً: '+syncErrs[0]+(/42501|permission denied/i.test(syncErrs[0])? ' — الحل: شغّل كود إصلاح الصلاحيات (GRANT) في SQL Editor وبعدين اعمل فحص شامل (لازم 9/9) وجرّب المزامنة تاني':''));
+      dbLogAdd('مزامنة فشلت — كل الجلب اترفض. أول خطأ حرفياً: '+syncErrs[0]+(/42501|permission denied/i.test(syncErrs[0])? ' — الحل: راجع هجرة Batch 1 المراجَعة وبعدين اعمل فحص شامل وجرّب المزامنة تاني':''));
       if(!silent) toast('المزامنة فشلت — '+syncErrs[0].slice(0,140)); else dbLogAdd('المزامنة التلقائية عند فتح التطبيق لم تكتمل (غالباً الشبكة) — التطبيق شغال بالبيانات الحالية، والمزامنة اليدوية متاحة من تبويب قاعدة البيانات');
       if(currentView==='admin') renderAdmin(adminTab);
       return;
@@ -2634,7 +2470,7 @@ function sbPatchById(table, id, body){
   var q='id=eq.'+encodeURIComponent(String(id));
   return sbReqAuth(table,'PATCH',body,q).then(function(){ S.settings.supabaseLastSync=dbNow(); return true; }).catch(function(){
     return sbReqAuth(table,'PATCH',sbStripLocalFields(body),q).then(function(){ S.settings.supabaseLastSync=dbNow(); return true; }).catch(function(){
-      return sbReqAuth(table,'PATCH',sbStripUnsafeFields(body),q).then(function(){ S.settings.supabaseLastSync=dbNow(); return true; }).catch(function(e){ dbLogAdd('تحديث صف '+table+' '+id+' فشل — محتاج سياسات التحديث من كود SQL (تعديل D): '+e.message); return null; });
+      return sbReqAuth(table,'PATCH',sbStripUnsafeFields(body),q).then(function(){ S.settings.supabaseLastSync=dbNow(); return true; }).catch(function(e){ dbLogAdd('تحديث صف '+table+' '+id+' فشل — محتاج مراجعة سياسات Batch 1: '+e.message); return null; });
     });
   });
 }
@@ -2642,7 +2478,7 @@ function sbPatchByFilter(table, filter, body){
   if(!sbEnabled() || !filter) return Promise.resolve(null);
   return sbReqAuth(table,'PATCH',body,filter).then(function(){ S.settings.supabaseLastSync=dbNow(); return true; }).catch(function(){
     return sbReqAuth(table,'PATCH',sbStripLocalFields(body),filter).then(function(){ S.settings.supabaseLastSync=dbNow(); return true; }).catch(function(){
-      return sbReqAuth(table,'PATCH',sbStripUnsafeFields(body),filter).then(function(){ S.settings.supabaseLastSync=dbNow(); return true; }).catch(function(e){ dbLogAdd('تحديث صف '+table+' بالفلتر فشل — محتاج سياسات التحديث من كود SQL (تعديل D): '+e.message); return null; });
+      return sbReqAuth(table,'PATCH',sbStripUnsafeFields(body),filter).then(function(){ S.settings.supabaseLastSync=dbNow(); return true; }).catch(function(e){ dbLogAdd('تحديث صف '+table+' بالفلتر فشل — محتاج مراجعة سياسات Batch 1: '+e.message); return null; });
     });
   });
 }
@@ -2668,8 +2504,8 @@ function sbRescuePush(table, wp, p, obj, filter, pick, insertFn, allowFilterPatc
     return sbFindRows(table, filter).then(function(rows){
       var f=(rows && typeof pick==='function')? pick(rows) : null;
       if(f){ obj._sbId=f.id; return sbPatchById(table, f.id, wp).then(markOk); }
-      if(!allowFilterPatch){ dbLogAdd('تخطي دفع مكرر لـ '+table+' — الصف موجود في السحابة بس معرّفه مش مربوط والفلتر مش محدد كفاية للتحديث الآمن؛ شغّل كود SQL (تعديل D) واعمل مزامنة.'); return Promise.resolve(null); }
-      return sbPatchByFilter(table, filter, wp).then(markOk).then(function(r){ if(r===null) dbLogAdd('تخطي دفع مكرر لـ '+table+' — الصف موجود في السحابة بس معرّفه مش مربوط والتحديث محتاج كود SQL (تعديل D): شغّل الكتلة من تبويب قاعدة البيانات واعمل مزامنة.'); return r; });
+      if(!allowFilterPatch){ dbLogAdd('تخطي دفع مكرر لـ '+table+' — الصف موجود في السحابة بس معرّفه مش مربوط والفلتر مش محدد كفاية للتحديث الآمن؛ راجع هجرة Batch 1 واعمل مزامنة.'); return Promise.resolve(null); }
+      return sbPatchByFilter(table, filter, wp).then(markOk).then(function(r){ if(r===null) dbLogAdd('تخطي دفع مكرر لـ '+table+' — الصف موجود في السحابة بس معرّفه مش مربوط والتحديث اترفض من سياسات Batch 1 — اعمل مزامنة وراجع الصلاحيات.'); return r; });
     });
   }
   return sbFindRows(table, filter).then(function(rows){
@@ -3530,7 +3366,7 @@ function openPaidOrder(feature, price, adId){
   +'<label>رقم فودافون كاش للإدارة</label><div class="copy-row"><input readonly value="'+esc(S.settings.vodafone)+'" dir="ltr" style="text-align:center; font-weight:900; font-size:17px"><button type="button" class="btn btn-dark" onclick="copyVodaNum()"><i class="fa-solid fa-copy"></i> نسخ الرقم</button></div></div>'
   +(isFeat? '<div><label>الإعلان اللي هيتميّز (التمييز بيتركب على الإعلان ده بس)</label><select id="poAdId" onchange="paidAdId=this.value">'+myAdsOptions(paidAdId)+'</select></div>':'')
   +(isSpon? '<div><label>القسم اللي هيترعاه (راعٍ واحد بس لكل قسم — 30 يوم)</label><select id="poSponsorSection" onchange="sponsorSectionNote()">'+catOptions('')+'</select><span class="small" id="sponsorNote"></span></div>':'')
-  +'<div><label>كوبون خصم (اختياري)</label><div class="flex"><input id="poCoupon" placeholder="مثال: MINYA20"><button type="button" class="btn btn-ghost" onclick="applyCoupon2('+price+')">تطبيق</button></div><span class="small" id="couponMsg"></span></div>'
+  +'<div><label>كوبون خصم (اختياري)</label><div class="flex"><input id="poCoupon" placeholder="اكتب كود الخصم"><button type="button" class="btn btn-ghost" onclick="applyCoupon2('+price+')">تطبيق</button></div><span class="small" id="couponMsg"></span></div>'
   +'<div class="spread" style="background:var(--surface2); border-radius:10px; padding:10px 12px"><b>الإجمالي المطلوب تحويله</b><b class="price" id="poTotal">'+fmt(price)+' جنيه</b></div>'
   +'<div><label>رقم المحفظة اللي حوّلت منها</label><input id="poPhone" placeholder="01xxxxxxxxx"></div>'
   +'<div><label>صورة الوصل (ارفع لقطة رسالة/إيصال التحويل)</label><input id="poReceiptFile" type="file" accept="image/*" onchange="onReceiptFile(this)"><span class="small" id="receiptName"></span><img id="receiptPreview" alt="معاينة صورة الوصل" style="display:none; max-width:100%; border-radius:10px; margin-top:8px"></div>'
@@ -3968,9 +3804,9 @@ function adminPrices(){
   +'<button class="btn btn-amber" onclick="savePrices()">حفظ الأسعار والمدد</button></div></div>'
   +'<section class="blk"><div class="sec-head"><h2>باقات مقدمي الخدمة</h2></div>'
   + S.packages.map(function(pk){ return '<div class="tbl-row"><div class="spread"><b>'+pk.name+'</b><span class="price" style="font-size:15px">'+fmt(pk.price)+' جنيه / '+pk.days+' يوم</span></div><div class="acts"><button class="mini btn-line" onclick="editPkgPrice(\''+pk.id+'\')">تعديل السعر</button></div></div>'; }).join('')+'</section>'
-  +'<section class="blk"><div class="sec-head"><h2>كوبونات الخصم</h2></div>'
+  +'<section class="blk"><div class="sec-head"><h2>كوبونات الخصم (للمالك فقط)</h2></div><p class="small">الكوبونات محفوظة في إعدادات خاصة بالمالك، والعضو بيتحقق منها عبر السيرفر بس — القايمة ما بتظهرش لأي عضو أو موظف. استخدم أكواد طويلة عشوائية.</p>'
   + S.settings.coupons.map(function(c, i){ return '<div class="tbl-row"><div class="spread"><b style="letter-spacing:.03em">'+esc(c.code)+'</b><span class="pill '+(c.active?'green':'red')+'">خصم '+c.pct+'% — '+(c.active?'مفعّل':'موقوف')+'</span></div><div class="acts"><button class="mini btn-line" onclick="toggleCoupon('+i+')">'+(c.active?'إيقاف':'تفعيل')+'</button><button class="mini btn-red" onclick="delCoupon('+i+')">حذف</button></div></div>'; }).join('')
-  +'<div class="panel-card mt"><b>كوبون جديد</b><div class="f-row"><div class="f2"><div><label>الكود</label><input id="cpCode" placeholder="MINYA30"></div><div><label>نسبة الخصم %</label><input id="cpPct" type="number" min="1" max="90" placeholder="30"></div></div><button class="btn btn-amber" onclick="addCoupon()">إضافة الكوبون</button></div></div></section>';
+  +'<div class="panel-card mt"><b>كوبون جديد</b><div class="f-row"><div class="f2"><div><label>الكود</label><input id="cpCode" placeholder="كود طويل عشوائي (8 حروف على الأقل)"></div><div><label>نسبة الخصم %</label><input id="cpPct" type="number" min="1" max="90" placeholder="30"></div></div><button class="btn btn-amber" onclick="addCoupon()">إضافة الكوبون</button></div></div></section>';
 }
 function savePrices(){
   var p=S.settings.prices;
@@ -4050,17 +3886,7 @@ function sbMapAd(r){
   if((!rating) && revs.length){ rating=Math.round(revs.reduce(function(s,x){return s+x.stars;},0)/revs.length*10)/10; rc=revs.length; }
   return {_sbId:r.id, _sbLocalId:(r.local_ad_id||null), _sbPushed:true, id:r.id, userId:r.user_id||'u1', title:r.title||'', cat:r.category||'artisans', sub:r.sub_category||'', center:r.center||'المنيا', price:Number(r.price||0), priceNote:r.price_note||'يبدأ من', desc:r.description||'', img:safeImgUrl(r.image_url||''), featured:!!r.featured, status:r.status||'approved', views:Number(r.views||0), date:r.created_at? String(r.created_at).slice(0,10):'الآن', rating:rating, ratingCount:rc, dist:5, lat:(r.lat!=null && isFinite(r.lat))? Number(r.lat):(ex? (ex.lat!=null? ex.lat:null):null), lng:(r.lng!=null && isFinite(r.lng))? Number(r.lng):(ex? (ex.lng!=null? ex.lng:null):null), createdAt:r.created_at? Date.parse(r.created_at):Date.now(), expiresAt:(r.created_at? Date.parse(r.created_at):Date.now())+(S.settings.prices.ordinaryDays||10)*DAYMS, favCount: ex? (ex.favCount||0):0};
 }
-var _supabaseSqlBase=supabaseSql;
-supabaseSql = function(){
-  var lines=_supabaseSqlBase();
-  lines.push('-- جدول الإشعارات الدائم (إصلاح معتمد): شغّله مرة واحدة عشان الإشعارات تعيش عبر الأجهزة');
-  lines.push('create table if not exists notifications (');
-  lines.push('  id uuid primary key default gen_random_uuid(), user_id uuid, title text, body text, icon text,');
-  lines.push('  target_type text, target_id text, local_user_id text, local_notif_id text, is_read boolean default false, created_at timestamptz default now()');
-  lines.push(');');
-  lines.push('alter table notifications enable row level security;');
-  return lines;
-}
+/* Batch 1: legacy embedded-SQL wrapper _supabaseSqlBase removed — supabaseSql() is a safe read-only note. */
 /* ============================================================
    إصلاح الثغرات الثلاث الأخيرة:
    1) الهوية: التطبيق بيفتح كزائر مش كمالك، وتسجيل دخول Supabase Auth
@@ -4140,10 +3966,10 @@ function sbUploadReceipt(dataUrl, fileName, orderId){
   /* اسم الملف بيبدأ بمعرّف الطلب نفسه — الصورة مربوطة بالطلب/الإعلان المحدد مش ملف عشوائي */
   var path='receipts/'+(orderId? String(orderId).replace(/[^a-zA-Z0-9_-]/g,'')+'-' : '')+Date.now()+'-'+Math.floor(Math.random()*99999)+'.'+ext;
   var conv=dataUrlToBlob(dataUrl);
-  var headers={'apikey':S.settings.supabaseAnonKey,'Authorization':'Bearer '+sbBestToken(),'Content-Type':conv.type,'x-upsert':'true'};
+  var headers={'apikey':S.settings.supabaseAnonKey,'Authorization':'Bearer '+sbBestToken(),'Content-Type':conv.type /* Batch 1: no x-upsert */};
   function doUp(){
     return fetchWithTimeout(sbBase()+'/storage/v1/object/ad-images/'+path,{method:'POST',headers:headers,body:conv.blob},20000).then(function(r){
-      if(!r.ok){ return r.text().then(function(t){ if(typeof dbLogAdd==='function') dbLogAdd('رفع صورة الوصل لمخزن ad-images فشل (HTTP '+r.status+') '+String(t||'').slice(0,140)+' — غالباً سياسة رفع المخزن لسه ما اتعملتش: شغّل قسم «إصلاح مسار صور الوصولات» من كود SQL في تبويب قاعدة البيانات مرة واحدة.'); return null; }); }
+      if(!r.ok){ return r.text().then(function(t){ if(typeof dbLogAdd==='function') dbLogAdd('رفع صورة الوصل لمخزن ad-images فشل (HTTP '+r.status+') '+String(t||'').slice(0,140)+' — غالباً سياسة رفع المخزن لسه ما اتعملتش: راجع سياسات مخزن الصور في هجرة Batch 1.'); return null; }); }
       return sbBase()+'/storage/v1/object/public/ad-images/'+path;
     }).catch(function(e){ if(typeof dbLogAdd==='function') dbLogAdd('رفع صورة الوصل فشل (اتصال): '+(e&&e.message? e.message : '')); return null; });
   }
@@ -4202,7 +4028,7 @@ function sbPushPaid(p){
 }
 /* جلب الطلبات المدفوعة من السحابة ودمجها في قائمة الأدمن — عشان طلب أي عضو
    (وصورة وصله receipt_img) يظهر في تبويب الطلبات المدفوعة على جهاز الإدارة.
-   القراءة الكاملة محتاجة جلسة مالك + سياسة «paid owner read» من كود SQL. */
+   القراءة الكاملة محتاجة جلسة مالك + سياسات Batch 1. */
 var _paidPullAt=0;
 function sbPullPaidOrders(){
   if(!sbEnabled()) return;
@@ -4211,7 +4037,7 @@ function sbPullPaidOrders(){
   fetchWithTimeout(sbBase()+'/rest/v1/paid_orders?select=*&order=created_at.desc&limit=100',{method:'GET',headers:h},12000).then(function(r){
     return r.text().then(function(t){ var j=null; try{ j=t?JSON.parse(t):null; }catch(e){} return {ok:r.ok, status:r.status, body:j}; });
   }).then(function(res){
-    if(!res.ok){ dbLogAdd('جلب الطلبات المدفوعة من السحابة فشل (HTTP '+res.status+') — المعروض هو المحلي بس. قراءة كل الطلبات من التطبيق محتاجة جلسة مالك وسياسة «paid owner read» من كود SQL في تبويب قاعدة البيانات.'); return; }
+    if(!res.ok){ dbLogAdd('جلب الطلبات المدفوعة من السحابة فشل (HTTP '+res.status+') — المعروض هو المحلي بس. قراءة كل الطلبات من التطبيق محتاجة جلسة مالك وسياسات Batch 1.'); return; }
     if(!Array.isArray(res.body)) return;
     var byLocal={}, bySb={};
     S.paidOrders.forEach(function(p){ if(p.id) byLocal[p.id]=p; if(p.sbId) bySb[p.sbId]=p; });
@@ -4237,16 +4063,7 @@ function sbPullPaidOrders(){
     if(changed && typeof rebuildMyPackages==='function'){ try{ rebuildMyPackages(); }catch(e){} }
   }).catch(function(){});
 }
-var _supabaseSqlV12=supabaseSql;
-supabaseSql = function(){
-  var lines=_supabaseSqlV12();
-  lines.push('-- تحديث جدول المدفوعات (إصلاح الوصل والإعلان المحدد): شغّله مرة واحدة');
-  lines.push('alter table paid_orders add column if not exists ad_id text;');
-  lines.push('alter table paid_orders add column if not exists receipt_img text;');
-  lines.push('alter table paid_orders add column if not exists local_user_id text;');
-  lines.push('alter table paid_orders add column if not exists local_paid_id text;');
-  return lines;
-}
+/* Batch 1: legacy embedded-SQL wrapper _supabaseSqlV12 removed — supabaseSql() is a safe read-only note. */
 function submitPaidOrder2(feature, price){
   var ph=$('poPhone').value.trim(), rc=$('poReceipt').value.trim();
   var sel=$('poAdId'); if(sel) paidAdId=sel.value;
@@ -4264,8 +4081,7 @@ function submitPaidOrder2(feature, price){
   var final=price-(couponDiscount||0); couponDiscount=0;
   var paidId='p'+Date.now();
   function proceed(imgVal){
-    var isUrl=!!(imgVal && /^https:\/\//.test(imgVal));
-    var receiptTxt=(receiptImgName? 'صورة وصل مرفوعة: '+receiptImgName+' — ' : '')+rc+(isUrl? ' — رابط صورة الوصل: '+imgVal : '');
+    var receiptTxt=(receiptImgName? 'صورة وصل مرفوعة في مخزن خاص: '+receiptImgName+' — ' : '')+rc; /* Batch 1: receipt_img stores the private storage path, never a public URL */
     var newPaid={id:paidId, userId:S.user, userName:userOf(S.user).name, feature:feature, price:final, phone:ph, receipt:receiptTxt, receiptImg:imgVal||'', adId:(paidReqId||paidAdId)||'', reqId:paidReqId||'', status:'pending', date:'الآن', reason:'', expiresAt:null, notified2d:false, sponsorSection:sponsorSectionVal||'', sponsorViews:0, sponsorClicks:0, notifiedSponsorExpired:false}; /* تعديل O/P — طلبات الطلبات: معرّف الطلب بيركب في reqId، وفي adId كمان عشان يتزامن عبر عمود ad_id الموجود أصلاً (من غير عمود جديد) */
     S.paidOrders.unshift(newPaid);
     if(typeof sbPushPaid==='function') sbPushPaid(newPaid);
@@ -4291,6 +4107,7 @@ function adminPaid(){
     var st= p.status==='pending'? '<span class="pill gold">قيد المراجعة</span>' : p.status==='approved'? '<span class="pill green">مقبول ومفعّل'+(p.expires?' — '+p.expires:'')+'</span>' : p.status==='expired'? '<span class="pill">منتهية'+(p.expires?' — '+p.expires:'')+'</span>' : '<span class="pill red">مرفوض'+(p.reason?' — '+esc(p.reason):'')+'</span>';
     var ad=p.adId? adOf(p.adId): null;
     var imgOk=!!(p.receiptImg && (p.receiptImg.indexOf('data:image')===0 || /^https:\/\//.test(p.receiptImg)));
+    var receiptPath=(p.receiptImg && !imgOk)? p.receiptImg : ''; /* Batch 1 private receipt path */
     var memberAds=S.ads.filter(function(a){ return a.userId===p.userId && a.status!=='expired'; });
     /* تعديل O/P — «طلب مميز» فيها كلمة «مميز» فبتستثنى من فرع تمييز الإعلانات
        (لا قايمة إعلانات ولا اختيار إعلان عند القبول)، وبيظهر بدلها سطر الطلب. */
@@ -4302,7 +4119,7 @@ function adminPaid(){
     return '<div class="tbl-row"><div class="spread"><b>'+esc(p.feature)+' — '+esc(p.userName)+'</b>'+st+'</div>'
     +'<div class="small">المبلغ: <b>'+fmt(p.price)+' جنيه</b> — التحويل من: '+esc(p.phone)+' — '+p.date+'</div>'
     +'<div class="offer" style="margin-top:7px"><b>بيانات الوصل:</b> <span class="small">'+esc(p.receipt)+'</span></div>'
-    +(imgOk? '<div style="margin-top:7px"><a href="'+esc(p.receiptImg)+'" target="_blank" rel="noopener"><img src="'+esc(p.receiptImg)+'" alt="صورة وصل التحويل" style="max-width:230px; width:100%; border-radius:10px; border:1px solid var(--line)"></a><div class="small">صورة الوصل المرفوعة — اضغطها لفتحها بحجم كامل</div></div>' : '<div class="small" style="margin-top:6px">مفيش صورة وصل مرفوعة مع الطلب ده — البيانات النصية بس.</div>')
+    +(receiptPath? '<div style="margin-top:7px"><button class="mini btn-line" onclick="viewReceipt(\''+esc(receiptPath)+'\')"><i class="fa-solid fa-receipt"></i> عرض صورة الوصل (رابط موقّع خاص)</button></div>' : imgOk? '<div style="margin-top:7px"><a href="'+esc(p.receiptImg)+'" target="_blank" rel="noopener"><img src="'+esc(p.receiptImg)+'" alt="صورة وصل التحويل" style="max-width:230px; width:100%; border-radius:10px; border:1px solid var(--line)"></a><div class="small">صورة وصل قديمة — اضغطها لفتحها بحجم كامل</div></div>' : '<div class="small" style="margin-top:6px">مفيش صورة وصل مرفوعة مع الطلب ده — البيانات النصية بس.</div>')
     +(isFeat? '<div class="small" style="margin-top:6px"><b>الإعلان المستهدف بالتمييز:</b> '+(ad? esc(ad.title) : 'مش مربوط بإعلان محدد')+'</div>' : '')
     +((isReqFeat||isReqBcast)? '<div class="small" style="margin-top:6px"><b>الطلب المستهدف:</b> '+(rqPaid? esc(rqPaid.title)+' — '+esc(catOf(rqPaid.cat).name)+' — '+esc(rqPaid.center)+(isReqBcast? (rqPaid.broadcasted? ' — <span class="pill green">اتبث قبل كده</span>' : ' — لسه ما اتبثش') : '') : 'مش لاقي الطلب (ممكن يكون اتحذف)')+'</div>' : '')
     +(isSpon? '<div class="small" style="margin-top:6px"><b>القسم المرعَى:</b> '+(p.sponsorSection? esc(catOf(p.sponsorSection).name) : '— لم يُحدَّد —')+(p.status==='approved'? ' — <i class="fa-solid fa-eye"></i> '+fmt(p.sponsorViews||0)+' مشاهدة بانر — <i class="fa-solid fa-hand-pointer"></i> '+fmt(p.sponsorClicks||0)+' ضغطة'+(p.expiresAt? ' — ينتهي '+new Date(p.expiresAt).toLocaleDateString('ar-EG') : '') : '')+'</div>' : '')
@@ -4741,7 +4558,7 @@ function sbUploadAvatar(dataUrl){
   var ms=(typeof memberSession==='function')? memberSession(): null; if(ms && ms.access_token) token=ms.access_token;
   var as=(typeof sbAuthValidSession==='function')? sbAuthValidSession(): null; if(as && as.access_token) token=as.access_token;
   var conv=dataUrlToBlob(dataUrl);
-  var headers={'apikey':S.settings.supabaseAnonKey,'Authorization':'Bearer '+token,'Content-Type':conv.type,'x-upsert':'true'};
+  var headers={'apikey':S.settings.supabaseAnonKey,'Authorization':'Bearer '+token,'Content-Type':conv.type /* Batch 1: no x-upsert */};
   return fetchWithTimeout(sbBase()+'/storage/v1/object/ad-images/'+path,{method:'POST',headers:headers,body:conv.blob},20000).then(function(r){
     if(!r.ok) return null;
     return sbBase()+'/storage/v1/object/public/ad-images/'+path;
@@ -4821,14 +4638,7 @@ function sbPushProfile(u){
   if(u._sbId) return sbPatchById('profiles', u._sbId, full).then(function(r){ if(r!==null) u._sbPushed=true; return r; });
   return sbPush('profiles', full, 'local_user_id').then(function(r){ if(r!==null){ u._sbPushed=true; return r; } if(!sbEnabled()) return r; return sbRescuePush('profiles', full, basic, u, '', function(){ return null; }, null, false); });
 }
-var _supabaseSqlBrand=supabaseSql;
-supabaseSql = function(){
-  var lines=_supabaseSqlBrand();
-  lines.push('-- تحديث جدول الملفات الشخصية (تعديل الحساب والصورة من صفحة «حسابي»): شغّله مرة واحدة');
-  lines.push('alter table profiles add column if not exists avatar_url text;');
-  lines.push('alter table profiles add column if not exists local_user_id text;');
-  return lines;
-}
+/* Batch 1: legacy embedded-SQL wrapper _supabaseSqlBrand removed — supabaseSql() is a safe read-only note. */
 
 /* ---------- قسم «تعديل حسابي» داخل صفحة حسابي ---------- */
 function profileEditorHtml(me){
@@ -5187,8 +4997,8 @@ function fpSendPhone(){
   var phone=fpPhone, u=fpPhoneUser;
   if(!u){ fpMsg('fpMsg1',FP_NOT_LINKED); return; }
   var sBtn=$('fpStartBtn'); if(sBtn) sBtn.disabled=true;
-  var code=String(Math.floor(100000+Math.random()*900000));
-  fpReset={phone:phone, userId:u.id, email:u.email||'', code:code, exp:Date.now()+15*60000};
+  var code=''; /* Batch 1: code is server-generated via request_phone_reset; client never generates/stores it */
+  fpReset={phone:phone, userId:u.id, email:u.email||''};
   try{ localStorage.setItem('minyaResetReq', JSON.stringify(fpReset)); }catch(e){}
   /* إصلاح الدخول المعتمد (3): الطلب بيتحفظ كمان في Supabase (جدول password_reset_requests)
      عشان الأدمن يشوف الرمز من أي جهاز ويبعته واتساب — مجاناً تماماً، من غير أي خدمة SMS.
@@ -5210,7 +5020,7 @@ function fpSendPhone(){
     var c=$('fpCode'); if(c){ c.value=''; c.focus(); }
   }
   if(typeof sbEnabled==='function' && sbEnabled()){
-    sbReqMin('password_reset_requests',{phone:phone, user_name:u.name, local_user_id:u.id, email:u.email||null, code:code, status:'pending', expires_at:new Date(fpReset.exp).toISOString()})
+    sbReqMin('password_reset_requests',{phone:phone, user_name:u.name, local_user_id:u.id, email:u.email||null, status:'pending', expires_at:new Date(fpReset.exp).toISOString()})
       .then(function(){ fpFinish(true); })
       .catch(function(e){ if(typeof dbLogAdd==='function') dbLogAdd('حفظ طلب إعادة تعيين كلمة السر في جدول password_reset_requests فشل ('+(e&&e.message? e.message : 'خطأ غير معروف')+') — غالباً الجدول لسه ما اتعملش في Supabase. الطلب اتسجّل محلياً في التطبيق وتم إشعار المالك داخل التطبيق.'); fpFinish(false); });
   } else fpFinish(false);
@@ -5571,200 +5381,25 @@ function handleRecoveryLink(){
 }
 
 /* ---------- (3) طلبات إعادة تعيين الرقم في Supabase: جدول + لوحة الأدمن ---------- */
-var _supabaseSqlReset=supabaseSql;
-supabaseSql = function(){
-  var lines=_supabaseSqlReset();
-  lines.push('-- جدول طلبات إعادة تعيين كلمة السر بالرقم (إصلاح الدخول المعتمد): شغّله مرة واحدة');
-  lines.push('create table if not exists password_reset_requests (');
-  lines.push('  id uuid primary key default gen_random_uuid(), phone text, user_name text, local_user_id text, email text,');
-  lines.push('  code text, status text default \'pending\', expires_at timestamptz, created_at timestamptz default now()');
-  lines.push(');');
-  lines.push('alter table password_reset_requests enable row level security;');
-  lines.push('-- الإدخال مفتوح بمفتاح anon (العضو بيطلب من جهازه)، والقراءة والتحديث لجلسة المالك بس (auth.jwt)');
-  lines.push('create policy "reset insert" on password_reset_requests for insert with check (true);');
-  lines.push('create policy "reset owner read" on password_reset_requests for select using ((auth.jwt() ->> \'email\') = \''+String(S.settings.ownerEmail||'').replace(/'/g,'')+'\');');
-  lines.push('create policy "reset owner update" on password_reset_requests for update using ((auth.jwt() ->> \'email\') = \''+String(S.settings.ownerEmail||'').replace(/'/g,'')+'\');');
-  return lines;
-}
-var _supabaseSqlReceiptFix=supabaseSql;
-supabaseSql = function(){
-  var lines=_supabaseSqlReceiptFix();
-  var oe=String(S.settings.ownerEmail||'').replace(/'/g,'');
-  lines.push('-- إصلاح مسار صور الوصولات (شغّله مرة واحدة): سياسات رفع مخزن ad-images + قراءة المالك لكل الطلبات المدفوعة من التطبيق');
-  lines.push('drop policy if exists "ad-images upload" on storage.objects;');
-  lines.push('create policy "ad-images upload" on storage.objects for insert to anon, authenticated with check (bucket_id = \'ad-images\');');
-  lines.push('drop policy if exists "ad-images upload update" on storage.objects;');
-  lines.push('create policy "ad-images upload update" on storage.objects for update to anon, authenticated using (bucket_id = \'ad-images\') with check (bucket_id = \'ad-images\');');
-  lines.push('drop policy if exists "paid owner read" on paid_orders;');
-  lines.push('create policy "paid owner read" on paid_orders for select using ((auth.jwt() ->> \'email\') = \''+oe+'\');');
-  return lines;
-}
+/* Batch 1: legacy embedded-SQL wrapper _supabaseSqlReset removed — supabaseSql() is a safe read-only note. */
+/* Batch 1: legacy embedded-SQL wrapper _supabaseSqlReceiptFix removed — supabaseSql() is a safe read-only note. */
 /* ---------- تعديل D — SQL المزامنة الكاملة: أعمدة المعرّفات المحلية والفهارس الفريدة وسياسات التحديث والجداول الجديدة ----------
    نصوص SQL بس بتتلحق بنهاية كود تبويب قاعدة البيانات (supabaseSql) بنفس نمط الغلافات اللي قبلها —
    مفيش أي سطر SQL موجود اتغيّر، والمالك بيشغّل الكتل الجديدة مرة واحدة من SQL Editor. */
-var _supabaseSqlSyncD=supabaseSql;
-supabaseSql = function(){
-  var lines=_supabaseSqlSyncD();
-  lines.push('-- ===== تعديل D (1): أعمدة المعرّفات المحلية local_*_id + فهارس فريدة لمنع التكرار — شغّل الكتلة دي مرة واحدة من SQL Editor =====');
-  lines.push('-- دي الأعمدة اللي دفعات الـ upsert في التطبيق بتتطابق عليها (on_conflict)، والفهرس الفريد هو اللي بيخلي إعادة دفع نفس الصف تحدّثه بدل ما تعمل نسخة مكررة منه');
-  lines.push('-- تنبيه مهم: لو إنشاء أي فهرس فريد فشل عشان فيه صفوف مكررة موجودة أصلاً بنفس المعرّف، احذف الصفوف المكررة الأول يدوياً من لوحة Supabase (Table Editor) وخلي صف واحد لكل معرّف، وبعدين شغّل الكود تاني');
-  lines.push('alter table ads add column if not exists local_ad_id text;');
-  lines.push('create unique index if not exists uq_ads_local_ad_id on ads(local_ad_id);');
-  lines.push('alter table requests add column if not exists local_request_id text;');
-  lines.push('create unique index if not exists uq_requests_local_request_id on requests(local_request_id);');
-  lines.push('-- عمود offers.local_offer_id موجود أصلاً في كود إنشاء جدول العروض اللي فوق — هنا الفهرس الفريد بس');
-  lines.push('create unique index if not exists uq_offers_local_offer_id on offers(local_offer_id);');
-  lines.push('alter table reviews add column if not exists local_review_id text;');
-  lines.push('create unique index if not exists uq_reviews_local_review_id on reviews(local_review_id);');
-  lines.push('alter table reports add column if not exists local_report_id text;');
-  lines.push('create unique index if not exists uq_reports_local_report_id on reports(local_report_id);');
-  lines.push('-- عمود paid_orders.local_paid_id مضاف أصلاً فوق في تحديث جدول المدفوعات — هنا الفهرس الفريد بس');
-  lines.push('create unique index if not exists uq_paid_orders_local_paid_id on paid_orders(local_paid_id);');
-  lines.push('-- ملحوظة: مفيش local_message_id لجدول الرسائل قصداً — الرسائل إدخال بس ومش بتتعدّل، فمش محتاجة معرّف upsert');
-  lines.push('-- ===== تعديل D (2): سياسات تحديث anon للجداول الستة — شغّل الكتلة دي مرة واحدة من SQL Editor =====');
-  lines.push('-- الـ upsert (ON CONFLICT DO UPDATE) محتاج سياسة UPDATE تحت RLS عشان يشتغل عند التعارض، وسياسات الإدخال الـ bootstrap اللي فوق مش بتكفي لوحدها — من غير السياسات دي إعادة دفع نفس الصف (تغيير حالة إعلان/طلب/عرض/تقييم/طلب مدفوع/بلاغ) هتترفض');
-  lines.push('drop policy if exists "ads anon update bootstrap" on ads;');
-  lines.push('create policy "ads anon update bootstrap" on ads for update to anon, authenticated using (true) with check (true);');
-  lines.push('drop policy if exists "requests anon update bootstrap" on requests;');
-  lines.push('create policy "requests anon update bootstrap" on requests for update to anon, authenticated using (true) with check (true);');
-  lines.push('drop policy if exists "offers anon update bootstrap" on offers;');
-  lines.push('create policy "offers anon update bootstrap" on offers for update to anon, authenticated using (true) with check (true);');
-  lines.push('drop policy if exists "reviews anon update bootstrap" on reviews;');
-  lines.push('create policy "reviews anon update bootstrap" on reviews for update to anon, authenticated using (true) with check (true);');
-  lines.push('drop policy if exists "paid_orders anon update bootstrap" on paid_orders;');
-  lines.push('create policy "paid_orders anon update bootstrap" on paid_orders for update to anon, authenticated using (true) with check (true);');
-  lines.push('drop policy if exists "reports anon update bootstrap" on reports;');
-  lines.push('create policy "reports anon update bootstrap" on reports for update to anon, authenticated using (true) with check (true);');
-  lines.push('-- ===== تعديل D (3): سياسات جدول الإشعارات notifications — شغّل الكتلة دي مرة واحدة من SQL Editor =====');
-  lines.push('-- الجدول نفسه متعمل فوق أصلاً وRLS مفعّل عليه — دول بس سياسات الإدخال والقراءة الناقصة بمفتاح anon بنفس نمط الـ bootstrap، والتطبيق بيفلتر الإشعارات حسب المستخدم في الكود');
-  lines.push('drop policy if exists "notifications anon insert bootstrap" on notifications;');
-  lines.push('create policy "notifications anon insert bootstrap" on notifications for insert to anon, authenticated with check (true);');
-  lines.push('drop policy if exists "notifications anon select bootstrap" on notifications;');
-  lines.push('create policy "notifications anon select bootstrap" on notifications for select to anon, authenticated using (true);');
-  lines.push('-- ===== تعديل D (4): جدول المفضلة user_favs — شغّله مرة واحدة من SQL Editor =====');
-  lines.push('-- مفضلة كل عضو بتتزامن بين أجهزته: دفع كـ upsert على (local_user_id, ad_id)، وإلغاء التفضيل بيحذف الصف، والفلترة حسب العضو بتتم في كود التطبيق زي جدول الرسائل');
-  lines.push('create table if not exists user_favs (');
-  lines.push('  local_user_id text, ad_id text, created_at timestamptz default now()');
-  lines.push(');');
-  lines.push('alter table user_favs enable row level security;');
-  lines.push('create unique index if not exists uq_user_favs_user_ad on user_favs(local_user_id, ad_id);');
-  lines.push('drop policy if exists "user_favs anon insert bootstrap" on user_favs;');
-  lines.push('create policy "user_favs anon insert bootstrap" on user_favs for insert to anon, authenticated with check (true);');
-  lines.push('drop policy if exists "user_favs anon select bootstrap" on user_favs;');
-  lines.push('create policy "user_favs anon select bootstrap" on user_favs for select to anon, authenticated using (true);');
-  lines.push('drop policy if exists "user_favs anon update bootstrap" on user_favs;');
-  lines.push('create policy "user_favs anon update bootstrap" on user_favs for update to anon, authenticated using (true) with check (true);');
-  lines.push('drop policy if exists "user_favs anon delete bootstrap" on user_favs;');
-  lines.push('create policy "user_favs anon delete bootstrap" on user_favs for delete to anon, authenticated using (true);');
-  lines.push('-- ===== تعديل D (5): جدول البحث المحفوظ saved_searches — شغّله مرة واحدة من SQL Editor =====');
-  lines.push('-- عمليات البحث المحفوظة والأخيرة (kind = saved أو recent) بتتزامن لكل عضو بين أجهزته كـ upsert على (local_user_id, query, kind)، والفلترة حسب العضو بتتم في كود التطبيق');
-  lines.push('create table if not exists saved_searches (');
-  lines.push('  local_user_id text, query text, kind text, created_at timestamptz default now()');
-  lines.push(');');
-  lines.push('alter table saved_searches enable row level security;');
-  lines.push('create unique index if not exists uq_saved_searches_user_query_kind on saved_searches(local_user_id, query, kind);');
-  lines.push('drop policy if exists "saved_searches anon insert bootstrap" on saved_searches;');
-  lines.push('create policy "saved_searches anon insert bootstrap" on saved_searches for insert to anon, authenticated with check (true);');
-  lines.push('drop policy if exists "saved_searches anon select bootstrap" on saved_searches;');
-  lines.push('create policy "saved_searches anon select bootstrap" on saved_searches for select to anon, authenticated using (true);');
-  lines.push('drop policy if exists "saved_searches anon update bootstrap" on saved_searches;');
-  lines.push('create policy "saved_searches anon update bootstrap" on saved_searches for update to anon, authenticated using (true) with check (true);');
-  lines.push('-- ===== تعديل D (6): جدول الإعلانات المحلية local_ads — شغّله مرة واحدة من SQL Editor =====');
-  lines.push('-- الإعلانات المحلية المدفوعة اللي الأدمن بيديرها من لوحته بتتزامن كـ upsert على local_ad_id عشان تظهر بنفس حالتها على كل الأجهزة');
-  lines.push('create table if not exists local_ads (');
-  lines.push('  local_ad_id text, title text, text text, link text, image_url text, priority int default 0,');
-  lines.push('  active boolean default true, starts_at timestamptz, ends_at timestamptz, created_at timestamptz default now()');
-  lines.push(');');
-  lines.push('alter table local_ads enable row level security;');
-  lines.push('create unique index if not exists uq_local_ads_local_ad_id on local_ads(local_ad_id);');
-  lines.push('drop policy if exists "local_ads anon insert bootstrap" on local_ads;');
-  lines.push('create policy "local_ads anon insert bootstrap" on local_ads for insert to anon, authenticated with check (true);');
-  lines.push('drop policy if exists "local_ads anon select bootstrap" on local_ads;');
-  lines.push('create policy "local_ads anon select bootstrap" on local_ads for select to anon, authenticated using (true);');
-  lines.push('drop policy if exists "local_ads anon update bootstrap" on local_ads;');
-  lines.push('create policy "local_ads anon update bootstrap" on local_ads for update to anon, authenticated using (true) with check (true);');
-  lines.push('-- ===== تعديل D (7): جدول سجل قرارات الأدمن admin_log — شغّله مرة واحدة من SQL Editor =====');
-  lines.push('-- قرارات وإجراءات الأدمن بتتسجل هنا وبتتشاف من أي جهاز يفتح تبويب السجل — الإدخال والقراءة بمفتاح anon بنفس نمط الـ bootstrap');
-  lines.push('create table if not exists admin_log (');
-  lines.push('  local_user_id text, action text, details text, created_at timestamptz default now()');
-  lines.push(');');
-  lines.push('alter table admin_log enable row level security;');
-  lines.push('drop policy if exists "admin_log anon insert bootstrap" on admin_log;');
-  lines.push('create policy "admin_log anon insert bootstrap" on admin_log for insert to anon, authenticated with check (true);');
-  lines.push('drop policy if exists "admin_log anon select bootstrap" on admin_log;');
-  lines.push('create policy "admin_log anon select bootstrap" on admin_log for select to anon, authenticated using (true);');
-  lines.push('-- ===== تعديل D (8): صلاحيات الوصول (GRANT) للجداول الجديدة — شغّل السطر ده مرة واحدة من SQL Editor =====');
-  lines.push('-- من غير الـ GRANT ده PostgREST بيرجع 42501 permission denied حتى لو الجداول والسياسات موجودة — والصفوف نفسها بتفضل محكومة بسياسات RLS اللي فوق');
-  lines.push('grant select, insert, update, delete on user_favs, saved_searches, local_ads, admin_log, notifications to anon, authenticated, service_role;');
-  return lines;
-}
+/* Batch 1: legacy embedded-SQL wrapper _supabaseSqlSyncD removed — supabaseSql() is a safe read-only note. */
 /* ================= تعديل K+L — نصوص SQL: عمود واتساب للإعلانات المحلية + عمود قسم الرعاية
    + فهرس وسياسات upsert للملفات + سياسات حذف anon للإعلانات/الطلبات =================
    نصوص SQL بس بتتلحق بنهاية كود تبويب قاعدة البيانات (supabaseSql) بنفس نمط الغلافات اللي قبلها —
    مفيش أي سطر SQL موجود اتغيّر، والمالك بيشغّل الكتل الجديدة مرة واحدة من SQL Editor في تبويب قاعدة البيانات. */
-var _supabaseSqlKL=supabaseSql;
-supabaseSql = function(){
-  var lines=_supabaseSqlKL();
-  lines.push('-- ===== تعديل K: عمود واتساب لجدول الإعلانات المحلية local_ads — شغّله مرة واحدة من SQL Editor =====');
-  lines.push('-- رقم واتساب المعلن بقى بيتدفع مع الإعلان المحلي (sbLocalAdPayload) وبيترجع في السحب — من غير العمود ده الدفع بيتراجع تلقائياً لنسخة من غير whats فالإعلان بيوصل بس من غير رقمه');
-  lines.push('alter table local_ads add column if not exists whats text;');
-  lines.push('-- ===== تعديل L (1): فهرس فريد وسياسات upsert لجدول الملفات profiles — شغّله مرة واحدة من SQL Editor =====');
-  lines.push('-- دفع ملف عضو عدّله الأدمن (sbPushProfile: توثيق/ذهبية/حظر) بيعمل upsert على local_user_id — الفهرس الفريد هو اللي بيخلي ON CONFLICT يشتغل، وسياسات الإدخال/التحديث بنفس نمط الـ bootstrap لباقي الجداول');
-  lines.push('create unique index if not exists uq_profiles_local_user_id on profiles(local_user_id);');
-  lines.push('drop policy if exists "profiles anon insert bootstrap" on profiles;');
-  lines.push('create policy "profiles anon insert bootstrap" on profiles for insert to anon, authenticated with check (true);');
-  lines.push('drop policy if exists "profiles anon update bootstrap" on profiles;');
-  lines.push('create policy "profiles anon update bootstrap" on profiles for update to anon, authenticated using (true) with check (true);');
-  lines.push('-- ===== تعديل L (2): عمود قسم الرعاية لجدول المدفوعات paid_orders — شغّله مرة واحدة من SQL Editor =====');
-  lines.push('-- قسم الرعاية (sponsorSection) بقى بيتدفع مع الطلب المدفوع (sbPushPaid) وبيترجع في السحب — من غير العمود ده الدفع بيتراجع تلقائياً للحمولة الأساسية من غيره فالطلب بيوصل بس من غير قسمه');
-  lines.push('alter table paid_orders add column if not exists sponsor_section text;');
-  lines.push('-- ===== تعديل L (3): سياسات حذف anon للإعلانات والطلبات — شغّلها مرة واحدة من SQL Editor في تبويب قاعدة البيانات =====');
-  lines.push('-- الحذف السحابي (تعديل F: sbDeleteAd/sbDeleteRequest) بيتبعت بمفتاح anon، وسياسات الحذف الحالية (ads owner delete بـ auth.uid) مش بتطابق الـ anon خالص، ومفيش سياسة حذف للطلبات أصلاً — فالحذف السحابي بيتقفل بـ RLS والصف بيرجع تاني مع السحب. السياستان دول بيفتحوا الحذف بمفتاح anon بنفس نمط الـ bootstrap لباقي الجداول');
-  lines.push('-- تنبيه أمان: السياستان دول بيسمحوا لأي حد معاه مفتاح anon العام بحذف صفوف من ads/requests — لو نقلت الحذف بعدين لجلسة أدمن مسجلة، احذف السياستين دول وارجع لسياسات الحذف بـ auth.uid');
-  lines.push('drop policy if exists "ads anon delete bootstrap" on ads;');
-  lines.push('create policy "ads anon delete bootstrap" on ads for delete to anon, authenticated using (true);');
-  lines.push('drop policy if exists "requests anon delete bootstrap" on requests;');
-  lines.push('create policy "requests anon delete bootstrap" on requests for delete to anon, authenticated using (true);');
-  return lines;
-};
+/* Batch 1: legacy embedded-SQL wrapper _supabaseSqlKL removed — supabaseSql() is a safe read-only note. */
 function resetReqPanelHtml(){
-  return '<div class="panel-card mt"><b><i class="fa-solid fa-key" style="color:var(--brand2)"></i> طلبات إعادة تعيين كلمة السر بالرقم (من السحابة — بتظهر على أي جهاز)</b>'
-  +'<p class="small">العضو اللي يطلب رمز إعادة تعيين لرقمه بيظهر طلبه هنا من قاعدة البيانات مباشرة — ابعت له الرمز على واتساب رقمه، وبعدها علّم الطلب «تم». رؤية الطلبات محتاجة جلسة Supabase بإيميل المالك (من بوابة الإدارة أو تبويب قاعدة البيانات). الخدمة مجانية تماماً — مفيش أي SMS مدفوع.</p>'
+  return '<div class="panel-card mt"><b><i class="fa-solid fa-key" style="color:var(--brand2)"></i> طلبات إعادة تعيين كلمة السر بالرقم (للمالك فقط)</b>'
+  +'<p class="small">الرمز بيتم إنشاؤه على السيرفر وبيظهر هنا للمالك بس عشان يبعته واتساب لصاحب الرقم. الموظفون ما يقدروش يشوفوا الرموز. الخدمة مجانية تماماً — مفيش أي SMS مدفوع، ومفيش كود SQL داخل التطبيق.</p>'
   +'<div class="flex" style="flex-wrap:wrap"><button class="btn btn-line" onclick="loadResetRequests()"><i class="fa-solid fa-rotate"></i> تحديث الطلبات</button></div>'
-  +'<div id="resetReqList" style="margin-top:10px"><p class="small">جاري تحميل الطلبات…</p></div>'
-  +'<details style="margin-top:12px"><summary class="small" style="cursor:pointer; font-weight:800">إنشاء جدول password_reset_requests — كود SQL (خطوة مرة واحدة من لوحة Supabase)</summary>'
-  +'<p class="small">الجدول ده مش موجود في قاعدة البيانات لحد ما تنفّذ الكود ده بنفسك: انسخه والصقه في Supabase ← SQL Editor ← New query ← Run. من غير الخطوة دي طلبات الاستعادة بالرقم مش هتوصل هنا أبداً.</p>'
-  +'<textarea id="resetSqlText" class="mono" rows="11" readonly style="direction:ltr; text-align:left; width:100%">'+esc(resetTableSql())+'</textarea>'
-  +'<button class="btn btn-amber" style="margin-top:6px" onclick="copyResetSql(\'resetSqlText\')"><i class="fa-solid fa-copy"></i> نسخ كود إنشاء الجدول</button></details></div>';
+  +'<div id="resetReqList" style="margin-top:10px"><p class="small">جاري تحميل الطلبات…</p></div></div>';
 }
-function resetTableSql(){
-  var oe=String(S.settings.ownerEmail||'').replace(/'/g,'');
-  return [
-  '-- إنشاء جدول طلبات إعادة تعيين كلمة السر بالرقم — خدمات المنيا / Minya Service',
-  '-- شغّل الكود ده مرة واحدة بنفسك في: Supabase ← SQL Editor ← New query ← الصق الكود ← Run',
-  '-- الجدول مش هيتوجد في قاعدة البيانات غير بالخطوة دي. الكود آمن للتكرار.',
-  'create table if not exists password_reset_requests (',
-  '  id uuid primary key default gen_random_uuid(),',
-  '  phone text, user_name text, local_user_id text, email text,',
-  '  code text, status text default \'pending\',',
-  '  expires_at timestamptz, created_at timestamptz default now()',
-  ');',
-  'alter table password_reset_requests enable row level security;',
-  'grant select, insert, update, delete on public.password_reset_requests to anon, authenticated, service_role;',
-  'drop policy if exists "reset insert" on password_reset_requests;',
-  'create policy "reset insert" on password_reset_requests for insert with check (true);',
-  'drop policy if exists "reset owner read" on password_reset_requests;',
-  'create policy "reset owner read" on password_reset_requests for select using ((auth.jwt() ->> \'email\') = \''+oe+'\');',
-  'drop policy if exists "reset owner update" on password_reset_requests;',
-  'create policy "reset owner update" on password_reset_requests for update using ((auth.jwt() ->> \'email\') = \''+oe+'\');'
-  ].join('\n');
-}
-function copyResetSql(id){
-  var ta=$(id); if(!ta) return;
-  function done(){ toast('اتنسخ كود إنشاء الجدول — الصقه في SQL Editor في Supabase وشغّله مرة واحدة، وبعدين ارجع دوس «تحديث الطلبات»'); }
-  if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(ta.value).then(done, function(){ ta.select(); document.execCommand('copy'); done(); }); }
-  else { ta.select(); document.execCommand('copy'); done(); }
-}
+function resetTableSql(){ return '-- Batch 1: no SQL is embedded in the app. Migrations run only from the reviewed design file in the Supabase dashboard.'; }
+function copyResetSql(id){ toast('مفيش كود SQL داخل التطبيق — الهجرات من ملف التصميم المراجَع في لوحة Supabase بس'); }
 function resetReqToken(){
   var as=(typeof sbAuthValidSession==='function')? sbAuthValidSession(): null; if(as && as.access_token) return as.access_token;
   var ms=(typeof memberSession==='function')? memberSession(): null; if(ms && ms.access_token) return ms.access_token;
@@ -5780,7 +5415,7 @@ function loadResetRequests(){
   }).then(function(res){
     if(!res.ok){
       if(res.status===404){
-        box.innerHTML='<p class="small" style="color:var(--red); font-weight:800">جدول password_reset_requests مش موجود في قاعدة البيانات لسه (HTTP 404) — وعشان كده طلبات الاستعادة بالرقم مش بتوصل هنا. الحل: انسخ الكود اللي تحت والصقه في Supabase ← SQL Editor ← Run (مرة واحدة بس)، وبعدين دوس «تحديث الطلبات».</p>'
+        box.innerHTML='<p class="small" style="color:var(--red); font-weight:800">جدول password_reset_requests مش موجود في قاعدة البيانات لسه (HTTP 404) — وعشان كده طلبات الاستعادة بالرقم مش بتوصل هنا. راجع هجرة Batch 1 المراجَعة في لوحة Supabase وبعدين دوس «تحديث الطلبات».</p>'
         +'<textarea id="resetSqlText2" class="mono" rows="11" readonly style="direction:ltr; text-align:left; width:100%">'+esc(resetTableSql())+'</textarea>'
         +'<button class="btn btn-amber" style="margin-top:6px" onclick="copyResetSql(\'resetSqlText2\')"><i class="fa-solid fa-copy"></i> نسخ كود إنشاء الجدول</button>';
         return;
@@ -6000,7 +5635,7 @@ function openLocalAdOrder(){
   +'<div><label>واتساب المعلن (اختياري — بيفتح عند الضغط لو مفيش رابط)</label><input id="loWhats" type="tel" inputmode="tel" placeholder="01xxxxxxxxx"></div></div>'
   +'<div class="offer" style="background:var(--gold-soft); border-color:var(--gold)"><b>الدفع — فودافون كاش:</b><p class="small" style="margin:4px 0 6px">حوّل '+fmt(laPrice())+' جنيه على رقم الإدارة اللي تحت، وارفع صورة الوصل واكتب رقم المحفظة اللي حوّلت منها. الإعلان بيظهر بعد موافقة الإدارة بس.</p>'
   +'<label>رقم فودافون كاش للإدارة</label><div class="copy-row"><input readonly value="'+esc(S.settings.vodafone)+'" dir="ltr" style="text-align:center; font-weight:900; font-size:17px"><button type="button" class="btn btn-dark" onclick="copyVodaNum()"><i class="fa-solid fa-copy"></i> نسخ الرقم</button></div></div>'
-  +'<div><label>كوبون خصم (اختياري)</label><div class="flex"><input id="laCoupon" placeholder="مثال: MINYA20"><button type="button" class="btn btn-ghost" onclick="applyLaCoupon()">تطبيق</button></div><span class="small" id="laCouponMsg"></span></div>'
+  +'<div><label>كوبون خصم (اختياري)</label><div class="flex"><input id="laCoupon" placeholder="اكتب كود الخصم"><button type="button" class="btn btn-ghost" onclick="applyLaCoupon()">تطبيق</button></div><span class="small" id="laCouponMsg"></span></div>'
   +'<div class="spread" style="background:var(--surface2); border-radius:10px; padding:10px 12px"><b>الإجمالي المطلوب تحويله</b><b class="price" id="laTotal">'+fmt(laPrice())+' جنيه</b></div>'
   +'<div><label>رقم المحفظة اللي حوّلت منها</label><input id="loPhone" placeholder="01xxxxxxxxx"></div>'
   +'<div><label>صورة الوصل</label><input type="file" accept="image/*" onchange="onReceiptFile(this)"><span class="small" id="receiptName"></span><img id="receiptPreview" alt="معاينة صورة الوصل" style="display:none; max-width:100%; border-radius:10px; margin-top:8px"></div>'
@@ -6024,7 +5659,7 @@ function submitLocalAdOrder(){
   var paidId='p'+Date.now();
   function proceed(receiptVal, adImgVal){
     laCouponDiscount=0;
-    var receiptTxt=(receiptImgName? 'صورة وصل مرفوعة: '+receiptImgName+' — ' : '')+rc+((receiptVal && /^https:\/\//.test(receiptVal))? ' — رابط صورة الوصل: '+receiptVal : '');
+    var receiptTxt=(receiptImgName? 'صورة وصل مرفوعة في مخزن خاص: '+receiptImgName+' — ' : '')+rc;
     var newPaid={id:paidId, userId:S.user, userName:userOf(S.user).name, feature:'إعلان محلي دوّار', price:price, phone:ph, receipt:receiptTxt, receiptImg:(receiptVal||''), adId:'', status:'pending', date:'الآن', reason:'', expiresAt:null, notified2d:false,
       localAd:{title:title, img:adImgVal||img, link:link, whats:whats}};
     S.paidOrders.unshift(newPaid);
@@ -6034,7 +5669,7 @@ function submitLocalAdOrder(){
     notify('fa-rectangle-ad','إعلانك المحلي قيد المراجعة','طلب إعلانك المحلي «'+title+'» بـ '+fmt(price)+' جنيه وصل الإدارة — هيظهر في الواجهة الرئيسية لمدة '+laDays()+' يوم بعد الموافقة.');
     toast('اتسلم طلب إعلانك — قيد مراجعة الإدارة دلوقتي'); go('account');
   }
-  var adImgPromise=(img.indexOf('data:image')===0 && typeof sbUploadReceipt==='function')? sbUploadReceipt(img,'local-ad.jpg', paidId) : Promise.resolve(null);
+  var adImgPromise=(img.indexOf('data:image')===0 && typeof sbUploadPublicImage==='function')? sbUploadPublicImage(img,'local-ad') : Promise.resolve(null);
   adImgPromise.then(function(adUrl){
     var finalImg=adUrl||img;
     if(receiptImgData && receiptImgData.indexOf('data:image')===0 && typeof sbUploadReceipt==='function'){
@@ -7829,6 +7464,1674 @@ addReqComment = (function(prev){
 })(addReqComment);
 </script>
 
+
+<script>
+/* ============================================================
+   Batch 1 — server-side authorization app layer (design §4)
+   Token contexts, de-privileged payloads, verified mutations,
+   settings split, staff_members, storage prefixes, RPCs.
+   Server (RLS/triggers/RPC) is the authority; UI gates are hints.
+   ============================================================ */
+var SB_PINNED_URL='https://pyjgonvytukofhemmhsd.supabase.co';
+var SB_PINNED_ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB5amdvbnZ5dHVrb2ZoZW1taHNkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMTQ1MDEsImV4cCI6MjExMTg5MDUwMX0.qcq3NsuIhkbeQ_IejzeXsU5ljBNKoAsgWr9EhMA9Phk';
+var SB_PINNED_OWNER='abduallhalmahde7@gmail.com';
+function sbPinSettings(){ try{ S.settings.supabaseUrl=SB_PINNED_URL; S.settings.supabaseAnonKey=SB_PINNED_ANON; S.settings.supabaseRef='pyjgonvytukofhemmhsd'; S.settings.ownerEmail=SB_PINNED_OWNER; S.settings.supabaseFn='revive-project'; }catch(e){} }
+sbPinSettings();
+function sbBase(){ return SB_PINNED_URL; }
+function sbEnabled(){ return !!(S.settings.supabaseOn); }
+function sbMemberSess(){ try{ return (typeof memberSession==='function')? memberSession():null; }catch(e){ return null; } }
+function sbAdminSess(){ try{ return (typeof sbAuthValidSession==='function')? sbAuthValidSession():null; }catch(e){ return null; } }
+function sbCtxToken(ctx){
+  if(ctx==='public') return SB_PINNED_ANON;
+  if(ctx==='admin'){ var a=sbAdminSess(); if(a&&a.access_token) return a.access_token; var m=sbMemberSess(); return (m&&m.access_token)? m.access_token : null; }
+  var mm=sbMemberSess(); return (mm&&mm.access_token)? mm.access_token : null;
+}
+function sbCtxUid(ctx){ var s=(ctx==='admin'&&sbAdminSess())? sbAdminSess() : sbMemberSess(); return (s&&s.user&&s.user.id)? s.user.id : null; }
+function sbCtxEmail(ctx){ var s=(ctx==='admin'&&sbAdminSess())? sbAdminSess() : sbMemberSess(); return (s&&s.user&&s.user.email)? String(s.user.email).toLowerCase() : ''; }
+function sbHeaders(extra,ctx){ var h={'Content-Type':'application/json','apikey':SB_PINNED_ANON}; var t=sbCtxToken(ctx||'public'); if(t) h['Authorization']='Bearer '+t; if(extra){ for(var x in extra) h[x]=extra[x]; } return h; }
+function sbAuthHeaders(extra,ctx){ return sbHeaders(extra,ctx||'member'); }
+function sbBestToken(ctx){ return sbCtxToken(ctx||'member')||SB_PINNED_ANON; }
+function sbIsColumnMissing(e){ return /PGRST204|42703|column .* does not exist|Could not find the .* column|schema cache/i.test(String((e&&e.message)||e||'')); }
+function sbRefreshCtx(ctx){
+  return new Promise(function(resolve){
+    try{
+      if(ctx==='admin' && typeof sbAuthEnsure==='function'){ sbAuthEnsure(function(s){ if(s){ resolve(true); return; } if(typeof memberEnsureSession==='function') memberEnsureSession(function(s2){ resolve(!!s2); }); else resolve(false); }); return; }
+      if(typeof memberEnsureSession==='function'){ memberEnsureSession(function(s){ resolve(!!s); }); return; }
+    }catch(e){}
+    resolve(false);
+  });
+}
+function sbFetch(url,opts,ctx){
+  ctx=ctx||'public';
+  function once(){
+    var o={method:opts.method||'GET',headers:sbHeaders(opts.headers||{},ctx)};
+    if(opts.body!=null) o.body=opts.body;
+    return fetchWithTimeout(url,o,opts.timeout||15000).then(function(r){
+      return r.text().then(function(t){ var j=null; try{ j=t?JSON.parse(t):null; }catch(e){}
+        if(!r.ok){ var err=new Error('HTTP '+r.status+' '+String(t||'').slice(0,220)); err.status=r.status; err.body=j; throw err; }
+        return j; });
+    });
+  }
+  if(ctx!=='public' && !sbCtxToken(ctx)){
+    return sbRefreshCtx(ctx).then(function(ok){ if(!ok||!sbCtxToken(ctx)){ var e=new Error('HTTP 401 no session for '+ctx+' context'); e.status=401; throw e; } return once(); });
+  }
+  return once().catch(function(e){
+    if(e&&e.status===401&&ctx!=='public'){
+      return sbRefreshCtx(ctx).then(function(ok){ if(!ok) throw e; return once(); });
+    }
+    throw e;
+  });
+}
+function sbRpc(name,args,ctx){
+  return sbFetch(sbBase()+'/rest/v1/rpc/'+name,{method:'POST',body:JSON.stringify(args||{})},ctx||'member');
+}
+function sbReq(table,method,body,query,ctx){
+  method=method||'GET';
+  ctx=ctx||(method==='GET'?'public':'member');
+  var prefer=(method==='POST'||method==='PATCH'||method==='DELETE')?'return=representation':'';
+  return sbFetch(sbBase()+'/rest/v1/'+table+(query?('?'+query):''),{method:method,headers:prefer?{'Prefer':prefer}:{},body:body?JSON.stringify(body):null},ctx);
+}
+function sbReqAuth(table,method,body,query,ctx){ return sbReq(table,method,body,query,ctx||'member'); }
+function sbReqMin(table,body,conflictCol,ctx){
+  ctx=ctx||'member';
+  var q=conflictCol?('?on_conflict='+encodeURIComponent(conflictCol)):'';
+  return sbFetch(sbBase()+'/rest/v1/'+table+q,{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify(body)},ctx).then(function(){ return true; });
+}
+function sbPostMin(table,body,conflictCol,ctx){
+  ctx=ctx||'member';
+  return sbReqMin(table,body,conflictCol,ctx).catch(function(e){
+    if(conflictCol&&body&&body[conflictCol]!=null&&/409/.test(e.message||'')){
+      /* Batch 1: paid_orders.local_ad is insert-only (guard_paid_orders locks it on any
+         non-admin update) — the 409 fallback PATCH must omit it or it 42501s. */
+      var patchBody=body;
+      if(table==='paid_orders'&&Object.prototype.hasOwnProperty.call(body,'local_ad')){ patchBody={}; for(var _k in body) if(_k!=='local_ad') patchBody[_k]=body[_k]; }
+      return sbPatchByFilter(table,conflictCol+'=eq.'+encodeURIComponent(String(body[conflictCol])),patchBody,ctx).then(function(r){ if(r!==null) return true; throw e; });
+    }
+    throw e;
+  });
+}
+function sbPatchVerified(table,filter,body,ctx){
+  return sbReq(table,'PATCH',body,filter,ctx||'member').then(function(rows){
+    if(!Array.isArray(rows)||rows.length<1){ var e=new Error('HTTP 403 mutation affected 0 rows on '+table); e.status=403; throw e; }
+    S.settings.supabaseLastSync=dbNow(); return rows;
+  });
+}
+function sbPatchById(table,id,body,ctx){
+  if(!sbEnabled()||!id) return Promise.resolve(null);
+  var q='id=eq.'+encodeURIComponent(String(id));
+  return sbPatchVerified(table,q,body,ctx).then(function(){ return true; }).catch(function(e){
+    if(sbIsColumnMissing(e)){
+      var stripped=sbStripUnsafeFields(body);
+      if(JSON.stringify(stripped)!==JSON.stringify(body)){
+        return sbPatchVerified(table,q,stripped,ctx).then(function(){ return true; }).catch(function(e2){ dbLogAdd('تحديث '+table+' فشل: '+e2.message); return null; });
+      }
+    }
+    dbLogAdd('تحديث '+table+' اترفض/فشل (من غير إعادة محاولة بحقول منقوصة إلا لو عمود ناقص): '+e.message); return null;
+  });
+}
+function sbPatchByFilter(table,filter,body,ctx){
+  if(!sbEnabled()||!filter) return Promise.resolve(null);
+  return sbPatchVerified(table,filter,body,ctx).then(function(){ return true; }).catch(function(e){
+    if(sbIsColumnMissing(e)){
+      var stripped=sbStripUnsafeFields(body);
+      if(JSON.stringify(stripped)!==JSON.stringify(body)){
+        return sbPatchVerified(table,filter,stripped,ctx).then(function(){ return true; }).catch(function(e2){ dbLogAdd('تحديث '+table+' بالفلتر فشل: '+e2.message); return null; });
+      }
+    }
+    dbLogAdd('تحديث '+table+' بالفلتر اترفض/فشل: '+e.message); return null;
+  });
+}
+function sbDeleteRow(table,idCol,id,ctx){
+  if(!sbEnabled()||!id) return Promise.resolve(null);
+  ctx=ctx||((S.adminAuthed&&(table==='local_ads'))?'admin':'member');
+  return sbReq(table,'DELETE',null,idCol+'=eq.'+encodeURIComponent(String(id)),ctx).then(function(rows){
+    if(!Array.isArray(rows)||rows.length<1){ dbLogAdd('حذف سحابي على '+table+' أثّر على 0 صف — ما اتحذفش من السيرفر'); return null; }
+    dbLogAdd('اتحذف من السحابة: '+table+' '+id); return true;
+  }).catch(function(e){ dbLogAdd('حذف سحابي فشل ('+table+' '+id+'): '+e.message); return null; });
+}
+function sbPush(table,payload,conflictCol,ctx){
+  if(!sbEnabled()) return Promise.resolve(null);
+  ctx=ctx||'member';
+  return sbReqMin(table,payload,conflictCol,ctx).then(function(r){ S.settings.supabaseLastSync=dbNow(); return r; }).catch(function(e){
+    if(conflictCol&&payload&&payload[conflictCol]!=null&&/409/.test(e.message||'')){
+      var f=conflictCol+'=eq.'+encodeURIComponent(String(payload[conflictCol]));
+      return sbPatchByFilter(table,f,payload,ctx).then(function(r2){ if(r2!==null){ S.settings.supabaseLastSync=dbNow(); return true; } dbLogAdd('تحديث '+table+' بعد 409 أثّر على 0 صف/اترفض — مش نجاح'); return null; });
+    }
+    dbLogAdd('دفع لـ '+table+' فشل واتحفظ محلياً: '+e.message); return null;
+  });
+}
+function sbFindRows(table,filter,ctx){
+  if(!sbEnabled()||!filter) return Promise.resolve(null);
+  return sbReq(table,'GET',null,'select=id&'+filter+'&limit=10',ctx||'member').then(function(rows){ return Array.isArray(rows)?rows:null; }).catch(function(){ return null; });
+}
+function sbRescuePush(table,wp,p,obj,filter,pick,insertFn,allowFilterPatch,ctx){
+  ctx=ctx||'member';
+  if(!sbEnabled()) return Promise.resolve(null);
+  function markOk(r){ if(r!==null&&obj) obj._sbPushed=true; return r; }
+  if(obj&&obj._sbId) return sbPatchById(table,obj._sbId,wp,ctx).then(markOk);
+  if(obj&&obj._sbPushed){
+    return sbFindRows(table,filter,ctx).then(function(rows){
+      var f=(rows&&typeof pick==='function')?pick(rows):null;
+      if(f){ obj._sbId=f.id; return sbPatchById(table,f.id,wp,ctx).then(markOk); }
+      if(!allowFilterPatch){ dbLogAdd('تخطي دفع مكرر لـ '+table+' — الصف مش مربوط والفلتر مش محدد كفاية'); return null; }
+      return sbPatchByFilter(table,filter,wp,ctx).then(markOk);
+    });
+  }
+  return sbFindRows(table,filter,ctx).then(function(rows){
+    var f=(rows&&typeof pick==='function')?pick(rows):null;
+    if(f){ if(obj){ obj._sbId=f.id; obj._sbPushed=true; } return sbPatchById(table,f.id,wp,ctx); }
+    var ins=(typeof insertFn==='function')?insertFn:function(pl){ return sbPush(table,pl,null,ctx); };
+    return ins(p).then(function(r){
+      if(r!==null){ if(obj) obj._sbPushed=true; return r; }
+      return null; /* Batch 1: no stripped-field insert retry except column-missing handled in patch paths */
+    });
+  });
+}
+function sbOwnerUserId(localId){
+  /* Only a known Auth UUID of the row owner; never stamp the current session on another user's row. */
+  return sbIsUuid(localId)?String(localId):null;
+}
+function sbCentreCoords(center,lat,lng){
+  try{ if(typeof CENTRE_LATLNG!=='undefined'&&CENTRE_LATLNG[center]) return {lat:CENTRE_LATLNG[center][0],lng:CENTRE_LATLNG[center][1]}; }catch(e){}
+  if(lat!=null&&lng!=null&&isFinite(lat)&&isFinite(lng)) return {lat:Math.round(Number(lat)*100)/100,lng:Math.round(Number(lng)*100)/100};
+  return null;
+}
+/* ---------- Storage: uid prefixes only, no x-upsert ---------- */
+function sbRandomSuffix(){ try{ var a=new Uint32Array(2); crypto.getRandomValues(a); return a[0].toString(36)+a[1].toString(36); }catch(e){ return Date.now().toString(36)+Math.floor(Math.random()*1e9).toString(36); } }
+function sbValidateImageDataUrl(dataUrl){
+  var m=/^data:image\/(jpeg|jpg|png|webp);base64,/.exec(String(dataUrl||''));
+  if(!m) return null;
+  var conv=dataUrlToBlob(dataUrl);
+  if(['image/jpeg','image/png','image/webp'].indexOf(conv.type)===-1) return null;
+  if(conv.blob.size>2097152) return null;
+  return conv;
+}
+function sbStorageUpload(bucket,path,conv,ctx){
+  var token=sbCtxToken(ctx||'member');
+  if(!token) return Promise.resolve(null);
+  var headers={'apikey':SB_PINNED_ANON,'Authorization':'Bearer '+token,'Content-Type':conv.type}; /* no x-upsert: receipts/objects are immutable */
+  return fetchWithTimeout(sbBase()+'/storage/v1/object/'+bucket+'/'+path,{method:'POST',headers:headers,body:conv.blob},20000).then(function(r){
+    if(!r.ok) return r.text().then(function(t){ dbLogAdd('رفع صورة لـ '+bucket+' فشل HTTP '+r.status+' '+String(t||'').slice(0,140)); return null; });
+    return path;
+  }).catch(function(e){ dbLogAdd('رفع صورة فشل (اتصال): '+(e&&e.message?e.message:'')); return null; });
+}
+function sbUploadPublicImage(dataUrl,prefix,ctx){
+  ctx=ctx||'member';
+  var uid=sbCtxUid(ctx); if(!sbEnabled()||!uid) return Promise.resolve(null);
+  var conv=sbValidateImageDataUrl(dataUrl); if(!conv){ toast('الصورة لازم تكون jpeg/png/webp وحجمها بعد التصغير أقل من 2 ميجا'); return Promise.resolve(null); }
+  var ext=conv.type==='image/png'?'png':(conv.type==='image/webp'?'webp':'jpg');
+  var path=uid+'/'+String(prefix||'img').replace(/[^a-zA-Z0-9_-]/g,'')+'-'+sbRandomSuffix()+'.'+ext;
+  return sbStorageUpload('ad-images',path,conv,ctx).then(function(p){ return p?sbBase()+'/storage/v1/object/public/ad-images/'+p:null; });
+}
+function sbUploadAvatar(dataUrl){ return sbUploadPublicImage(dataUrl,'avatar','member'); }
+function sbUploadReceipt(dataUrl,fileName,orderId){
+  var uid=sbCtxUid('member'); if(!sbEnabled()||!uid) return Promise.resolve(null);
+  var conv=sbValidateImageDataUrl(dataUrl); if(!conv){ toast('صورة الوصل لازم تكون jpeg/png/webp وأقل من 2 ميجا'); return Promise.resolve(null); }
+  var ext=conv.type==='image/png'?'png':(conv.type==='image/webp'?'webp':'jpg');
+  var safeOrder=String(orderId||'order').replace(/[^a-zA-Z0-9_-]/g,'');
+  var path=uid+'/'+safeOrder+'-'+sbRandomSuffix()+'.'+ext;
+  return sbStorageUpload('payment-receipts',path,conv,'member'); /* returns private path, not a URL */
+}
+function sbSignedReceiptUrl(path,ctx){
+  ctx=ctx||(S.adminAuthed?'admin':'member');
+  return sbFetch(sbBase()+'/storage/v1/object/sign/payment-receipts/'+path,{method:'POST',body:JSON.stringify({expiresIn:300})},ctx).then(function(j){
+    var u=(j&&(j.signedURL||j.signedUrl))||'';
+    if(!u) return null;
+    return u.indexOf('http')===0?u:sbBase()+'/storage/v1'+(u.charAt(0)==='/'?u:'/'+u);
+  });
+}
+function viewReceipt(path){
+  if(!path) return;
+  toast('جاري تجهيز رابط خاص لصورة الوصل…');
+  sbSignedReceiptUrl(path).then(function(url){
+    if(!url){ toast('ما قدرناش نفتح صورة الوصل — اتأكد من جلسة الإدارة'); return; }
+    openModal('<h3>صورة وصل التحويل</h3><img src="'+esc(url)+'" alt="صورة وصل التحويل" style="max-width:100%;border-radius:10px"><p class="small">رابط موقّع خاص بينتهي بعد 5 دقايق.</p>');
+  }).catch(function(){ toast('ما قدرناش نفتح صورة الوصل — اتأكد من جلسة الإدارة'); });
+}
+/* ---------- Push payloads (server owns protected columns) ---------- */
+function sbEnsureAdImage(a,ctx){
+  if(a&&a.img&&String(a.img).indexOf('data:image')===0&&sbEnabled()){
+    return sbUploadPublicImage(a.img,'ad',ctx).then(function(url){ if(url){ a.img=url; try{persistStateNow();}catch(e){} } return url; });
+  }
+  return Promise.resolve(a?a.img:null);
+}
+function sbPushAd(a,opts){
+  opts=opts||{}; var admin=!!opts.admin; var ctx=admin?'admin':'member';
+  if(!a||!sbEnabled()) return Promise.resolve(null);
+  if(!admin&&a.userId&&a.userId!==S.user&&!sbIsUuid(a.userId)) return Promise.resolve(null);
+  if(!admin&&sbIsUuid(a.userId)&&sbCtxUid('member')&&a.userId!==sbCtxUid('member')&&a.userId!==S.user) return Promise.resolve(null);
+  return sbEnsureAdImage(a,ctx).then(function(){
+    var p={title:a.title,category:a.cat,sub_category:a.sub,center:a.center,price:a.price,price_note:a.priceNote,description:a.desc};
+    if(a.img&&/^https:\/\//.test(a.img)) p.image_url=a.img;
+    else if(!a._sbId) p.image_url=null;
+    var cc=sbCentreCoords(a.center,a.lat,a.lng); if(cc){ p.lat=cc.lat; p.lng=cc.lng; }
+    if(admin){
+      p.status=a.status; p.featured=!!a.featured;
+      p.featured_expires_at=a.featuredExpiresAt?new Date(a.featuredExpiresAt).toISOString():null;
+      p.expires_at=a.expiresAt?new Date(a.expiresAt).toISOString():null;
+      var ou=sbOwnerUserId(a.userId); if(ou&&!a._sbId) p.user_id=ou;
+    } else {
+      if(a.status==='expired'&&a.expiresAt&&a.expiresAt<=Date.now()) p.status='expired';
+      if(!a.featured&&a.featuredExpiresAt&&a.featuredExpiresAt<=Date.now()) p.featured=false;
+    }
+    var wp={}; for(var k in p) wp[k]=p[k]; wp.local_ad_id=a.id;
+    function applyRows(rows){ if(rows&&rows[0]){ a._sbId=rows[0].id; if(rows[0].status) a.status=rows[0].status; if(rows[0].featured!=null) a.featured=!!rows[0].featured; } }
+    if(a._sbId) return sbPatchVerified('ads','id=eq.'+encodeURIComponent(a._sbId),wp,ctx).then(function(rows){ applyRows(rows); a._sbPushed=true; return true; }).catch(function(e){ dbLogAdd('دفع إعلان فشل: '+e.message); return null; });
+    return sbPush('ads',wp,'local_ad_id',ctx).then(function(r){
+      if(r!==null){ a._sbPushed=true; return r; }
+      return sbRescuePush('ads',wp,p,a,sbTitleFilter(a.title,a.center,a.userId),function(rows){ return sbTitlePick(rows,a.userId); },null,sbIsUuid(a.userId),ctx);
+    });
+  });
+}
+function sbPushRequest(r,opts){
+  opts=opts||{}; var admin=!!opts.admin; var ctx=admin?'admin':'member';
+  if(!r||!sbEnabled()) return Promise.resolve(null);
+  if(!admin&&r.userId&&r.userId!==S.user&&!sbIsUuid(r.userId)) return Promise.resolve(null);
+  var p={title:r.title,category:r.cat,center:r.center,budget:r.budget,description:r.desc};
+  var cc=sbCentreCoords(r.center,r.lat,r.lng); if(cc){ p.lat=cc.lat; p.lng=cc.lng; }
+  if(admin){
+    p.status=r.status; p.featured=!!r.featured;
+    p.featured_expires_at=r.featuredExpiresAt?new Date(r.featuredExpiresAt).toISOString():null;
+    p.broadcasted_at=r.broadcastAt?new Date(r.broadcastAt).toISOString():(r.broadcasted?new Date().toISOString():null);
+    var ou=sbOwnerUserId(r.userId); if(ou&&!r._sbId) p.user_id=ou;
+  } else {
+    if(r._sbId&&r.status) p.status=r.status; /* member transitions only; trigger validates */
+    if(!r.featured&&r.featuredExpiresAt&&r.featuredExpiresAt<=Date.now()) p.featured=false;
+  }
+  var wp={}; for(var k in p) wp[k]=p[k]; wp.local_request_id=r.id;
+  if(r._sbId) return sbPatchVerified('requests','id=eq.'+encodeURIComponent(r._sbId),wp,ctx).then(function(rows){ if(rows[0]&&rows[0].status) r.status=rows[0].status; r._sbPushed=true; return true; }).catch(function(e){ dbLogAdd('دفع طلب فشل: '+e.message); return null; });
+  return sbPush('requests',wp,'local_request_id',ctx).then(function(res){
+    if(res!==null){ r._sbPushed=true; return res; }
+    return sbRescuePush('requests',wp,p,r,sbTitleFilter(r.title,r.center,r.userId),function(rows){ return sbTitlePick(rows,r.userId); },null,sbIsUuid(r.userId),ctx);
+  });
+}
+function sbPushOffer(o,req){
+  if(!o||!sbEnabled()) return Promise.resolve(null);
+  var p={price:o.price,duration:o.days,message:o.msg,local_offer_id:o.id,local_request_id:req?req.id:null};
+  if(req&&(req._sbId||sbIsUuid(req.id))) p.request_id=req._sbId||req.id;
+  if(o._sbId) return sbPatchById('offers',o._sbId,{price:o.price,duration:o.days,message:o.msg},'member').then(function(r){ if(r!==null) o._sbPushed=true; return r; });
+  return sbPush('offers',p,'local_offer_id','member').then(function(r){ if(r!==null) o._sbPushed=true; return r; });
+}
+function sbPushMessage(reqId,bodyText,extra){
+  if(!sbEnabled()||!sbCtxToken('member')) return Promise.resolve(null);
+  var p={body:bodyText,local_request_id:reqId||null,local_sender_id:S.user};
+  if(sbIsUuid(reqId)) p.request_id=reqId;
+  if(extra){ if(extra.convoId) p.local_convo_id=extra.convoId; if(extra.adId) p.local_ad_id=extra.adId; if(extra.peerId) p.local_peer_id=extra.peerId; }
+  return sbPush('messages',p,null,'member');
+}
+function sbPushComment(targetType,targetId,text,localReviewId){
+  var p={target_type:targetType,target_id:String(targetId),stars:null,body:text};
+  if(localReviewId){ p.local_review_id=localReviewId; return sbPush('reviews',p,'local_review_id','member'); }
+  return sbPush('reviews',p,null,'member');
+}
+function sbPushReview(targetId,stars,bodyText,localReviewId,targetType){
+  var p={target_type:targetType||'ad',target_id:String(targetId),stars:stars,body:bodyText};
+  if(localReviewId){ p.local_review_id=localReviewId; return sbPush('reviews',p,'local_review_id','member'); }
+  return sbPush('reviews',p,null,'member');
+}
+function sbPushReport(rep,opts){
+  opts=opts||{}; var admin=!!opts.admin||(rep&&rep.status==='closed'&&S.adminAuthed);
+  var ctx=admin?'admin':'member';
+  if(!rep||!sbEnabled()) return Promise.resolve(null);
+  if(admin){
+    var ap={status:rep.status||'closed',result:rep.result||null};
+    if(rep._sbId) return sbPatchVerified('reports','id=eq.'+encodeURIComponent(rep._sbId),ap,ctx).then(function(){ rep._sbPushed=true; return true; }).catch(function(e){ dbLogAdd('قفل بلاغ فشل: '+e.message); return null; });
+    ap.local_report_id=rep.id; ap.target=rep.target; ap.reason=rep.reason;
+    return sbPush('reports',ap,'local_report_id',ctx);
+  }
+  var p={target:rep.target,reason:rep.reason,local_report_id:rep.id};
+  return sbPush('reports',p,'local_report_id',ctx).then(function(r){ if(r!==null) rep._sbPushed=true; return r; });
+}
+function sbPushFav(adId,on){
+  if(!sbEnabled()||!sbSignedInUser()||!sbCtxToken('member')) return Promise.resolve(null);
+  if(on) return sbReqMin('user_favs',{ad_id:String(adId)},null,'member').catch(function(e){ return /409/.test(e.message||'')?true:null; });
+  return sbReq('user_favs','DELETE',null,'ad_id=eq.'+encodeURIComponent(String(adId)),'member').then(function(){ return true; }).catch(function(){ return null; });
+}
+function sbPushSearchItem(query,kind){
+  if(!sbEnabled()||!sbSignedInUser()||!sbCtxToken('member')) return Promise.resolve(null);
+  var q=String(query||'').trim(); if(!q) return Promise.resolve(null);
+  return sbReqMin('saved_searches',{query:q,kind:(kind==='recent'?'recent':'saved')},null,'member').catch(function(e){ return /409/.test(e.message||'')?true:null; });
+}
+function sbLocalAdPayload(a,withId){
+  var p={title:a.title||'',text:a.text||'',link:a.link||'',whats:a.whats||'',
+    image_url:(a.img&&/^https:\/\//i.test(a.img))?a.img:null,
+    priority:(a.order!=null?a.order:99),active:(a.status==='active'&&!a.paused),
+    starts_at:a.startsAt?new Date(a.startsAt).toISOString():null,
+    ends_at:a.expiresAt?new Date(a.expiresAt).toISOString():null};
+  if(a.orderId) p.order_id=String(a.orderId);
+  if(withId) p.local_ad_id=a.id;
+  return p;
+}
+function sbPushLocalAd(ad){
+  if(!ad||!sbEnabled()) return Promise.resolve(null);
+  var imgP=(ad.img&&String(ad.img).indexOf('data:image')===0)?sbUploadPublicImage(ad.img,'local-ad','admin').then(function(url){ if(url) ad.img=url; return url; }):Promise.resolve(ad.img);
+  return imgP.then(function(){
+    if(ad._sbId) return sbPatchVerified('local_ads','id=eq.'+encodeURIComponent(ad._sbId),sbLocalAdPayload(ad,true),'admin').then(function(){ ad._sbPushed=true; return true; }).catch(function(e){ dbLogAdd('دفع إعلان محلي فشل: '+e.message); return null; });
+    return sbPush('local_ads',sbLocalAdPayload(ad,true),'local_ad_id','admin').then(function(r){ if(r!==null) ad._sbPushed=true; return r; });
+  });
+}
+function sbPushPaid(p,opts){
+  opts=opts||{}; var admin=!!opts.admin||(S.adminAuthed&&p&&p.userId!==S.user);
+  var ctx=admin?'admin':'member';
+  if(!p||!sbEnabled()) return Promise.resolve(null);
+  if(!admin&&p.userId&&p.userId!==S.user&&!sbIsUuid(p.userId)) return Promise.resolve(null);
+  var receiptVal='';
+  if(p.receiptImg&&String(p.receiptImg).indexOf('data:')!==0) receiptVal=p.receiptImg; /* private path or legacy https */
+  var q;
+  if(admin){
+    q={feature:p.feature,price:p.price,phone:p.phone,receipt:p.receipt,status:p.status,reason:p.reason||null,
+       expires_at:p.expiresAt?new Date(p.expiresAt).toISOString():null,ad_id:p.adId||null,
+       sponsor_section:p.sponsorSection||null,local_paid_id:p.id};
+    if(receiptVal) q.receipt_img=receiptVal;
+    var ou=sbOwnerUserId(p.userId); if(ou&&!(p._sbId||p.sbId)) q.user_id=ou;
+  } else if((p._sbId||p.sbId)&&p.status==='expired'&&p.expiresAt&&p.expiresAt<=Date.now()){
+    q={status:'expired'};
+  } else if((p._sbId||p.sbId)&&(p.status==='approved'||p.status==='rejected')){
+    return Promise.resolve(true); /* server decision already; member cannot re-push it */
+  } else {
+    q={feature:p.feature,price:p.price,phone:p.phone,receipt:p.receipt,ad_id:p.adId||null,
+       sponsor_section:p.sponsorSection||null,local_paid_id:p.id};
+    if(receiptVal) q.receipt_img=receiptVal;
+  }
+  /* Batch 1: local-ad creative travels with the order on INSERT only, so a cross-device
+     admin can activate it; guard_paid_orders locks local_ad on update, so PATCH payloads
+     (member re-push and admin decision alike) never carry/overwrite it. */
+  if(!(p._sbId||p.sbId)) q.local_ad=p.localAd||null;
+  var sbId=p._sbId||p.sbId;
+  if(sbId){
+    p._sbId=sbId;
+    return sbPatchVerified('paid_orders','id=eq.'+encodeURIComponent(sbId),q,ctx).then(function(rows){
+      if(rows[0]){ p.status=rows[0].status||p.status; if(rows[0].expires_at) p.expiresAt=Date.parse(rows[0].expires_at); }
+      p._sbPushed=true; return true;
+    }).catch(function(e){ dbLogAdd('دفع طلب مدفوع فشل: '+e.message); return null; });
+  }
+  return sbPostMin('paid_orders',q,'local_paid_id',ctx).then(function(){ p._sbPushed=true; S.settings.supabaseLastSync=dbNow(); return true; }).catch(function(e){ dbLogAdd('دفع طلب مدفوع فشل: '+e.message); return null; });
+}
+function sbSyncProfile(u){
+  if(!u||!sbEnabled()) return Promise.resolve(null);
+  if(u.id!==S.user){ return S.adminAuthed?sbPushProfile(u):Promise.resolve(null); }
+  if(!sbCtxToken('member')) return Promise.resolve(null);
+  return sbRpc('ensure_my_profile',{},'member').catch(function(){ return null; }).then(function(){
+    var sess=sbMemberSess(); var authId=(sess&&sess.user&&sess.user.id)||'';
+    var role=(u.role==='provider'||u.role==='client')?u.role:'client';
+    var row={name:u.name,role:role,phone:u.phone||null,whatsapp:u.whats||u.whatsapp||null,center:u.center||null,category:u.cat||u.category||null,about:u.about||null,local_user_id:u.id};
+    var av=''; try{ av=avatarUrl(u)||''; }catch(e){}
+    if(av&&/^https:\/\//.test(av)) row.avatar_url=av;
+    if(authId&&sbIsUuid(authId)){
+      row.id=authId;
+      return sbReq('profiles','POST',row,'on_conflict=id','member').then(function(){ return true; }).catch(function(e){
+        if(/409/.test(e.message||'')) return sbPatchById('profiles',authId,row,'member');
+        throw e;
+      });
+    }
+    return sbPush('profiles',row,'local_user_id','member');
+  }).then(function(r){ if(r!==null) S.settings.supabaseLastSync=dbNow(); return r; }).catch(function(e){ dbLogAdd('مزامنة ملف شخصي فشلت: '+e.message); return null; });
+}
+function sbPushProfile(u){
+  if(!u||!u.id||!sbEnabled()) return Promise.resolve(null);
+  var av=''; try{ av=avatarUrl(u)||''; }catch(e){}
+  var full={name:u.name,role:(u.role==='provider'||u.role==='admin')?u.role:'client',phone:u.phone||null,whatsapp:u.whats||u.whatsapp||null,
+    center:u.center||null,category:u.cat||u.category||null,about:u.about||null,local_user_id:u.id,
+    verified:!!u.verified,gold:!!u.gold,gold_expires_at:u.goldExpiresAt?new Date(u.goldExpiresAt).toISOString():null,banned:!!u.banned};
+  if(av&&/^https:\/\//.test(av)) full.avatar_url=av;
+  if(u._sbId) return sbPatchVerified('profiles','id=eq.'+encodeURIComponent(u._sbId),full,'admin').then(function(){ u._sbPushed=true; return true; }).catch(function(e){ dbLogAdd('دفع ملف عضو فشل: '+e.message); return null; });
+  if(sbIsUuid(u.id)) return sbPatchVerified('profiles','id=eq.'+encodeURIComponent(u.id),full,'admin').then(function(){ u._sbId=u.id; u._sbPushed=true; return true; }).catch(function(e){ dbLogAdd('دفع ملف عضو فشل: '+e.message); return null; });
+  return sbPush('profiles',full,'local_user_id','admin').then(function(r){ if(r!==null) u._sbPushed=true; return r; });
+}
+/* ---------- Settings split: public / member / private ---------- */
+function sbSettingsPublicValue(){
+  var st=S.settings;
+  return {appName:st.appName,tickerOn:!!st.tickerOn,ticker:st.ticker||[],
+    homeAdOn:!!st.homeAdOn,homeAdTitle:st.homeAdTitle,homeAdText:st.homeAdText,homeAdBtn:st.homeAdBtn,homeAdLink:st.homeAdLink,
+    googleOn:!!st.googleOn,googleCode:st.googleCode||'',amazonOn:!!st.amazonOn,amazonLink:st.amazonLink||'',amazonText:st.amazonText||'',
+    monFeatured:!!st.monFeatured,monGold:!!st.monGold,monSponsor:!!st.monSponsor,monPackages:!!st.monPackages,monHomeAd:!!st.monHomeAd,
+    moderationOn:st.moderationOn!==false, /* top-level in public row: server moderation_on() reads value->moderationOn */
+    prices:st.prices,packages:S.packages,centers:S.centers,categories:S.categories,
+    localAdsOn:st.localAdsOn!==false,localAdSeconds:st.localAdSeconds||8};
+}
+function sbSettingsMemberValue(){ return {vodafone:S.settings.vodafone||'',adminPhone:S.settings.adminPhone||'',adminWhats:S.settings.adminWhats||''}; }
+function sbSettingsPrivateValue(){ return {coupons:(S.settings.coupons||[]).map(function(c){ return {code:String(c.code||'').toUpperCase(),pct:Number(c.pct)||0,active:!!c.active}; })}; }
+function sbUpsertSetting(key,value,ctx){
+  return sbReq('app_settings','POST',{key:key,value:value},'on_conflict=key',ctx).then(function(rows){
+    if(!Array.isArray(rows)||rows.length<1) throw new Error('settings '+key+' affected 0 rows');
+    return true;
+  }).catch(function(e){
+    if(/409/.test(e.message||'')) return sbPatchVerified('app_settings','key=eq.'+encodeURIComponent(key),{value:value},ctx).then(function(){ return true; });
+    throw e;
+  });
+}
+function sbPushSettings(){
+  if(!sbEnabled()){ toast('فعّل الربط الأول'); return Promise.resolve(null); }
+  var owner=sbIsServerOwner();
+  var jobs=[sbUpsertSetting('public',sbSettingsPublicValue(),'admin')];
+  if(owner){
+    jobs.push(sbUpsertSetting('member',sbSettingsMemberValue(),'admin'));
+    jobs.push(sbUpsertSetting('private',sbSettingsPrivateValue(),'admin'));
+  } else {
+    dbLogAdd('حفظ الإعدادات: صف public بس (member/private للمالك فقط)');
+  }
+  return Promise.all(jobs).then(function(){
+    S.settings.supabaseLastSync=dbNow(); dbLogAdd('اتحفظت الإعدادات في السحابة (public'+(owner?' + member + private':'')+')'); return true;
+  }).catch(function(e){
+    dbLogAdd('حفظ الإعدادات في السحابة فشل: '+e.message);
+    toast('حفظ الإعدادات في السحابة فشل — اتأكد من جلسة الإدارة والصلاحيات');
+    return null;
+  });
+}
+function sbValidStr(v,max){ return typeof v==='string'&&v.length<=(max||500); }
+function sbApplyPublicSettings(v){
+  if(!v||typeof v!=='object'||Array.isArray(v)) return false;
+  var st=S.settings,applied=false;
+  ['appName','homeAdTitle','homeAdText','homeAdBtn','homeAdLink','googleCode','amazonLink','amazonText'].forEach(function(k){
+    if(sbValidStr(v[k],2000)){ st[k]=v[k]; applied=true; }
+  });
+  ['tickerOn','homeAdOn','googleOn','amazonOn','monFeatured','monGold','monSponsor','monPackages','monHomeAd','moderationOn','localAdsOn'].forEach(function(k){
+    if(typeof v[k]==='boolean'){ st[k]=v[k]; applied=true; }
+  });
+  if(Array.isArray(v.ticker)){ st.ticker=v.ticker.filter(function(x){ return sbValidStr(x,300); }).slice(0,20); applied=true; }
+  if(v.prices&&typeof v.prices==='object'&&!Array.isArray(v.prices)){
+    ['featured','featuredDays','ordinaryDays','goldDays','sponsorDays','gold','sponsor','featuredReq','featuredReqDays','broadcastReq','localAd','localAdDays'].forEach(function(k){
+      var n=Number(v.prices[k]); if(isFinite(n)&&n>=0&&n<=1000000){ st.prices[k]=n; applied=true; }
+    });
+  }
+  if(Array.isArray(v.packages)&&v.packages.length&&v.packages.length<=10){
+    var pkgs=v.packages.filter(function(p){ return p&&sbValidStr(p.id,40)&&sbValidStr(p.name,80)&&isFinite(Number(p.price))&&isFinite(Number(p.days)); })
+      .map(function(p){ return {id:p.id,name:p.name,price:Number(p.price),days:Number(p.days),perks:Array.isArray(p.perks)?p.perks.filter(function(x){return sbValidStr(x,120);}).slice(0,8):[],hot:!!p.hot}; });
+    if(pkgs.length){ S.packages=pkgs; applied=true; }
+  }
+  if(Array.isArray(v.centers)&&v.centers.length&&v.centers.length<=50){
+    var centers=v.centers.filter(function(x){ return sbValidStr(x,60)&&x.trim(); });
+    if(centers.length){ S.centers=centers; applied=true; }
+  }
+  if(Array.isArray(v.categories)&&v.categories.length&&v.categories.length<=40){
+    var cats=v.categories.filter(function(c){ return c&&sbValidStr(c.id,40)&&sbValidStr(c.name,80); })
+      .map(function(c){ return {id:c.id,name:c.name,icon:sbValidStr(c.icon,60)?c.icon:'fa-tag',color:sbValidStr(c.color,20)?c.color:'#b45309',
+        sub:Array.isArray(c.sub)?c.sub.filter(function(x){return sbValidStr(x,80);}).slice(0,30):[]}; });
+    if(cats.length){ S.categories=cats; applied=true; }
+  }
+  var secs=Number(v.localAdSeconds); if(isFinite(secs)&&secs>=2&&secs<=60){ st.localAdSeconds=secs; applied=true; }
+  /* Never applied from cloud: supabaseUrl, supabaseAnonKey, ownerEmail, staff, coupons, vodafone/admin contacts. */
+  sbPinSettings();
+  return applied;
+}
+function sbApplyMemberSettings(v){
+  if(!v||typeof v!=='object') return false;
+  var applied=false;
+  ['vodafone','adminPhone','adminWhats'].forEach(function(k){ if(sbValidStr(v[k],30)){ S.settings[k]=v[k]; applied=true; } });
+  return applied;
+}
+function sbApplyPrivateSettings(v){
+  if(!v||typeof v!=='object'||!Array.isArray(v.coupons)) return false;
+  S.settings.coupons=v.coupons.filter(function(c){ return c&&sbValidStr(c.code,64)&&isFinite(Number(c.pct)); })
+    .map(function(c){ return {code:String(c.code).toUpperCase(),pct:Number(c.pct),active:!!c.active}; }).slice(0,100);
+  return true;
+}
+function sbPullSettings(){
+  if(!sbEnabled()) return Promise.resolve(null);
+  var hasMember=!!sbCtxToken('member');
+  var ctx=S.adminAuthed?'admin':(hasMember?'member':'public');
+  return sbReq('app_settings','GET',null,'select=key,value&key=in.(public,member,private)',ctx).then(function(rows){
+    if(!Array.isArray(rows)) return null;
+    var applied=false;
+    rows.forEach(function(r){
+      if(r.key==='public') applied=sbApplyPublicSettings(r.value)||applied;
+      else if(r.key==='member'&&hasMember) applied=sbApplyMemberSettings(r.value)||applied;
+      else if(r.key==='private'&&sbIsServerOwner()) applied=sbApplyPrivateSettings(r.value)||applied;
+    });
+    if(applied){ try{persistStateNow(); renderSettings();}catch(e){} }
+    return applied;
+  }).catch(function(e){ dbLogAdd('سحب الإعدادات فشل: '+e.message); return null; });
+}
+/* ---------- Server identity probe + staff_members ---------- */
+var _sbRole={owner:false,staff:false,email:'',checkedAt:0};
+var _sbStaffList=[];
+function sbIsServerOwner(){
+  if(_sbRole.owner&&_sbRole.email&&(sbCtxEmail('admin')===_sbRole.email||sbCtxEmail('member')===_sbRole.email)) return true;
+  return sbCtxEmail('admin')===SB_PINNED_OWNER||sbCtxEmail('member')===SB_PINNED_OWNER;
+}
+function sbProbeRole(force){
+  var email=sbCtxEmail('admin')||sbCtxEmail('member');
+  if(!email||!sbEnabled()){ _sbRole={owner:false,staff:false,email:'',checkedAt:Date.now()}; return Promise.resolve(_sbRole); }
+  if(!force&&_sbRole.email===email&&Date.now()-_sbRole.checkedAt<60000) return Promise.resolve(_sbRole);
+  var ctx=sbAdminSess()?'admin':'member';
+  return Promise.all([
+    sbRpc('is_owner',{},ctx).catch(function(){ return email===SB_PINNED_OWNER; }),
+    sbRpc('is_staff',{},ctx).catch(function(){ return false; })
+  ]).then(function(res){
+    _sbRole={owner:res[0]===true,staff:res[1]===true,email:email,checkedAt:Date.now()};
+    try{ syncAdminLink(); }catch(e){}
+    return _sbRole;
+  });
+}
+function isOwnerUser(u){
+  if(!u) return false;
+  if(u.email&&String(u.email).toLowerCase()===SB_PINNED_OWNER) return true;
+  return u.id===S.user&&sbIsServerOwner();
+}
+function isStaffUser(u){
+  if(!u) return false;
+  if(u.id===S.user&&_sbRole.staff&&_sbRole.email&&(sbCtxEmail('admin')===_sbRole.email||sbCtxEmail('member')===_sbRole.email)) return true;
+  if(u.email) return _sbStaffList.some(function(s){ return s.active&&String(s.email||'').toLowerCase()===String(u.email).toLowerCase(); });
+  return false;
+}
+function isAdminOrStaff(){ var u=userOf(S.user); return isOwnerUser(u)||isStaffUser(u)||(_sbRole.owner||_sbRole.staff); }
+function sbLoadStaff(){
+  if(!sbEnabled()||!S.adminAuthed) return Promise.resolve(_sbStaffList);
+  return sbReq('staff_members','GET',null,'select=id,email,user_id,name,phone,active,created_at&order=created_at.desc&limit=100','admin').then(function(rows){
+    if(Array.isArray(rows)) _sbStaffList=rows;
+    return _sbStaffList;
+  }).catch(function(e){ dbLogAdd('سحب قايمة الموظفين فشل: '+e.message); return _sbStaffList; });
+}
+function staffListMerged(){ return _sbStaffList.slice(); }
+function adminStaff(){
+  var list=staffListMerged();
+  var legacy=(S.staff||[]).filter(function(s){ return s&&s.email&&!list.some(function(x){ return String(x.email||'').toLowerCase()===String(s.email).toLowerCase(); }); });
+  return '<div class="panel-card"><b><i class="fa-solid fa-user-tie" style="color:var(--brand2)"></i> إدارة الموظفين</b>'
+  +'<p class="small">الموظف له <b>صلاحيات تشغيلية كاملة</b> في اللوحة، ما عدا: إدارة الموظفين، إعدادات المالك الخاصة/الكوبونات، رموز إعادة التعيين، قراءة المحادثات الخاصة، وحذف الملفات — دي للمالك بس. <b>الإيميل إجباري</b> عشان الصلاحية تشتغل على السيرفر؛ رقم التليفون للتواصل بس ومش بيدي أي صلاحية.</p>'
+  +'<div class="f-row"><div><label>بحث عن عضو مسجّل بالإيميل</label><div class="flex"><input id="staffSearch" placeholder="اكتب الإيميل…" dir="auto"><button class="btn btn-dark" onclick="searchStaff()">بحث</button></div></div><div id="staffResults"></div></div></div>'
+  +'<div class="panel-card mt"><b>إضافة موظف مباشرة بالإيميل (حتى لو لسه ما سجّلش)</b><div class="f-row">'
+  +'<div class="f2"><div><label>اسم الموظف</label><input id="staffName" placeholder="مثال: محمد علي"></div><div><label>رقم التليفون (للتواصل بس — اختياري)</label><input id="staffPhone" placeholder="01xxxxxxxxx"></div></div>'
+  +'<div><label>إيميل الموظف (إجباري للصلاحية)</label><input id="staffEmail" type="email" dir="ltr" style="text-align:left" placeholder="employee@email.com"></div>'
+  +'<button class="btn btn-amber" onclick="addStaffDirect()"><i class="fa-solid fa-user-plus"></i> خلّيه موظف دلوقتي</button></div></div>'
+  +(legacy.length?'<div class="panel-card mt"><b>موظفون قدامى محفوظين محلياً ('+legacy.length+')</b><p class="small">دول من قبل نظام staff_members ومش واخدين صلاحية سيرفر. استوردهم بالإيميل عشان يشتغلوا.</p><button class="btn btn-line" onclick="importLegacyStaff()">استيراد إيميلات الموظفين القدامى</button></div>':'')
+  +'<section class="blk"><div class="sec-head"><h2>الموظفون الحاليون ('+list.length+')</h2></div>'
+  +(list.length?list.map(function(s,i){
+      return '<div class="tbl-row"><div class="spread"><b><i class="fa-solid fa-user-tie" style="color:var(--brand2)"></i> '+esc(s.name||'موظف')+'</b><span class="pill '+(s.active?'green':'red')+'">'+(s.active?'موظف نشط':'موقوف')+'</span></div><div class="small">'+esc(s.email||'')+(s.phone?' — '+esc(s.phone)+' (تواصل بس)':'')+'</div><div class="acts">'
+      +(s.active?'<button class="mini btn-red" onclick="removeStaff('+i+')"><i class="fa-solid fa-user-xmark"></i> إيقاف الصلاحية</button>':'<button class="mini btn-green" onclick="reactivateStaff('+i+')">إعادة تفعيل</button>')
+      +'</div></div>';
+    }).join(''):'<div class="empty panel-card"><i class="fa-solid fa-user-tie"></i>لسه ما فيش موظفين — ضيف أول موظف من فوق، أو دوس تحديث لو القايمة لسه بتتحمّل.</div>')
+  +'<button class="btn btn-line mt" onclick="sbLoadStaff().then(function(){ renderAdmin(\'staff\'); })">تحديث قايمة الموظفين من السيرفر</button></section>';
+}
+function sbStaffInsert(name,email,phone,userId){
+  if(!sbIsServerOwner()){ toast('إدارة الموظفين للمالك بس'); return Promise.resolve(null); }
+  email=String(email||'').trim().toLowerCase();
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ toast('اكتب إيميل صحيح — الإيميل إجباري لصلاحية الموظف على السيرفر'); return Promise.resolve(null); }
+  var row={email:email,name:name||email,phone:phone||null,active:true};
+  if(sbIsUuid(userId)) row.user_id=userId;
+  return sbReq('staff_members','POST',row,'on_conflict=email','admin').then(function(rows){
+    if(!Array.isArray(rows)||!rows.length) throw new Error('staff insert 0 rows');
+    return sbLoadStaff().then(function(){ return true; });
+  }).catch(function(e){
+    if(/409/.test(e.message||'')){
+      return sbPatchVerified('staff_members','email=eq.'+encodeURIComponent(email),{name:row.name,phone:row.phone,active:true},'admin')
+        .then(function(){ return sbLoadStaff(); }).then(function(){ return true; });
+    }
+    toast('إضافة الموظف فشلت على السيرفر: '+e.message); return null;
+  });
+}
+function promoteStaff(uid){
+  var u=userOf(uid); if(!u||!u.id) return;
+  if(!u.email){ toast('العضو ده ما عندوش إيميل مسجّل — الإيميل إجباري لصلاحية الموظف'); return; }
+  sbStaffInsert(u.name,u.email,u.phone||'',u.id).then(function(ok){
+    if(!ok) return;
+    adminLog('ترقية العضو '+u.name+' لموظف إدارة'); notifyFor(uid,'fa-user-tie','بقيت موظف إدارة','صاحب التطبيق ضافك كموظف — لوحة التحكم بقت متاحة لحسابك بصلاحيات تشغيلية كاملة.','admin','');
+    toast('بقى موظف: '+u.name); renderAdmin('staff');
+  });
+}
+function addStaffDirect(){
+  var name=$('staffName').value.trim(),email=($('staffEmail').value||'').trim(),phone=$('staffPhone').value.trim();
+  if(!email){ toast('اكتب إيميل الموظف — الإيميل إجباري، الرقم لوحده ما بيديش صلاحية'); return; }
+  sbStaffInsert(name,email,phone,'').then(function(ok){
+    if(!ok) return;
+    adminLog('إضافة موظف مباشرة: '+(name||email)+' ('+email+')');
+    toast('اتضاف موظف — أول ما يسجّل بنفس الإيميل هتظهر له لوحة التحكم'); renderAdmin('staff');
+  });
+}
+function removeStaff(i){
+  var s=staffListMerged()[i]; if(!s) return;
+  if(!sbIsServerOwner()){ toast('إدارة الموظفين للمالك بس'); return; }
+  sbPatchVerified('staff_members','id=eq.'+encodeURIComponent(s.id),{active:false},'admin').then(function(){
+    return sbLoadStaff();
+  }).then(function(){ adminLog('إيقاف صلاحية موظف: '+(s.name||s.email)); toast('اتوقفت صلاحية الموظف فوراً'); renderAdmin('staff'); })
+  .catch(function(e){ toast('إيقاف الموظف فشل على السيرفر: '+e.message); });
+}
+function reactivateStaff(i){
+  var s=staffListMerged()[i]; if(!s) return;
+  if(!sbIsServerOwner()){ toast('إدارة الموظفين للمالك بس'); return; }
+  sbPatchVerified('staff_members','id=eq.'+encodeURIComponent(s.id),{active:true},'admin').then(function(){ return sbLoadStaff(); })
+  .then(function(){ adminLog('إعادة تفعيل موظف: '+(s.name||s.email)); toast('رجعت صلاحية الموظف'); renderAdmin('staff'); })
+  .catch(function(e){ toast('إعادة التفعيل فشلت: '+e.message); });
+}
+function importLegacyStaff(){
+  var legacy=(S.staff||[]).filter(function(s){ return s&&s.email; });
+  if(!legacy.length){ toast('مفيش إيميلات موظفين قدامى للاستيراد'); return; }
+  var chain=Promise.resolve(),ok=0;
+  legacy.forEach(function(s){ chain=chain.then(function(){ return sbStaffInsert(s.name||'',s.email,s.phone||'',s.userId||'').then(function(r){ if(r) ok++; }); }); });
+  chain.then(function(){ toast('اتستورد '+ok+' موظف من القايمة القديمة'); renderAdmin('staff'); });
+}
+/* ---------- Notifications via RPC ---------- */
+function sbNotifTarget(t){ return ['none','ad','request','paid','provider','admin','ad-expired'].indexOf(t)>-1?t:'none'; }
+function notifyFor(userId,icon,title,text,targetType,targetId){
+  var n={id:'n'+Date.now()+Math.floor(Math.random()*999),icon:icon,title:title,text:text,date:'الآن',read:false,forUser:userId||S.user,targetType:targetType||'none',targetId:targetId||''};
+  S.notifs.unshift(n); renderNotifDot();
+  var recipient=userId||S.user;
+  if(recipient!==S.user&&sbEnabled()&&(sbCtxToken('member')||sbCtxToken('admin'))){
+    var expiryLike=/انتهت|انتهى/.test(String(title||''));
+    if(!(expiryLike&&!S.adminAuthed)){
+      var ctx=S.adminAuthed?'admin':'member';
+      var recipUuid=sbIsUuid(recipient)?recipient:null;
+      sbRpc('create_notification',{
+        p_recipient_local_id:recipUuid?null:String(recipient),
+        p_recipient_user_id:recipUuid,
+        p_title:String(title||'').slice(0,160),p_body:String(text||'').slice(0,600),
+        p_icon:icon||'fa-bell',p_target_type:sbNotifTarget(targetType==='packages'?'paid':targetType),
+        p_target_id:String(targetId||''),p_local_notif_id:n.id
+      },ctx).catch(function(e){ dbLogAdd('إرسال إشعار للسحابة فشل: '+e.message); });
+    }
+  }
+  return n;
+}
+function sbPushNotif(n){ return null; /* direct notification inserts removed; notifyFor uses create_notification RPC */ }
+function sendBroadcast(){
+  var t=$('bcTitle').value.trim(),x=$('bcText').value.trim(); if(!t||!x){ toast('اكتب العنوان والنص'); return; }
+  sbRpc('broadcast_notification',{p_title:t.slice(0,160),p_body:x.slice(0,600),p_icon:'fa-bullhorn'},'admin').then(function(count){
+    if($('bcTicker').value==='yes'){ S.settings.ticker.unshift(t+': '+x); renderSettings(); sbPushSettings(); }
+    S.notifs.unshift({id:'n'+Date.now(),icon:'fa-bullhorn',title:t,text:x,date:'الآن',read:false,forUser:S.user,targetType:'none',targetId:''});
+    renderNotifDot();
+    adminLog('بث جماعي لكل الأعضاء: '+t); toast('اترسل الإشعار لـ '+(typeof count==='number'?count:'كل')+' عضو');
+    var pv=$('bcPreview'); if(pv) pv.innerHTML=myNotifs().slice(0,3).map(function(n){ return '<div class="notif unread"><span class="avatar" style="width:42px;height:42px;font-size:16px"><i class="fa-solid '+n.icon+'"></i></span><div><b>'+esc(n.title)+'</b><p class="small" style="margin:2px 0 0">'+esc(n.text)+'</p></div></div>'; }).join('');
+  }).catch(function(e){ toast('البث فشل على السيرفر: '+e.message); });
+}
+function openNotif(id){
+  var n=null; S.notifs.forEach(function(x){ if(x.id===id) n=x; }); if(!n) return;
+  n.read=true; renderNotifDot();
+  if(n._sbId&&sbCtxToken('member')) sbPatchById('notifications',n._sbId,{is_read:true},'member');
+  var t=n.targetType,tid=n.targetId;
+  if(t==='ad'&&tid&&adOf(tid)) openAd(tid);
+  else if(t==='ad-expired'){ go('account'); }
+  else if(t==='request'&&tid&&reqOf(tid)) openRequest(tid);
+  else if(t==='provider'&&tid) openProvider(tid);
+  else if(t==='paid') go('account');
+  else if(t==='packages'){ go('home'); setTimeout(function(){ var el=$('pkgSec'); if(el&&el.scrollIntoView) el.scrollIntoView(); },120); }
+  else if(t==='admin'){ if(isAdminOrStaff()) openAdminLogin(); else { go('notifs'); renderNotifs(); } }
+  else { go('notifs'); renderNotifs(); }
+}
+function markAllRead(){
+  myNotifs().forEach(function(n){ n.read=true; });
+  if(sbCtxToken('member')) sbReq('notifications','PATCH',{is_read:true},'is_read=eq.false','member').catch(function(){});
+  renderNotifDot(); renderNotifs(); toast('اتعلّم الكل كمقروء');
+}
+/* ---------- Counters via RPC (throttled) ---------- */
+var _sbCounterSeen={};
+function sbCounterOnce(key,fn){ if(_sbCounterSeen[key]) return; _sbCounterSeen[key]=1; try{ var p=fn(); if(p&&p.catch) p.catch(function(){}); }catch(e){} }
+var _openAdB1=openAd;
+openAd=function(id,keep){
+  _openAdB1(id,keep);
+  if(!keep){ var a=adOf(id); if(a) sbCounterOnce('adview:'+id,function(){ return sbRpc('increment_ad_view',{p_ad_id:(a._sbId||(sbIsUuid(a.id)?a.id:null)),p_local_ad_id:a._sbId?null:String(a.id)},sbCtxToken('member')?'member':'public'); }); }
+};
+function laCountView(a){
+  if(!a) return; a.views=(a.views||0)+1; persistStateNow();
+  sbCounterOnce('laview:'+a.id,function(){ return sbRpc('increment_local_ad_counter',{p_local_ad_id:String(a.id),p_kind:'view'},sbCtxToken('member')?'member':'public'); });
+}
+function laOpen(id){
+  var a=S.localAds.filter(function(x){ return x.id===id; })[0]; if(!a) return;
+  a.clicks=(a.clicks||0)+1; persistStateNow();
+  sbRpc('increment_local_ad_counter',{p_local_ad_id:String(a.id),p_kind:'click'},sbCtxToken('member')?'member':'public').catch(function(){});
+  var t=laTarget(a);
+  if(t) window.open(t,'_blank','noopener'); else toast('المعلن لم يضف رابطاً أو واتساب');
+}
+function sponsorCountView(p){
+  if(!p) return; p.sponsorViews=(Number(p.sponsorViews)||0)+1;
+  sbCounterOnce('spview:'+p.id,function(){ return sbRpc('increment_sponsor_counter',{p_order_id:(p._sbId||p.sbId||null),p_local_paid_id:(p._sbId||p.sbId)?null:String(p.id),p_kind:'view'},sbCtxToken('member')?'member':'public'); });
+}
+function sponsorCountClick(p){
+  if(!p) return; p.sponsorClicks=(Number(p.sponsorClicks)||0)+1; try{persistStateNow();}catch(e){}
+  sbRpc('increment_sponsor_counter',{p_order_id:(p._sbId||p.sbId||null),p_local_paid_id:(p._sbId||p.sbId)?null:String(p.id),p_kind:'click'},sbCtxToken('member')?'member':'public').catch(function(){});
+}
+/* ---------- Pulls: authenticated, explicit columns, server wins ---------- */
+function sbMapAd(r){
+  var ex=null; S.ads.forEach(function(a){ if(a.id===r.id||(r.local_ad_id&&a.id===r.local_ad_id)) ex=a; });
+  var revs=S.reviews[r.id]||(r.local_ad_id?S.reviews[r.local_ad_id]:null)||[];
+  var rating=ex?(ex.rating||0):0,rc=ex?(ex.ratingCount||0):0;
+  if(!rating&&revs.length){ var rated=revs.filter(function(x){return x.stars>0;}); if(rated.length){ rating=Math.round(rated.reduce(function(s,x){return s+x.stars;},0)/rated.length*10)/10; rc=rated.length; } }
+  return {_sbId:r.id,_sbLocalId:r.local_ad_id||null,_sbPushed:true,id:r.local_ad_id||r.id,userId:r.user_id||(ex?ex.userId:''),
+    title:r.title||'',cat:r.category||'artisans',sub:r.sub_category||'',center:r.center||'المنيا',price:Number(r.price||0),
+    priceNote:r.price_note||'يبدأ من',desc:r.description||'',img:safeImgUrl(r.image_url||'')||(ex?ex.img:''),
+    featured:!!r.featured,featuredExpiresAt:r.featured_expires_at?Date.parse(r.featured_expires_at):null,
+    status:r.status||'approved',views:Number(r.views||0),date:r.created_at?String(r.created_at).slice(0,10):'الآن',
+    rating:rating,ratingCount:rc,dist:ex?(ex.dist||5):5,
+    lat:r.lat!=null?Number(r.lat):null,lng:r.lng!=null?Number(r.lng):null,
+    createdAt:r.created_at?Date.parse(r.created_at):Date.now(),
+    expiresAt:r.expires_at?Date.parse(r.expires_at):null,favCount:ex?(ex.favCount||0):0};
+}
+function sbMapReq(r){
+  return {_sbId:r.id,_sbLocalId:r.local_request_id||null,_sbPushed:true,id:r.local_request_id||r.id,userId:r.user_id||'',
+    title:r.title||'',cat:r.category||'artisans',center:r.center||'المنيا',budget:Number(r.budget||0),desc:r.description||'',
+    status:r.status||'new',featured:!!r.featured,featuredExpiresAt:r.featured_expires_at?Date.parse(r.featured_expires_at):null,
+    broadcasted:!!r.broadcasted_at,broadcastAt:r.broadcasted_at?Date.parse(r.broadcasted_at):null,
+    date:r.created_at?String(r.created_at).slice(0,10):'الآن',offers:[],chat:[],
+    lat:r.lat!=null?Number(r.lat):null,lng:r.lng!=null?Number(r.lng):null};
+}
+function sbPullReviews(){
+  if(!sbEnabled()) return Promise.resolve(null);
+  return sbReq('reviews_public','GET',null,'select=id,local_review_id,target_type,target_id,stars,body,created_at,author_id,author_name,author_avatar&order=created_at.desc&limit=200','public').then(function(rows){
+    if(!Array.isArray(rows)) return null;
+    if(!S.reviews) S.reviews={}; if(!S.reqComments) S.reqComments={};
+    var added=0;
+    rows.forEach(function(r){
+      if(!r||!r.target_id||r.body==null) return;
+      var tid=String(r.target_id);
+      var st=r.stars!=null?Number(r.stars):0;
+      var mapped={id:r.local_review_id||r.id,_sbId:r.id,by:r.author_name||'عضو',byId:r.author_id||'',stars:st,text:r.body,body:r.body,
+        date:r.created_at?String(r.created_at).slice(0,10):'الآن',commentOnly:!(st>0)};
+      if(!S.reviews[tid]) S.reviews[tid]=[];
+      if(!S.reviews[tid].some(function(x){ return x._sbId===r.id||x.id===mapped.id; })){ S.reviews[tid].push(mapped); added++; }
+      if(r.target_type==='request'){
+        if(!S.reqComments[tid]) S.reqComments[tid]=[];
+        if(!S.reqComments[tid].some(function(x){ return x._sbId===r.id||x.id===mapped.id; })){ S.reqComments[tid].push(mapped); added++; }
+      }
+    });
+    if(added) try{persistStateNow();}catch(e){}
+    return added;
+  }).catch(function(e){ dbLogAdd('سحب التقييمات فشل: '+e.message); return null; });
+}
+function sbMergeProfileRow(r,full){
+  if(!r) return 0;
+  var u=null,i;
+  if(r.id) for(i=0;i<S.users.length;i++) if(S.users[i].id===r.id||S.users[i]._sbId===r.id){ u=S.users[i]; break; }
+  if(!u&&r.local_user_id) for(i=0;i<S.users.length;i++) if(S.users[i].id===r.local_user_id){ u=S.users[i]; break; }
+  var goldLive=!!r.gold&&(!r.gold_expires_at||Date.parse(r.gold_expires_at)>Date.now());
+  if(u){
+    if(sbIsSeedUser(u)&&u.id!=='me') return 0;
+    u._sbId=r.id;
+    if(r.name) u.name=r.name;
+    if(r.role) u.role=r.role;
+    if(r.phone) u.phone=r.phone;
+    if(r.whatsapp){ u.whats=r.whatsapp; u.whatsapp=r.whatsapp; }
+    if(r.center) u.center=r.center;
+    if(r.category){ u.cat=r.category; u.category=r.category; }
+    if(r.about) u.about=r.about;
+    if(r.avatar_url) u.avatar=r.avatar_url;
+    u.verified=!!r.verified; u.gold=goldLive; u.goldExpiresAt=r.gold_expires_at?Date.parse(r.gold_expires_at):null;
+    if(full) u.banned=!!r.banned;
+    return 1;
+  }
+  if(r.id){
+    S.users.push({id:r.local_user_id||r.id,_sbId:r.id,name:r.name||'عضو',role:r.role||'client',phone:r.phone||'',
+      whatsapp:r.whatsapp||'',whats:r.whatsapp||'',center:r.center||'المنيا',category:r.category||'',cat:r.category||'',
+      about:r.about||'',avatar:r.avatar_url||'',verified:!!r.verified,gold:goldLive,
+      goldExpiresAt:r.gold_expires_at?Date.parse(r.gold_expires_at):null,banned:full?!!r.banned:false,
+      online:false,joined:r.created_at?String(r.created_at).slice(0,4):'',done:0,follows:0,email:''});
+    return 1;
+  }
+  return 0;
+}
+function sbPullProfiles(){
+  if(!sbEnabled()) return Promise.resolve(null);
+  var pub=sbReq('public_profiles','GET',null,'select=id,local_user_id,name,role,center,category,about,avatar_url,verified,gold,gold_expires_at,created_at,phone,whatsapp&limit=200','public')
+    .then(function(rows){ var n=0; if(Array.isArray(rows)) rows.forEach(function(r){ n+=sbMergeProfileRow(r,false); }); return n; }).catch(function(){ return 0; });
+  var full=S.adminAuthed?sbReq('profiles','GET',null,'select=id,local_user_id,name,role,phone,whatsapp,center,category,about,avatar_url,verified,gold,gold_expires_at,banned,created_at&limit=200','admin')
+    .then(function(rows){ var n=0; if(Array.isArray(rows)) rows.forEach(function(r){ n+=sbMergeProfileRow(r,true); }); return n; }).catch(function(){ return 0; }):Promise.resolve(0);
+  return Promise.all([pub,full]).then(function(res){ var n=res[0]+res[1]; if(n) try{persistStateNow();}catch(e){} return n; });
+}
+function sbPullFavs(){
+  if(!sbEnabled()||!sbCtxToken('member')) return Promise.resolve(null);
+  return sbReq('user_favs','GET',null,'select=ad_id,created_at&limit=200','member').then(function(rows){
+    if(!Array.isArray(rows)) return null;
+    if(!Array.isArray(S.favs)) S.favs=[];
+    var added=0;
+    rows.forEach(function(r){ if(r&&r.ad_id!=null&&S.favs.indexOf(String(r.ad_id))===-1){ S.favs.push(String(r.ad_id)); added++; } });
+    if(added) try{persistStateNow();}catch(e){}
+    return added;
+  }).catch(function(){ return null; });
+}
+function sbPullSearches(){
+  if(!sbEnabled()||!sbCtxToken('member')) return Promise.resolve(null);
+  return sbReq('saved_searches','GET',null,'select=query,kind,created_at&order=created_at.desc&limit=200','member').then(function(rows){
+    if(!Array.isArray(rows)||typeof srchStoreGet!=='function') return null;
+    var saved=srchStoreGet(SRCH_SAVED_KEY,[]); if(!Array.isArray(saved)) saved=[];
+    var recents=srchStoreGet(SRCH_RECENT_KEY,[]); if(!Array.isArray(recents)) recents=[];
+    var changed=0;
+    rows.forEach(function(r){
+      if(!r||!r.query) return; var q=String(r.query);
+      if(r.kind==='recent'){ if(recents.indexOf(q)===-1){ recents.push(q); changed++; } }
+      else if(!saved.some(function(x){ return x&&String(x.q)===q; })){ saved.push({q:q,count:0,at:r.created_at?Date.parse(r.created_at)||Date.now():Date.now()}); changed++; }
+    });
+    if(changed){
+      try{ localStorage.setItem(SRCH_SAVED_KEY,JSON.stringify(saved.slice(0,10))); }catch(e){}
+      try{ localStorage.setItem(SRCH_RECENT_KEY,JSON.stringify(recents.slice(0,10))); }catch(e){}
+    }
+    return changed;
+  }).catch(function(){ return null; });
+}
+function sbPullLocalAds(){
+  if(!sbEnabled()) return Promise.resolve(null);
+  var ctx=S.adminAuthed?'admin':'public';
+  return sbReq('local_ads','GET',null,'select=id,local_ad_id,title,text,link,whats,image_url,priority,active,starts_at,ends_at,views,clicks,order_id&order=priority.asc&limit=100',ctx).then(function(rows){
+    if(!Array.isArray(rows)) return null;
+    if(!Array.isArray(S.localAds)) S.localAds=[];
+    var changed=0;
+    rows.forEach(function(r){
+      if(!r||!r.local_ad_id) return;
+      var ex=null; S.localAds.forEach(function(a){ if(a.id===r.local_ad_id) ex=a; });
+      var stMs=r.starts_at?Date.parse(r.starts_at):NaN,enMs=r.ends_at?Date.parse(r.ends_at):NaN;
+      if(ex){
+        ex._sbId=r.id; ex._sbPushed=true;
+        if(r.title) ex.title=r.title; if(r.text!=null) ex.text=r.text;
+        if(r.link!=null) ex.link=r.link; if(r.whats!=null) ex.whats=r.whats;
+        if(r.image_url) ex.img=r.image_url; if(r.priority!=null) ex.order=r.priority;
+        ex.paused=(r.active===false); ex.status='active';
+        if(!isNaN(stMs)) ex.startsAt=stMs; if(!isNaN(enMs)) ex.expiresAt=enMs;
+        ex.views=Number(r.views||0); ex.clicks=Number(r.clicks||0);
+        if(r.order_id) ex.orderId=r.order_id;
+        changed++;
+      } else {
+        S.localAds.push({id:r.local_ad_id,_sbId:r.id,_sbPushed:true,title:r.title||'إعلان محلي',text:r.text||'',img:r.image_url||'',
+          link:r.link||'',whats:r.whats||'',userId:'',userName:'الإدارة',orderId:r.order_id||'',order:r.priority!=null?r.priority:99,
+          paused:(r.active===false),status:'active',startsAt:!isNaN(stMs)?stMs:Date.now(),
+          expiresAt:!isNaN(enMs)?enMs:Date.now()+30*86400000,views:Number(r.views||0),clicks:Number(r.clicks||0),notified2d:false});
+        changed++;
+      }
+    });
+    if(changed) try{persistStateNow();}catch(e){}
+    return changed;
+  }).catch(function(e){ dbLogAdd('سحب الإعلانات المحلية فشل: '+e.message); return null; });
+}
+function sbPullAdminLog(){
+  if(!sbEnabled()||!S.adminAuthed) return Promise.resolve(null);
+  return sbReq('admin_log','GET',null,'select=id,action,details,actor_email,created_at&order=created_at.desc&limit=200','admin').then(function(rows){
+    if(!Array.isArray(rows)) return null;
+    if(!Array.isArray(S.adminLog)) S.adminLog=[];
+    var added=0;
+    rows.forEach(function(r){
+      if(!r||!r.action) return;
+      if(S.adminLog.some(function(l){ return l.sbId===r.id; })) return;
+      S.adminLog.push({text:String(r.action)+(r.details?' — '+String(r.details):''),date:r.created_at?String(r.created_at).slice(0,10):'الآن',sbId:r.id});
+      added++;
+    });
+    if(added){ try{persistStateNow();}catch(e){} if(adminTab==='log'&&S.adminAuthed){ var B=$('adminBody'); if(B) B.innerHTML=adminLogHtml(); } }
+    return added;
+  }).catch(function(){ return null; });
+}
+var _paidPullAtB1=0;
+function sbPullPaidOrders(force){
+  if(!sbEnabled()) return Promise.resolve(null);
+  var nowMs=Date.now(); if(!force&&nowMs-_paidPullAtB1<25000) return Promise.resolve(null); _paidPullAtB1=nowMs;
+  var ctx=S.adminAuthed?'admin':'member';
+  if(ctx==='member'&&!sbCtxToken('member')) return Promise.resolve(null);
+  return sbReq('paid_orders','GET',null,'select=id,local_paid_id,local_user_id,user_id,feature,price,phone,receipt,receipt_img,ad_id,sponsor_section,local_ad,sponsor_views,sponsor_clicks,status,reason,expires_at,created_at&order=created_at.desc&limit=100',ctx).then(function(rows){
+    if(!Array.isArray(rows)) return null;
+    var changed=0;
+    rows.forEach(function(r){
+      var local=null;
+      S.paidOrders.forEach(function(p){ if((r.local_paid_id&&p.id===r.local_paid_id)||(r.id&&(p.sbId===r.id||p._sbId===r.id))) local=p; });
+      if(local){
+        local.sbId=r.id; local._sbId=r.id; local._sbPushed=true;
+        local.status=r.status||local.status; local.reason=r.reason||'';
+        local.expiresAt=r.expires_at?Date.parse(r.expires_at):local.expiresAt;
+        if(r.receipt_img) local.receiptImg=r.receipt_img;
+        if(r.ad_id) local.adId=r.ad_id;
+        if(r.sponsor_section) local.sponsorSection=r.sponsor_section;
+        if(r.local_ad) local.localAd=r.local_ad; /* server creative wins; null preserves local */
+        local.sponsorViews=Number(r.sponsor_views||0); local.sponsorClicks=Number(r.sponsor_clicks||0);
+        changed++; return;
+      }
+      var uu=r.local_user_id?userOf(r.local_user_id):null;
+      S.paidOrders.push({id:r.local_paid_id||('sb'+String(r.id||'').slice(0,8)),sbId:r.id,_sbId:r.id,_sbPushed:true,
+        userId:r.local_user_id||r.user_id||'',userName:(uu&&uu.name)||'عضو',feature:r.feature||'طلب مدفوع',price:Number(r.price||0),
+        phone:r.phone||'',receipt:r.receipt||'',receiptImg:r.receipt_img||'',adId:r.ad_id||'',sponsorSection:r.sponsor_section||'',
+        localAd:r.local_ad||null,
+        sponsorViews:Number(r.sponsor_views||0),sponsorClicks:Number(r.sponsor_clicks||0),
+        status:r.status||'pending',date:r.created_at?String(r.created_at).slice(0,10):'',reason:r.reason||'',
+        expiresAt:r.expires_at?Date.parse(r.expires_at):null,notified2d:false});
+      changed++;
+    });
+    if(changed){ try{persistStateNow();}catch(e){} if(currentView==='admin'&&adminTab==='paid') renderAdmin('paid'); if(typeof rebuildMyPackages==='function') try{rebuildMyPackages();}catch(e){} }
+    return changed;
+  }).catch(function(e){ dbLogAdd('جلب الطلبات المدفوعة فشل: '+e.message); return null; });
+}
+function sbSyncNow(silent){
+  if(!sbEnabled()){ if(!silent) toast('فعّل الربط الأول'); return Promise.resolve(null); }
+  sbPinSettings();
+  if(!silent) toast('جاري المزامنة مع Supabase…');
+  var hasMember=!!sbCtxToken('member');
+  var contentCtx=S.adminAuthed?'admin':(hasMember?'member':'public');
+  var syncErrs=[];
+  try{ sbPullReviews(); }catch(e){}
+  try{ sbPullProfiles(); }catch(e){}
+  try{ sbPullSettings(); }catch(e){}
+  if(hasMember){ try{sbPullFavs();}catch(e){} try{sbPullSearches();}catch(e){} try{sbPullPaidOrders();}catch(e){} }
+  try{ sbPullLocalAds(); }catch(e){}
+  if(S.adminAuthed){ try{sbLoadStaff();}catch(e){} try{sbPullAdminLog();}catch(e){} }
+  var adsQ=sbReq('ads','GET',null,'select=id,local_ad_id,user_id,title,category,sub_category,center,price,price_note,description,image_url,featured,featured_expires_at,status,views,expires_at,lat,lng,created_at&order=created_at.desc&limit=100',contentCtx)
+    .catch(function(e){ syncErrs.push('ads: '+e.message); return null; });
+  var reqsQ=sbReq('requests','GET',null,'select=id,local_request_id,user_id,title,category,center,budget,description,status,featured,featured_expires_at,broadcasted_at,lat,lng,created_at&order=created_at.desc&limit=100',contentCtx)
+    .catch(function(e){ syncErrs.push('requests: '+e.message); return null; });
+  var offersQ=hasMember||S.adminAuthed?sbReq('offers','GET',null,'select=id,local_offer_id,local_request_id,request_id,user_id,local_user_id,price,duration,message,status,created_at&order=created_at.asc&limit=200',S.adminAuthed?'admin':'member').catch(function(){ return null; }):Promise.resolve(null);
+  var msgsQ=hasMember?sbReq('messages','GET',null,'select=id,request_id,local_request_id,local_convo_id,local_ad_id,local_sender_id,local_peer_id,sender_id,peer_user_id,body,created_at&order=created_at.asc&limit=200','member').catch(function(){ return null; }):Promise.resolve(null);
+  var notifsQ=hasMember?sbReq('notifications','GET',null,'select=id,local_notif_id,local_user_id,title,body,icon,target_type,target_id,is_read,created_at&order=created_at.desc&limit=100','member').catch(function(){ return null; }):Promise.resolve(null);
+  return Promise.all([adsQ,reqsQ,offersQ,msgsQ,notifsQ]).then(function(res){
+    var merged=0;
+    if(Array.isArray(res[0])) res[0].forEach(function(r){
+      var ma=sbMapAd(r); if(isDemoAd(ma)) return;
+      var ex=null; S.ads.forEach(function(a){ if(a.id===ma.id||a._sbId===r.id) ex=a; });
+      if(ex){
+        var keep={offers:ex.offers,rating:ex.rating,ratingCount:ex.ratingCount,favCount:ex.favCount,dist:ex.dist};
+        for(var k in ma) ex[k]=ma[k];
+        ex.rating=keep.rating; ex.ratingCount=keep.ratingCount; ex.favCount=keep.favCount; ex.dist=keep.dist;
+        merged++;
+      } else if(!S.ads.some(function(a){ return a.title===ma.title&&a.center===ma.center; })){ S.ads.unshift(ma); merged++; }
+    });
+    if(Array.isArray(res[1])) res[1].forEach(function(r){
+      var mr=sbMapReq(r); if(isDemoReq(mr)) return;
+      var ex=null; S.requests.forEach(function(x){ if(x.id===mr.id||x._sbId===r.id) ex=x; });
+      if(ex){
+        var offers=ex.offers||[],chat=ex.chat||[];
+        for(var k in mr) ex[k]=mr[k];
+        ex.offers=offers; ex.chat=chat; merged++;
+      } else if(!S.requests.some(function(x){ return x.title===mr.title&&x.center===mr.center; })){ S.requests.unshift(mr); merged++; }
+    });
+    if(Array.isArray(res[2])) res[2].forEach(function(o){
+      var rq=null;
+      S.requests.forEach(function(x){ if(!rq&&(x.id===o.local_request_id||x._sbId===o.request_id||x.id===o.request_id)) rq=x; });
+      if(!rq) return;
+      var ex=null; rq.offers.forEach(function(x){ if(x.id===o.local_offer_id||x._sbId===o.id) ex=x; });
+      if(ex){ ex._sbId=o.id; ex._sbPushed=true; ex.status=o.status||ex.status; ex.price=Number(o.price||ex.price); ex.msg=o.message||ex.msg; ex.days=o.duration||ex.days; return; }
+      rq.offers.push({id:o.local_offer_id||('sb-'+String(o.id).slice(0,8)),_sbId:o.id,_sbPushed:true,
+        userId:o.local_user_id||o.user_id||'',price:Number(o.price||0),days:o.duration||'حسب الاتفاق',msg:o.message||'—',
+        status:o.status||'pending',date:o.created_at?String(o.created_at).slice(0,10):'الآن'});
+      merged++;
+    });
+    if(Array.isArray(res[3])) res[3].forEach(function(m){
+      if(!m.body) return;
+      if(m.local_convo_id){
+        if(m.local_sender_id!==S.user&&m.local_peer_id!==S.user&&m.sender_id!==sbCtxUid('member')&&m.peer_user_id!==sbCtxUid('member')) return;
+        if(!S.convos) S.convos={};
+        var cv=S.convos[m.local_convo_id];
+        if(!cv){
+          var seg=String(m.local_convo_id).split('-');
+          var ck=(seg[1]==='ad'||seg[1]==='request'||seg[1]==='provider')?seg[1]:(m.local_ad_id?'ad':'request');
+          var crid=m.local_ad_id||m.local_request_id||(seg.length>=5?seg.slice(2,seg.length-2).join('-'):'');
+          if(!crid) return;
+          var cpeer=(m.local_sender_id===S.user)?(m.local_peer_id||''):(m.local_sender_id||'');
+          if(!cpeer) return;
+          cv={id:m.local_convo_id,kind:ck,refId:crid,title:(typeof convoRefTitle==='function'?convoRefTitle(ck,crid):'محادثة'),peerId:cpeer,msgs:[],updatedAt:Date.now()};
+          S.convos[m.local_convo_id]=cv;
+        }
+        if(!cv.msgs.some(function(c){ return c._sbId===m.id||(c.text===m.body&&c.from===m.local_sender_id); })){
+          cv.msgs.push({from:m.local_sender_id||'',text:m.body,date:m.created_at?String(m.created_at).slice(0,10):'الآن',_sbId:m.id});
+          cv.updatedAt=Date.now(); merged++;
+        }
+        return;
+      }
+      if(!m.local_request_id) return;
+      var rq=reqOf(m.local_request_id); if(!rq) return;
+      if(!rq.chat.some(function(c){ return c._sbId===m.id||(c.text===m.body&&c.from===m.local_sender_id); })){
+        rq.chat.push({from:m.local_sender_id||'',text:m.body,date:m.created_at?String(m.created_at).slice(0,10):'الآن',_sbId:m.id}); merged++;
+      }
+    });
+    if(Array.isArray(res[4])) res[4].forEach(function(r){
+      if(!r||!r.title) return;
+      var ex=null; S.notifs.forEach(function(n){ if(n._sbId===r.id||(r.local_notif_id&&n.id===r.local_notif_id)) ex=n; });
+      if(ex){ ex._sbId=r.id; ex.read=!!r.is_read; return; }
+      S.notifs.push({id:r.local_notif_id||('srv-'+r.id),_sbId:r.id,icon:r.icon||'fa-bell',title:r.title,text:r.body||'',
+        date:r.created_at?String(r.created_at).slice(0,10):'الآن',read:!!r.is_read,forUser:r.local_user_id||S.user,
+        targetType:r.target_type||'none',targetId:r.target_id||''});
+      merged++;
+    });
+    S.settings.supabaseLastSync=dbNow(); S.settings.supabaseStatus='online'; S.settings.supabaseLastCheck=dbNow();
+    dbLogAdd('مزامنة ناجحة — اندمج '+merged+' عنصر من Supabase'+(syncErrs.length?' — أخطاء: '+syncErrs.join(' | '):''));
+    if(!silent) toast(merged?'اتزامنت — وصل '+merged+' عنصر جديد من السحابة':'المزامنة تمت — انت على أحدث نسخة من السحابة');
+    try{persistStateNow(); renderNotifDot(); renderHome(); if(currentView==='admin') renderAdmin(adminTab);}catch(e){}
+    return merged;
+  }).catch(function(e){ dbLogAdd('مزامنة فشلت: '+e.message); if(!silent) toast('المزامنة فشلت — راجع الاتصال'); return null; });
+}
+function sbFullCheck(){
+  var box=$('sbTablesResult'); if(box) box.innerHTML='<p class="small">جاري فحص الربط حسب الصلاحيات…</p>';
+  var checks=[
+    ['إعلانات عامة','ads','select=id&limit=1','public'],
+    ['طلبات عامة','requests','select=id&limit=1','public'],
+    ['ملفات عامة','public_profiles','select=id&limit=1','public'],
+    ['تقييمات عامة','reviews_public','select=id&limit=1','public'],
+    ['إعلانات محلية نشطة','local_ads','select=id&limit=1','public'],
+    ['إعدادات عامة','app_settings','select=key&key=eq.public','public']
+  ];
+  var results=[],chain=Promise.resolve();
+  checks.forEach(function(c){ chain=chain.then(function(){
+    return sbReq(c[1],'GET',null,c[2],c[3]).then(function(){ results.push({t:c[0],ok:true}); })
+      .catch(function(e){ results.push({t:c[0],ok:false,err:e.message}); });
+  }); });
+  chain=chain.then(function(){ return sbProbeRole(true); }).then(function(role){
+    results.push({t:'هوية السيرفر',ok:true,err:role.owner?'مالك':(role.staff?'موظف':'عضو/زائر')});
+    var ok=results.filter(function(r){return r.ok;}).length;
+    S.settings.supabaseTablesOk=ok+' / '+results.length+' فحص ناجح';
+    S.settings.supabaseStatus=ok>0?'online':'error'; S.settings.supabaseLastCheck=dbNow();
+    dbLogAdd('فحص Batch 1: '+ok+'/'+results.length+' — الجداول الخاصة الفاضية أو المحمية بـ RLS مش علامة عطل');
+    if(box) box.innerHTML='<div style="display:grid;gap:7px">'+results.map(function(r){
+      return '<div class="spread" style="background:var(--surface2);border-radius:10px;padding:8px 11px;flex-wrap:wrap"><span>'+esc(r.t)+'</span><span class="pill '+(r.ok?'green':'red')+'">'+(r.ok?'جاهز ✓':'فشل')+'</span>'+(r.err?'<span class="small mono" style="direction:ltr;text-align:left">'+esc(r.err)+'</span>':'')+'</div>';
+    }).join('')+'</div><p class="small">الجداول الخاصة (رسائل/مدفوعات/إشعارات) بتظهر فاضية لغير صاحبها بتصميم RLS — ده سلوك صحي مش نقص صلاحيات.</p>';
+    toast('الفحص خلص: '+ok+'/'+results.length);
+    if(adminTab!=='database') renderAdmin(adminTab);
+  });
+  return chain;
+}
+function sbUploadLocal(){
+  if(!S.adminAuthed){ toast('رفع البيانات الحالية للإدارة بس'); return Promise.resolve(null); }
+  toast('جاري رفع البيانات الحالية لـ Supabase…');
+  var jobs=[],upErrs=[];
+  S.ads.slice(0,30).forEach(function(a){ jobs.push(sbPushAd(a,{admin:true}).then(function(r){ if(r===null) upErrs.push('ads «'+a.title+'»'); return r; })); });
+  S.requests.slice(0,20).forEach(function(r){ jobs.push(sbPushRequest(r,{admin:true}).then(function(res){ if(res===null) upErrs.push('requests «'+r.title+'»'); return res; })); });
+  var me=userOf(S.user); if(me) jobs.push(sbSyncProfile(me));
+  S.paidOrders.slice(0,20).forEach(function(p){ jobs.push(sbPushPaid(p,{admin:true}).then(function(r){ if(r===null) upErrs.push('paid «'+p.feature+'»'); return r; })); });
+  return Promise.all(jobs).then(function(res){
+    var ok=res.filter(Boolean).length;
+    dbLogAdd('رفع إداري: '+ok+' عملية ناجحة من '+jobs.length+(upErrs.length?' — فشل: '+upErrs.join('، '):''));
+    toast(ok===jobs.length?'الرفع اكتمل — '+ok+' عملية وصلت Supabase':'الرفع خلص: '+ok+' ناجحة من '+jobs.length);
+    return ok;
+  });
+}
+function adminLog(text){
+  S.adminLog.unshift({text:text,date:(typeof dbNow==='function'?dbNow():new Date().toLocaleString('ar-EG'))});
+  try{
+    if(sbEnabled()&&S.adminAuthed){
+      sbReq('admin_log','POST',{action:String(text||'').slice(0,300),details:''},null,'admin').catch(function(e){ dbLogAdd('حفظ سجل الأدمن فشل: '+e.message); });
+    }
+  }catch(e){}
+}
+/* ---------- Verified admin/member actions ---------- */
+function modAd(id,ok){
+  var a=adOf(id); if(!a) return;
+  var snap={status:a.status,expiresAt:a.expiresAt,featured:a.featured,featuredExpiresAt:a.featuredExpiresAt};
+  a.status=ok?'approved':'rejected';
+  a.expiresAt=ok?Date.now()+(S.settings.prices.ordinaryDays||10)*86400000:a.expiresAt;
+  sbPushAd(a,{admin:true}).then(function(r){
+    if(r===null){ a.status=snap.status; a.expiresAt=snap.expiresAt; a.featured=snap.featured; a.featuredExpiresAt=snap.featuredExpiresAt; toast('ما اتأكدش الحفظ على السيرفر — حالة الإعلان ما اتغيّرتش'); renderAdmin('ads'); return; }
+    adminLog((ok?'اعتماد':'رفض')+' إعلان: '+a.title);
+    notifyFor(a.userId,ok?'fa-circle-check':'fa-circle-xmark',ok?'تم اعتماد إعلانك ✓':'تم رفض إعلانك',
+      ok?('إعلانك «'+a.title+'» بقى منشور لمدة '+(S.settings.prices.ordinaryDays||10)+' أيام — مبروك!'):('إعلانك «'+a.title+'» اترفض — راجع بياناته وعدّله من «إعلاناتي» ثم هيتعرض على الإدارة تاني.'),
+      'ad',a.id);
+    toast(ok?'تم اعتماد الإعلان ونشره':'تم رفض الإعلان');
+    renderAdmin('ads'); renderHome();
+  });
+}
+function toggleFeatured(id){
+  var a=adOf(id); if(!a) return;
+  var snap={featured:a.featured,featuredExpiresAt:a.featuredExpiresAt};
+  a.featured=!a.featured; a.featuredExpiresAt=a.featured?Date.now()+(S.settings.prices.featuredDays||7)*86400000:null;
+  sbPushAd(a,{admin:true}).then(function(r){
+    if(r===null){ a.featured=snap.featured; a.featuredExpiresAt=snap.featuredExpiresAt; toast('ما اتأكدش الحفظ على السيرفر — التمييز ما اتغيّرش'); renderAdmin('ads'); return; }
+    adminLog((a.featured?'تمييز':'إلغاء تمييز')+' إعلان: '+a.title); toast(a.featured?'بقى مميز':'اتشال التمييز'); renderAdmin('ads'); renderHome();
+  });
+}
+function saveAdPrice(id){
+  var a=adOf(id); if(!a) return;
+  var v=$('priceEdit-'+id); if(!v) return;
+  var val=parseFloat(v.value); if(isNaN(val)||val<0){ toast('اكتب سعر صحيح'); return; }
+  var old=a.price; a.price=val;
+  sbPushAd(a,{admin:true}).then(function(r){
+    if(r===null){ a.price=old; toast('حفظ السعر فشل على السيرفر'); renderAdmin('ads'); return; }
+    adminLog('تعديل سعر إعلان '+a.title+' إلى '+money(val)); toast('تم حفظ السعر الجديد: '+money(val)); renderAdmin('ads'); renderHome();
+  });
+}
+function adminCloseReq(id){
+  var r=reqOf(id); if(!r) return;
+  var old=r.status; r.status='closed';
+  sbPushRequest(r,{admin:true}).then(function(res){
+    if(res===null){ r.status=old; toast('إغلاق الطلب فشل على السيرفر'); renderAdmin('requests'); return; }
+    adminLog('إغلاق طلب: '+r.title); toast('تم إغلاق الطلب'); renderAdmin('requests'); renderHome();
+  });
+}
+function delAd(id){
+  var a=adOf(id); if(!a) return;
+  sbDeleteRow('ads','local_ad_id',id,S.adminAuthed?'admin':'member').then(function(r){
+    if(r===null&&a._sbPushed){ toast('الحذف من السيرفر ما اتأكدش — الإعلان لسه موجود'); if(S.adminAuthed) renderAdmin(adminTab); return; }
+    S.ads=S.ads.filter(function(x){ return x.id!==id; });
+    if(S.adminAuthed) adminLog('حذف إعلان: '+a.title);
+    toast('تم حذف الإعلان');
+    if(S.adminAuthed) renderAdmin('ads'); renderHome(); if(currentView==='account') renderAccount();
+  });
+}
+function delReq(id){
+  var r=reqOf(id); if(!r) return;
+  sbDeleteRow('requests','local_request_id',id,S.adminAuthed?'admin':'member').then(function(res){
+    if(res===null&&r._sbPushed){ toast('الحذف من السيرفر ما اتأكدش — الطلب لسه موجود'); if(S.adminAuthed) renderAdmin(adminTab); return; }
+    S.requests=S.requests.filter(function(x){ return x.id!==id; });
+    if(S.adminAuthed) adminLog('حذف طلب: '+r.title);
+    toast('تم حذف الطلب');
+    if(S.adminAuthed) renderAdmin('requests'); renderHome(); if(currentView==='account') renderAccount();
+  });
+}
+function sbAdminProfileToggle(id,mutate,logText,toastText){
+  var u=userOf(id); if(!u) return;
+  var snap={verified:u.verified,gold:u.gold,goldExpiresAt:u.goldExpiresAt,banned:u.banned};
+  mutate(u);
+  sbPushProfile(u).then(function(r){
+    if(r===null){ u.verified=snap.verified; u.gold=snap.gold; u.goldExpiresAt=snap.goldExpiresAt; u.banned=snap.banned; toast('الحفظ على السيرفر فشل — ما اتغيّرش حاجة'); renderAdmin('members'); return; }
+    adminLog(logText); toast(toastText); renderAdmin('members');
+  });
+}
+function toggleVerify(id){ var u=userOf(id); if(u) sbAdminProfileToggle(id,function(x){ x.verified=!x.verified; },(u.verified?'سحب توثيق ':'توثيق ')+u.name,u.verified?'اتسحب التوثيق':'بقى موثّق'); }
+function toggleGold(id){ var u=userOf(id); if(u) sbAdminProfileToggle(id,function(x){ x.gold=!x.gold; if(x.gold&&!x.goldExpiresAt) x.goldExpiresAt=Date.now()+(S.settings.prices.goldDays||30)*86400000; if(!x.gold) x.goldExpiresAt=null; },(u.gold?'سحب الذهبية من ':'منح الذهبية لـ ')+u.name,u.gold?'اتشالت الذهبية':'بقى ذهبي'); }
+function toggleBan(id){ var u=userOf(id); if(u) sbAdminProfileToggle(id,function(x){ x.banned=!x.banned; },(u.banned?'فك حظر ':'حظر ')+u.name,u.banned?'اتفك الحظر':'اتحظر العضو'); }
+function closeReport(id,result){
+  var r=null; S.reports.forEach(function(x){ if(x.id===id) r=x; }); if(!r) return;
+  var snap={status:r.status,result:r.result};
+  r.status='closed'; r.result=result;
+  sbPushReport(r,{admin:true}).then(function(res){
+    if(res===null&&r._sbPushed){ r.status=snap.status; r.result=snap.result; toast('قفل البلاغ فشل على السيرفر'); renderAdmin('reports'); return; }
+    adminLog('معالجة بلاغ: '+r.target+' — '+result); toast('تمت معالجة البلاغ'); renderAdmin('reports');
+  });
+}
+function laDelete(id){
+  var a=null; S.localAds.forEach(function(x){ if(x.id===id) a=x; }); if(!a) return;
+  sbDeleteRow('local_ads','local_ad_id',id,'admin').then(function(r){
+    if(r===null){ toast('الحذف من السيرفر ما اتأكدش — الإعلان المحلي لسه موجود'); renderAdmin('localads'); return; }
+    S.localAds=S.localAds.filter(function(x){ return x.id!==id; });
+    adminLog('حذف إعلان محلي: '+a.title); toast('اتحذف الإعلان المحلي من السيرفر والتطبيق');
+    persistStateNow(); renderAdmin('localads'); renderHome();
+  });
+}
+function laTogglePause(id){
+  var a=null; S.localAds.forEach(function(x){ if(x.id===id) a=x; }); if(!a) return;
+  if(a.paused&&a.status==='active'&&a.expiresAt&&a.expiresAt>Date.now()&&typeof laActiveCount==='function'&&laActiveCount()>=LA_MAX){ toast('الخانة ممتلئة: '+LA_MAX+' إعلان محلي شغال — أوقف إعلاناً قديماً قبل تشغيل ده'); return; }
+  var old=a.paused; a.paused=!a.paused;
+  sbPushLocalAd(a).then(function(r){
+    if(r===null){ a.paused=old; toast('حفظ الإيقاف/التشغيل فشل على السيرفر'); renderAdmin('localads'); return; }
+    adminLog((a.paused?'إيقاف':'تشغيل')+' إعلان محلي: '+a.title); toast(a.paused?'وقف العرض مؤقتاً':'رجع يتعرض');
+    persistStateNow(); renderAdmin('localads'); renderHome();
+  });
+}
+function laRenew(id){
+  var a=null; S.localAds.forEach(function(x){ if(x.id===id) a=x; }); if(!a) return;
+  var snap={expiresAt:a.expiresAt,startsAt:a.startsAt,status:a.status,paused:a.paused,notified2d:a.notified2d};
+  var now=Date.now(); var base=(a.expiresAt&&a.expiresAt>now)?a.expiresAt:now;
+  a.expiresAt=base+(S.settings.prices.localAdDays||30)*86400000; a.status='active'; a.paused=false; a.notified2d=false;
+  if(!a.startsAt) a.startsAt=now;
+  sbPushLocalAd(a).then(function(r){
+    if(r===null){ a.expiresAt=snap.expiresAt; a.startsAt=snap.startsAt; a.status=snap.status; a.paused=snap.paused; a.notified2d=snap.notified2d; toast('تجديد الإعلان المحلي فشل على السيرفر'); renderAdmin('localads'); return; }
+    adminLog('تجديد إعلان محلي: '+a.title); toast('اتجدد الإعلان المحلي شهر كمان');
+    persistStateNow(); renderAdmin('localads'); renderHome();
+  });
+}
+function laMoveOrder(id,d){
+  var arr=S.localAds.slice().sort(function(a,b){ return (a.order||99)-(b.order||99); });
+  var i=arr.findIndex(function(a){ return a.id===id; }); if(i<0) return;
+  var j=i+d; if(j<0||j>=arr.length) return;
+  var a=arr[i],b=arr[j]; var ao=a.order,bo=b.order;
+  var tmp=a.order; a.order=b.order; b.order=tmp;
+  Promise.all([sbPushLocalAd(a),sbPushLocalAd(b)]).then(function(res){
+    if(res[0]===null||res[1]===null){ a.order=ao; b.order=bo; toast('تغيير الترتيب فشل على السيرفر'); renderAdmin('localads'); return; }
+    persistStateNow(); renderAdmin('localads'); renderHome();
+  });
+}
+/* Coupon: validate_coupon RPC only; list never read by member/staff client */
+function sbValidateCoupon(code){
+  code=String(code||'').trim().toUpperCase();
+  if(!code) return Promise.resolve(0);
+  return sbRpc('validate_coupon',{p_code:code},'member').then(function(v){ var n=Number(v); return (isFinite(n)&&n>0&&n<=90)?n:0; });
+}
+function applyCoupon(price){
+  var inp=$('couponInp'); var code=inp?inp.value:'';
+  if(!String(code||'').trim()){ toast('اكتب كود الخصم الأول'); return; }
+  toast('جاري التحقق من الكوبون…');
+  sbValidateCoupon(code).then(function(pct){
+    if(!pct){ toast('الكوبون ده مش صالح'); return; }
+    var disc=Math.round(price*pct/100);
+    toast('اتطبّق خصم '+pct+'% — هتدفع '+money(price-disc));
+    var totalEl=$('paidTotal'); if(totalEl) totalEl.textContent=money(price-disc);
+    var inp2=$('couponInp2'); if(inp2) inp2.value=String(code).trim().toUpperCase();
+    window._appliedCouponPct=pct;
+  }).catch(function(){ toast('ما قدرناش نتحقق من الكوبون — اتأكد من تسجيل الدخول والاتصال'); });
+}
+function applyCoupon2(price){
+  var inp=$('couponInp2'); var code=inp?inp.value:'';
+  if(!String(code||'').trim()){ toast('اكتب كود الخصم الأول'); return; }
+  toast('جاري التحقق من الكوبون…');
+  sbValidateCoupon(code).then(function(pct){
+    if(!pct){ toast('الكوبون ده مش صالح'); return; }
+    var disc=Math.round(price*pct/100);
+    toast('اتطبّق خصم '+pct+'% — هتدفع '+money(price-disc));
+    var totalEl=$('paidTotal'); if(totalEl) totalEl.textContent=money(price-disc);
+    window._appliedCouponPct=pct;
+  }).catch(function(){ toast('ما قدرناش نتحقق من الكوبون — اتأكد من تسجيل الدخول والاتصال'); });
+}
+function applyLaCoupon(){
+  var inp=$('laCoupon'); var code=inp?inp.value:'';
+  if(!String(code||'').trim()){ toast('اكتب كود الخصم الأول'); return; }
+  toast('جاري التحقق من الكوبون…');
+  sbValidateCoupon(code).then(function(pct){
+    if(!pct){ toast('الكوبون ده مش صالح'); return; }
+    window._laCouponPct=pct; window._laCouponCode=String(code).trim().toUpperCase();
+    toast('اتطبّق خصم '+pct+'% على الإعلان المحلي');
+    if(typeof laRefreshPrice==='function') laRefreshPrice();
+  }).catch(function(){ toast('ما قدرناش نتحقق من الكوبون — اتأكد من تسجيل الدخول والاتصال'); });
+}
+function addCoupon(){
+  if(!sbIsServerOwner()){ toast('الكوبونات للمالك بس'); return; }
+  var codeEl=$('cpCode'),pctEl=$('cpPct'); if(!codeEl||!pctEl) return;
+  var code=codeEl.value.trim().toUpperCase(),pct=parseFloat(pctEl.value);
+  if(code.length<8){ toast('كود الكوبون لازم يكون 8 حروف/أرقام على الأقل وعشوائي'); return; }
+  if(!(pct>0&&pct<=90)){ toast('نسبة الخصم لازم تكون من 1 لـ 90'); return; }
+  var before=(S.settings.coupons||[]).slice();
+  S.settings.coupons=(S.settings.coupons||[]).filter(function(c){ return c.code!==code; });
+  S.settings.coupons.push({code:code,pct:pct,active:true});
+  sbPushSettings().then(function(r){
+    if(r===null){ S.settings.coupons=before; toast('حفظ الكوبون في الإعدادات الخاصة فشل'); renderAdmin('monet'); return; }
+    adminLog('إضافة كوبون خصم '+pct+'%'); toast('اتضاف الكوبون واتحفظ في إعدادات المالك الخاصة'); renderAdmin('monet');
+  });
+}
+function toggleCoupon(code){
+  if(!sbIsServerOwner()){ toast('الكوبونات للمالك بس'); return; }
+  var before=JSON.stringify(S.settings.coupons||[]);
+  (S.settings.coupons||[]).forEach(function(c){ if(c.code===code) c.active=!c.active; });
+  sbPushSettings().then(function(r){
+    if(r===null){ S.settings.coupons=JSON.parse(before); toast('حفظ حالة الكوبون فشل'); }
+    renderAdmin('monet');
+  });
+}
+function delCoupon(code){
+  if(!sbIsServerOwner()){ toast('الكوبونات للمالك بس'); return; }
+  var before=(S.settings.coupons||[]).slice();
+  S.settings.coupons=(S.settings.coupons||[]).filter(function(c){ return c.code!==code; });
+  sbPushSettings().then(function(r){
+    if(r===null){ S.settings.coupons=before; toast('حذف الكوبون فشل على السيرفر'); renderAdmin('monet'); return; }
+    toast('اتحذف الكوبون'); renderAdmin('monet');
+  });
+}
+/* Offers via transition_offer RPC */
+function offerAction(rid,oid,act){
+  var r=reqOf(rid); if(!r) return;
+  var o=null; r.offers.forEach(function(x){ if(x.id===oid) o=x; }); if(!o) return;
+  var action=act==='accept'?'accept':(act==='reject'?'reject':'negotiate');
+  sbRpc('transition_offer',{p_offer_id:o._sbId||(sbIsUuid(o.id)?o.id:null),p_local_offer_id:o._sbId?null:String(o.id),p_action:action},'member').then(function(){
+    if(action==='accept'){
+      r.offers.forEach(function(x){ x.status=(x.id===oid?'accepted':(x.status==='pending'?'rejected':x.status)); });
+      r.status='progress';
+      notifyFor(o.userId,'fa-handshake','اتقبل عرضك ✓','صاحب طلب «'+r.title+'» قبل عرضك — تواصل معاه وكمّلوا الاتفاق.','request',r.id);
+      r.offers.forEach(function(x){ if(x.id!==oid) notifyFor(x.userId,'fa-circle-info','اتختار مقدم خدمة تاني','صاحب طلب «'+r.title+'» اختار عرض تاني — شكراً لمشاركتك، وفي طلبات جديدة جاية.','request',r.id); });
+      toast('تم قبول العرض — اتعرف المقدم دلوقتي');
+    } else if(action==='reject'){
+      o.status='rejected';
+      notifyFor(o.userId,'fa-circle-info','العرض اترفض','صاحب طلب «'+r.title+'» رفض عرضك — في فرص تانية كتير.','request',r.id);
+      toast('تم رفض العرض');
+    } else {
+      o.status='negotiating'; r.status='negotiating';
+      var text='محتاج نتفاوض على عرضك لطلب «'+r.title+'» — ياريت تراجع السعر/المدة وتبعت عرضك المعدّل.';
+      r.chat.push({from:S.user,text:text,date:'الآن'});
+      if(typeof sbPushMessage==='function') sbPushMessage(r.id,text);
+      notifyFor(o.userId,'fa-comments','صاحب الطلب عايز يتفاوض','صاحب طلب «'+r.title+'» فتح التفاوض معاك — ادخل شوف الرسالة وعدّل عرضك لو ينفع.','request',r.id);
+      toast('اتفتح التفاوض — ابعت رسالتك في الشات');
+    }
+    sbSyncNow(true);
+    openRequest(rid,true);
+  }).catch(function(e){ toast('تنفيذ العرض فشل على السيرفر — ما اتغيّرش حاجة: '+e.message); });
+}
+/* Member ad edit: approved content edit -> pending while moderation on */
+function saveMyAd(id){
+  var a=adOf(id); if(!a) return;
+  var title=$('eaTitle').value.trim(),price=parseFloat($('eaPrice').value),desc=$('eaDesc').value.trim(),center=$('eaCenter').value;
+  var subEl=$('eaSub'); var sub=subEl?subEl.value:a.sub;
+  if(!title||isNaN(price)||price<0||!desc){ toast('راجع الحقول: العنوان والسعر والوصف مطلوبين'); return; }
+  var changed=(title!==a.title||price!==a.price||desc!==a.desc||center!==a.center||sub!==a.sub||(window._editAdImg&&window._editAdImg!==a.img));
+  var wasApproved=a.status==='approved';
+  a.title=title; a.price=price; a.desc=desc; a.center=center; a.sub=sub;
+  if(window._editAdImg) a.img=window._editAdImg;
+  window._editAdImg=null;
+  if(wasApproved&&changed&&S.settings.moderationOn!==false) a.status='pending';
+  closeModal(); go('account');
+  sbPushAd(a).then(function(r){
+    if(r===null){ toast('حفظ التعديل على السيرفر ما اتأكدش — راجع الاتصال وجرّب تاني'); renderAccount(); return; }
+    toast(a.status==='pending'&&wasApproved?'اتحفظ التعديل — الإعلان رجع لمراجعة الإدارة قبل إعادة النشر':'تم حفظ تعديلات إعلانك ✓');
+    renderAccount(); renderHome();
+  });
+}
+function featureMyAd(id){
+  var a=adOf(id); if(!a) return;
+  if(a.featured){ toast('إعلانك مميز أصلاً ✓'); return; }
+  if(typeof myPackage==='function'&&myPackage()){
+    var dup=S.paidOrders.some(function(p){ return p.userId===S.user&&p.adId===id&&p.feature==='إعلان مميز'&&p.status==='pending'; });
+    if(dup){ toast('طلب تفعيل التمييز من باقتك لسه قيد المراجعة'); return; }
+    var me=userOf(S.user);
+    var order={id:'p'+Date.now(),userId:S.user,userName:me?me.name:'',feature:'إعلان مميز',price:0,
+      phone:(me&&me.phone)||'',receipt:'تمييز من باقة مقدم الخدمة — تفعيل إدارة',receiptImg:'',adId:id,
+      status:'pending',date:new Date().toLocaleDateString('ar-EG'),reason:'',expiresAt:null,usedPackageQuota:true};
+    S.paidOrders.unshift(order);
+    sbPushPaid(order).then(function(r){
+      if(r===null){ S.paidOrders=S.paidOrders.filter(function(p){ return p.id!==order.id; }); toast('طلب تفعيل التمييز فشل على السيرفر'); return; }
+      toast('اتبعت طلب تفعيل التمييز من باقتك للإدارة — هيتفعّل بعد الاعتماد');
+      notifyFor(S.user,'fa-star','طلب تمييز من باقتك','طلب تمييز إعلانك «'+a.title+'» من باقتك اتبعت للإدارة للتفعيل.','paid','');
+    });
+    return;
+  }
+  openPaidOrder('إعلان مميز',S.settings.prices.featured||30,'تمييز إعلانك «'+a.title+'» لمدة '+(S.settings.prices.featuredDays||7)+' أيام في أول النتائج، مع شارة مميز وعد تنازلي.',id);
+}
+/* ---------- Verified paidAction (all branches) ---------- */
+function sendReqBroadcast(r){
+  if(!r||r.broadcasted) return 0;
+  var count=0;
+  (S.users||[]).forEach(function(u){
+    if(providerMatchesReqSection(u,r)){
+      count++;
+      notifyFor(u.id,'fa-tower-broadcast','طلب جديد اتبث ليك','في طلب جديد في قسم «'+catOf(r.cat).name+'» في مركز '+r.center+': «'+r.title+'» — ميزانية تقريبية '+fmt(r.budget)+' جنيه. اضغط للإطلاع وتقديم عرضك.','request',r.id);
+    }
+  });
+  r.broadcasted=true; r.broadcastAt=Date.now();
+  sbPushRequest(r,{admin:true});
+  try{persistStateNow();}catch(e){}
+  return count;
+}
+function paidAction(id,ok,reason){
+  var p=S.paidOrders.filter(function(x){ return x.id===id; })[0]; if(!p) return;
+  if(ok&&p.feature.indexOf('إعلان محلي')>-1&&p.localAd&&!S.localAds.some(function(a){ return a.orderId===p.id; })&&typeof laActiveCount==='function'&&laActiveCount()>=LA_MAX){
+    toast('الخانة ممتلئة: '+LA_MAX+' إعلان محلي شغال — الطلب هيفضل قيد المراجعة لحد ما مساحة تفضى'); return;
+  }
+  var snap={status:p.status,reason:p.reason,expiresAt:p.expiresAt,expires:p.expires,adId:p.adId,usedPackageQuota:p.usedPackageQuota};
+  var now=Date.now(),targetType='paid',targetId='',featMissing=false,reqNotified=false;
+  var relatedJobs=[],reverts=[],broadcastReq=null,localAdNew=null;
+  p.status=ok?'approved':'rejected'; p.reason=reason||'';
+  if(ok){
+    var u=userOf(p.userId);
+    if(p.feature.indexOf('طلب مميز')>-1){
+      var rq=reqOfPaidOrder(p);
+      if(rq){
+        var rqSnap={featured:rq.featured,featuredExpiresAt:rq.featuredExpiresAt};
+        rq.featured=true; rq.featuredExpiresAt=now+(S.settings.prices.featuredReqDays||7)*DAYMS;
+        p.expiresAt=rq.featuredExpiresAt; p.expires='مميز لحد '+new Date(p.expiresAt).toLocaleDateString('ar-EG');
+        targetType='request'; targetId=rq.id; reqNotified=true;
+        relatedJobs.push(function(){ return sbPushRequest(rq,{admin:true}); });
+        reverts.push(function(){ rq.featured=rqSnap.featured; rq.featuredExpiresAt=rqSnap.featuredExpiresAt; });
+        p._b1Notify=function(){ notifyFor(p.userId,'fa-bolt','طلبك بقى مميز','طلبك «'+rq.title+'» بقى مميز — هيظهر أول الطلبات لمدة '+(S.settings.prices.featuredReqDays||7)+' أيام.','request',rq.id); };
+      } else { p.expiresAt=now+(S.settings.prices.featuredReqDays||7)*DAYMS; p.expires='مميز لحد '+new Date(p.expiresAt).toLocaleDateString('ar-EG'); }
+    } else if(p.feature.indexOf('بث الطلب')>-1){
+      var rqB=reqOfPaidOrder(p);
+      p.expiresAt=now+30*DAYMS; p.expires='ينتهي بعد 30 يوم';
+      if(rqB){ targetType='request'; targetId=rqB.id; reqNotified=true; broadcastReq=rqB; }
+    } else if(p.feature.indexOf('إعلان محلي')>-1){
+      p.expiresAt=now+(typeof laDays==='function'?laDays():30)*DAYMS; p.expires='إعلان محلي لحد '+new Date(p.expiresAt).toLocaleDateString('ar-EG');
+      if(p.localAd&&!S.localAds.some(function(a){ return a.orderId===p.id; })){
+        var maxOrder=S.localAds.reduce(function(m,a){ return Math.max(m,a.order||0); },0);
+        localAdNew={id:'la'+now,title:p.localAd.title||'إعلان محلي',text:p.localAd.text||'',img:p.localAd.img||'',link:p.localAd.link||'',whats:p.localAd.whats||'',
+          userId:p.userId,userName:p.userName||'',orderId:p.id,order:maxOrder+1,paused:false,status:'active',
+          startsAt:now,expiresAt:p.expiresAt,views:0,clicks:0,notified2d:false};
+        S.localAds.push(localAdNew);
+        relatedJobs.push(function(){ return sbPushLocalAd(localAdNew); });
+        reverts.push(function(){ S.localAds=S.localAds.filter(function(a){ return a.id!==localAdNew.id; }); });
+      }
+    } else if(p.feature.indexOf('مميز')>-1){
+      var ad=p.adId?adOf(p.adId):null;
+      var selEl=document.getElementById('paidAdSel-'+p.id); if(selEl&&selEl.value) ad=adOf(selEl.value);
+      if(ad&&ad.userId===p.userId){
+        var pkgActA=(typeof pkgActiveFor==='function')?pkgActiveFor(ad.userId):null;
+        var pkgChkA=(typeof pkgCanFeature==='function')?pkgCanFeature(ad.userId):{ok:false};
+        p.usedPackageQuota=!!(pkgActA&&pkgChkA.ok)||!!snap.usedPackageQuota;
+        var adSnap={featured:ad.featured,featuredExpiresAt:ad.featuredExpiresAt};
+        ad.featured=true; ad.featuredExpiresAt=now+(S.settings.prices.featuredDays||7)*DAYMS;
+        p.adId=ad.id; p.expiresAt=ad.featuredExpiresAt; p.expires='مميز لحد '+new Date(p.expiresAt).toLocaleDateString('ar-EG');
+        targetType='ad'; targetId=ad.id;
+        relatedJobs.push(function(){ return sbPushAd(ad,{admin:true}); });
+        reverts.push(function(){ ad.featured=adSnap.featured; ad.featuredExpiresAt=adSnap.featuredExpiresAt; });
+      } else { featMissing=true; p.expiresAt=now+(S.settings.prices.featuredDays||7)*DAYMS; p.expires='معتمد — التمييز لسه ما اتركبش (مفيش إعلان محدد مربوط بالطلب)'; }
+    } else if(p.feature.indexOf('ذهبية')>-1){
+      p.expiresAt=now+(S.settings.prices.goldDays||30)*DAYMS; p.expires='ينتهي بعد '+(S.settings.prices.goldDays||30)+' يوم';
+      if(u){
+        var uSnap={gold:u.gold,goldExpiresAt:u.goldExpiresAt};
+        u.gold=true; u.goldExpiresAt=p.expiresAt;
+        relatedJobs.push(function(){ return sbPushProfile(u); });
+        reverts.push(function(){ u.gold=uSnap.gold; u.goldExpiresAt=uSnap.goldExpiresAt; });
+      }
+    } else if(p.feature.indexOf('رعاية')>-1){
+      p.expiresAt=now+(S.settings.prices.sponsorDays||30)*DAYMS; p.expires='ينتهي بعد '+(S.settings.prices.sponsorDays||30)+' يوم';
+    } else if(p.feature.indexOf('باقة')>-1){
+      var days=30; S.packages.forEach(function(pk){ if(p.feature.indexOf(pk.name)>-1) days=pk.days; });
+      p.expiresAt=now+days*DAYMS; p.expires='ينتهي بعد '+days+' يوم';
+    } else { p.expiresAt=now+30*DAYMS; p.expires='ينتهي بعد 30 يوم'; }
+  }
+  sbPushPaid(p,{admin:true}).then(function(r){
+    if(r===null) throw new Error('paid transition unverified');
+    var chain=Promise.resolve();
+    relatedJobs.forEach(function(job){ chain=chain.then(function(){ return job().then(function(res){ if(res===null) throw new Error('related activation unverified'); }); }); });
+    return chain;
+  }).then(function(){
+    if(typeof rebuildMyPackages==='function') rebuildMyPackages();
+    if(broadcastReq){
+      if(!broadcastReq.broadcasted){
+        var sentN=sendReqBroadcast(broadcastReq);
+        notifyFor(p.userId,'fa-tower-broadcast','اتذاع طلبك لمقدمي الخدمة','طلبك «'+broadcastReq.title+'» اتبعت لمقدمي الخدمة في قسم «'+catOf(broadcastReq.cat).name+'» في مركز '+broadcastReq.center+' ('+sentN+' مقدم خدمة).','request',broadcastReq.id);
+      } else {
+        notifyFor(p.userId,'fa-tower-broadcast','طلبك اتبث قبل كده','طلب «'+broadcastReq.title+'» كان اتبث قبل كده — البث مرة واحدة بس لكل دفعة.','request',broadcastReq.id);
+      }
+    }
+    if(p._b1Notify){ p._b1Notify(); delete p._b1Notify; }
+    adminLog((ok?'قبول':'رفض')+' طلب مدفوع: '+p.feature+' — '+p.userName+(reason?' ('+reason+')':''));
+    if(localAdNew) adminLog('تفعيل إعلان محلي دوّار: '+localAdNew.title+' — '+p.userName);
+    if(ok&&featMissing) notifyFor(p.userId,'fa-triangle-exclamation','اتوافق على طلب التمييز','طلب «'+p.feature+'» اتقبل، بس التمييز هيتركب أول ما الإدارة تربطه بإعلان محدد.','paid','');
+    else if(ok&&!reqNotified) notifyFor(p.userId,'fa-circle-check','اتوافق على طلبك المدفوع واتفعّل','طلب «'+p.feature+'» بـ '+fmt(p.price)+' جنيه اتفعّل — '+(p.expires||'')+'. اضغط هنا لفتحه.',targetType,targetId);
+    else if(!ok) notifyFor(p.userId,'fa-circle-xmark','اترفض طلبك المدفوع','طلب «'+p.feature+'» اترفض'+(reason?' — السبب: '+reason:'')+'. راجع حسابك وحاول تاني.','paid','');
+    toast(ok?(featMissing?'اتقبل الطلب — تنبيه: مفيش إعلان محدد مربوط بيه':'اتفعّلت الميزة للمستخدم ووصلُه إشعار'):'اترفض الطلب ووصل السبب للمستخدم');
+    persistStateNow();
+    if(currentView==='admin') renderAdmin('paid'); renderHome();
+  }).catch(function(e){
+    p.status=snap.status; p.reason=snap.reason; p.expiresAt=snap.expiresAt; p.expires=snap.expires; p.adId=snap.adId; p.usedPackageQuota=snap.usedPackageQuota;
+    delete p._b1Notify;
+    reverts.forEach(function(fn){ try{fn();}catch(err){} });
+    if(typeof rebuildMyPackages==='function') rebuildMyPackages();
+    toast('حفظ قرار الطلب المدفوع فشل على السيرفر — ما اتغيّرش حاجة');
+    dbLogAdd('paidAction فشل واترجع محلياً: '+e.message);
+    if(currentView==='admin') renderAdmin('paid');
+  });
+}
+function saveLocalAdsSettings(){
+  var snap={price:S.settings.prices.localAd,days:S.settings.prices.localAdDays,secs:S.settings.localAdSeconds};
+  var pr=parseFloat($('laSetPrice').value),dy=parseInt($('laSetDays').value,10),sc=parseInt($('laSetSecs').value,10);
+  if(!isNaN(pr)&&pr>=0) S.settings.prices.localAd=pr;
+  if(dy>0) S.settings.prices.localAdDays=dy;
+  if(sc>=2) S.settings.localAdSeconds=sc;
+  sbPushSettings().then(function(r){
+    if(r===null){ S.settings.prices.localAd=snap.price; S.settings.prices.localAdDays=snap.days; S.settings.localAdSeconds=snap.secs; toast('حفظ إعدادات الإعلانات المحلية فشل على السيرفر'); renderAdmin('localads'); return; }
+    persistStateNow();
+    adminLog('تعديل إعدادات الإعلانات المحلية — السعر '+laPrice()+' جنيه / '+laDays()+' يوم / ظهور '+laSeconds()+' ثوانٍ');
+    toast('اتحفظت إعدادات الإعلانات المحلية'); renderAdmin('localads'); if(currentView==='home') renderHome();
+  });
+}
+function saveLocalAdForm(){
+  var id=$('lafId').value;
+  var title=($('lafTitle').value||'').trim();
+  var img=laAdminImg||($('lafImgUrl').value||'').trim();
+  var link=($('lafLink').value||'').trim(),whats=($('lafWhats').value||'').trim();
+  var ord=parseInt($('lafOrder').value,10)||99;
+  if(title.length<3){ toast('اكتب عنوان الإعلان'); return; }
+  if(!img){ toast('ارفع صورة الإعلان أو الصق رابطها'); return; }
+  function imgP(){ return img.indexOf('data:image')===0?sbUploadPublicImage(img,'local-ad','admin'):Promise.resolve(img); }
+  if(id){
+    var a=S.localAds.filter(function(x){ return x.id===id; })[0]; if(!a) return;
+    var snap={title:a.title,img:a.img,link:a.link,whats:a.whats,order:a.order};
+    imgP().then(function(url){
+      if(!url){ toast('رفع صورة الإعلان المحلي فشل — ما اتحفظش التعديل'); return; }
+      a.title=title; a.img=url; a.link=link; a.whats=whats; a.order=ord;
+      return sbPushLocalAd(a).then(function(r){
+        if(r===null){ a.title=snap.title; a.img=snap.img; a.link=snap.link; a.whats=snap.whats; a.order=snap.order; toast('حفظ الإعلان المحلي فشل على السيرفر'); renderAdmin('localads'); return; }
+        laAdminImg=''; persistStateNow(); adminLog('تعديل إعلان محلي: '+title); toast('اتعدّل الإعلان');
+        renderAdmin('localads'); if(currentView==='home') renderHome();
+      });
+    });
+  } else {
+    if(laActiveCount()>=LA_MAX){ toast('وصلت للحد الأقصى: '+LA_MAX+' إعلان محلي شغال'); return; }
+    imgP().then(function(url){
+      if(!url){ toast('رفع صورة الإعلان المحلي فشل — ما اتضافش'); return; }
+      var now=Date.now();
+      var newLa={id:'la'+now,title:title,img:url,link:link,whats:whats,userId:'',userName:'الإدارة',orderId:'',order:ord,paused:false,status:'active',startsAt:now,expiresAt:now+laDays()*DAYMS,views:0,clicks:0,notified2d:false};
+      S.localAds.push(newLa);
+      return sbPushLocalAd(newLa).then(function(r){
+        if(r===null){ S.localAds=S.localAds.filter(function(x){ return x.id!==newLa.id; }); toast('إضافة الإعلان المحلي فشلت على السيرفر'); renderAdmin('localads'); return; }
+        laAdminImg=''; persistStateNow(); adminLog('إضافة إعلان محلي من الإدارة: '+title); toast('اتضاف الإعلان وبيظهر في الرئيسية دلوقتي');
+        renderAdmin('localads'); if(currentView==='home') renderHome();
+      });
+    });
+  }
+}
+/* ---------- Phone reset via RPCs (server-generated code) ---------- */
+try{ var _oldReset=localStorage.getItem('minyaResetReq'); if(_oldReset){ var _or=JSON.parse(_oldReset); if(_or&&(_or.code||_or.exp)) localStorage.removeItem('minyaResetReq'); } }catch(e){}
+if(typeof fpReset!=='undefined'&&fpReset){ delete fpReset.code; delete fpReset.exp; }
+function fpSendPhone(){
+  var phone=fpPhone,u=fpPhoneUser;
+  if(!u){ fpMsg('fpMsg1',FP_NOT_LINKED); return; }
+  var sBtn=$('fpStartBtn'); if(sBtn) sBtn.disabled=true;
+  fpReset={phone:phone,userId:u.id,email:u.email||''};
+  try{ localStorage.setItem('minyaResetReq',JSON.stringify(fpReset)); }catch(e){}
+  sbRpc('request_phone_reset',{p_phone:phone},'public').then(function(){
+    if(sBtn) sBtn.disabled=false;
+    fpGoStep(2);
+    var info=$('fpStep2Info'); if(info) info.textContent='طلبنا رمز تحقق لحساب الرقم '+phone+':';
+    var gn=$('fpGmailNote'); if(gn) gn.classList.add('hide');
+    var wn=$('fpWaNote'); if(wn) wn.classList.remove('hide');
+    fpMsg('fpMsg2','لو الرقم مربوط بحساب، الإدارة هتبعت لك رمز التحقق على واتساب خلال دقايق. الرمز صالح 15 دقيقة.');
+    var wb=$('fpWaBtn');
+    var admWaFp=phoneToWhats(S.settings.adminWhats);
+    if(wb) wb.innerHTML=admWaFp?'<a class="btn btn-wa grow" style="width:100%; margin-top:8px" target="_blank" rel="noopener" href="https://wa.me/'+admWaFp+'?text='+encodeURIComponent('سلام عليكم، طلبت رمز إعادة تعيين كلمة السر لحسابي برقم '+phone+' في خدمات المنيا — Minya Service')+'" target="_blank">كلّم الإدارة واتساب</a>':'';
+    var c=$('fpCode'); if(c){ c.value=''; c.focus(); }
+  }).catch(function(){
+    if(sBtn) sBtn.disabled=false;
+    fpMsg('fpMsg1','طلب الرمز فشل — اتأكد من الاتصال وجرّب تاني، أو كلّم الإدارة واتساب.');
+  });
+}
+function fpVerifyCode(){
+  if(fpVerifying) return;
+  var codeEl=$('fpCode'),code=codeEl?(codeEl.value||'').trim():'';
+  if(!code){ fpMsg('fpMsg2','اكتب رمز التحقق الأول'); return; }
+  if(fpMode==='email'){
+    fpVerifying=true;
+    var btn=$('fpVerifyBtn'); if(btn) btn.disabled=true;
+    fpMsg('fpMsg2','جاري التحقق من الرمز…');
+    sbAuthPost('/auth/v1/verify',{email:fpEmail,token:code,type:'email'}).then(function(res){
+      fpVerifying=false; if(btn) btn.disabled=false;
+      if(res.ok&&res.body.access_token){ fpToken=res.body.access_token; fpGoStep(3); var np=$('fpNewPass'); if(np) np.focus(); }
+      else fpMsg('fpMsg2','الرمز غير صحيح — اتأكد منه وجرّب تاني');
+    }).catch(function(){ fpVerifying=false; if(btn) btn.disabled=false; fpMsg('fpMsg2','الاتصال بـ Supabase فشل — جرّب تاني كمان شوية'); });
+  } else if(fpMode==='phone'){
+    if(!fpReset||!fpReset.phone){ fpMsg('fpMsg2','اطلب الرمز الأول من الخطوة الأولى'); return; }
+    fpVerifying=true;
+    var btn2=$('fpVerifyBtn'); if(btn2) btn2.disabled=true;
+    fpMsg('fpMsg2','جاري التحقق من الرمز على السيرفر…');
+    sbRpc('verify_phone_reset',{p_phone:fpReset.phone,p_code:code},'public').then(function(ok){
+      fpVerifying=false; if(btn2) btn2.disabled=false;
+      if(ok===true){ fpGoStep(3); var np2=$('fpNewPass'); if(np2) np2.focus(); }
+      else fpMsg('fpMsg2','الرمز مش صحيح أو انتهت صلاحيته أو اتقفل بعد محاولات كتير — اطلب رمزاً جديداً');
+    }).catch(function(){ fpVerifying=false; if(btn2) btn2.disabled=false; fpMsg('fpMsg2','الاتصال فشل — جرّب تاني كمان شوية'); });
+  }
+}
+function fpResend(){
+  if(fpMode==='email') fpSendEmailOtp(true);
+  else if(fpMode==='phone') fpSendPhone();
+}
+function fpSavePass(){
+  var np=($('fpNewPass').value||''),np2=($('fpNewPass2').value||'');
+  if(np.length<6){ fpMsg('fpMsg3','كلمة السر الجديدة لازم 6 حروف على الأقل'); return; }
+  if(np!==np2){ fpMsg('fpMsg3','كلمتا السر غير متطابقتين'); return; }
+  var btn=$('fpSaveBtn'); if(btn) btn.disabled=true;
+  if(fpMode==='email'){
+    fpMsg('fpMsg3','جاري حفظ كلمة السر الجديدة…');
+    sbAuthUpdatePassword(fpToken,np).then(function(r2){
+      if(btn) btn.disabled=false;
+      if(r2.ok){ closeModal(); toast('تم تغيير كلمة السر بنجاح — سجّل دخولك بكلمة السر الجديدة'); go('account'); }
+      else fpMsg('fpMsg3','تعيين كلمة السر فشل: '+sbAuthErrText(r2));
+    }).catch(function(){ if(btn) btn.disabled=false; fpMsg('fpMsg3','الاتصال فشل أثناء تعيين كلمة السر — جرّب تاني'); });
+  } else if(fpMode==='phone'){
+    var u=userOf(fpReset?fpReset.userId:(fpPhoneUser?fpPhoneUser.id:''));
+    if(!u||!u.id){ if(btn) btn.disabled=false; fpMsg('fpMsg3','الحساب مش موجود — اطلب الرمز من جديد'); return; }
+    passHash(np).then(function(h){
+      u.localPassHash=h; persistStateNow();
+      try{ localStorage.removeItem('minyaResetReq'); }catch(e){}
+      fpReset=null;
+      if(btn) btn.disabled=false;
+      closeModal();
+      toast('اتحدّثت كلمة سر التطبيق المحلية. ملحوظة: إعادة التعيين بالرقم ما بتغيّرش كلمة سر تسجيل الدخول بالإيميل — استخدم رمز الإيميل لو محتاج تغيّرها.');
+      go('account');
+    });
+  }
+}
+function resetReqToken(){
+  if(!sbIsServerOwner()) return null;
+  return sbCtxToken('admin')||sbCtxToken('member');
+}
+function loadResetRequests(){
+  var box=$('resetReqList'); if(!box) return;
+  if(!sbEnabled()){ box.innerHTML='<p class="small">الربط بـ Supabase مش مفعّل.</p>'; return; }
+  if(!sbIsServerOwner()){ box.innerHTML='<p class="small">طلبات إعادة التعيين والرموز للمالك بس — الموظفون ما يقدروش يشوفوها.</p>'; return; }
+  box.innerHTML='<p class="small">جاري تحميل الطلبات…</p>';
+  sbReq('password_reset_requests','GET',null,'select=id,phone,user_name,local_user_id,email,code,status,expires_at,attempts,created_at&status=eq.pending&order=created_at.desc&limit=30','admin').then(function(rows){
+    if(!Array.isArray(rows)||!rows.length){ box.innerHTML='<p class="small">لا توجد طلبات إعادة تعيين معلّقة دلوقتي.</p>'; return; }
+    box.innerHTML=rows.map(function(r){
+      var when=r.created_at?String(r.created_at).replace('T',' ').slice(0,16):'';
+      var wa='https://wa.me/'+phoneToWhats(r.phone)+'?text='+encodeURIComponent('سلام عليكم، رمز إعادة تعيين كلمة السر لحسابك في خدمات المنيا — Minya Service هو: '+r.code+' — الرمز صالح 15 دقيقة من وقت الطلب.');
+      return '<div class="tbl-row"><div class="spread"><b>'+esc(r.user_name||'عضو')+' — <span dir="ltr">'+esc(r.phone||'')+'</span></b><span class="pill gold">رمز التحقق: <b dir="ltr">'+esc(r.code||'')+'</b></span></div>'
+      +'<div class="small">اتطلب: '+esc(when)+(r.email?' — '+esc(r.email):'')+'</div>'
+      +'<div class="acts"><a class="mini btn-wa" target="_blank" rel="noopener" href="'+wa+'"><i class="fa-brands fa-whatsapp"></i> إرسال الرمز واتساب</a><button class="mini btn-line" onclick="markResetDone(\''+r.id+'\')">تم — إخفاء الطلب</button></div></div>';
+    }).join('');
+  }).catch(function(e){ box.innerHTML='<p class="small">التحميل فشل — اتأكد إنك مسجّل دخول بإيميل المالك. ('+esc(e.message)+')</p>'; });
+}
+function markResetDone(id){
+  if(!sbIsServerOwner()){ toast('طلبات إعادة التعيين للمالك بس'); return; }
+  sbPatchVerified('password_reset_requests','id=eq.'+encodeURIComponent(id),{status:'done'},'admin').then(function(){
+    toast('اتعلّم الطلب «تم»'); loadResetRequests();
+  }).catch(function(){ toast('تحديث الطلب فشل — اتأكد من جلسة المالك'); });
+}
+/* ---------- Auth identity / admin gate with server probe ---------- */
+var _applyAuthIdentityB1=applyAuthIdentity;
+applyAuthIdentity=function(email){
+  _applyAuthIdentityB1(email);
+  sbProbeRole(true).then(function(){
+    try{ syncAdminLink(); }catch(e){}
+    var u=userOf(S.user);
+    if(u&&sbCtxToken('member')) sbSyncProfile(u);
+    sbSyncNow(true);
+  });
+};
+function openAdminLogin(){
+  if(S.adminAuthed){ go('admin'); renderAdmin('stats'); return; }
+  var em=(typeof adminSessionEmail==='function')?adminSessionEmail():'';
+  var memberEm=sbCtxEmail('member');
+  if(em||memberEm){
+    sbProbeRole(true).then(function(role){
+      if(role.owner||role.staff){
+        if(em) _applyAuthIdentityB1(em);
+        S.adminAuthed=true; persistStateNow(); sbLoadStaff();
+        go('admin'); renderAdmin('stats'); return;
+      }
+      showAdminGateModal();
+    });
+    return;
+  }
+  showAdminGateModal();
+}
+function showAdminGateModal(){
+  openModal('<h3><i class="fa-solid fa-user-shield"></i> دخول لوحة تحكم الإدارة</h3>'
+  +'<p class="small">اللوحة دي لصاحب التطبيق والموظفين اللي يضيفهم بس. سجّل دخولك بحساب الإدارة الحقيقي في Supabase.</p>'
+  +'<div class="f-row"><div><label>إيميل الإدارة</label><input id="admEmail" type="email" dir="ltr" style="text-align:left" value="'+esc(SB_PINNED_OWNER)+'"></div>'
+  +'<div><label>باسورد حساب الإدارة</label><input id="admPass" type="password" dir="ltr" style="text-align:left" placeholder="••••••••" autocomplete="new-password" value="" onkeydown="if(event.key===\'Enter\') adminGateSignIn()"></div>'
+  +'<button class="btn btn-dark" id="admInBtn" onclick="adminGateSignIn()"><i class="fa-solid fa-right-to-bracket"></i> تسجيل دخول الإدارة</button>'
+  +'<p class="small" id="admMsg" style="margin:0"></p></div>');
+  var p=$('admPass'); if(p) setTimeout(function(){ try{p.focus();}catch(e){} },80);
+}
+function adminGateSignIn(){
+  var email=($('admEmail').value||'').trim(),pw=$('admPass').value||'';
+  if(!email||!pw){ adminGateMsg('اكتب إيميل الإدارة والباسورد الأول'); return; }
+  var btn=$('admInBtn'); if(btn) btn.disabled=true;
+  adminGateMsg('جاري تسجيل الدخول…');
+  sbAuthPost('/auth/v1/token?grant_type=password',{email:email,password:pw}).then(function(res){
+    if(btn) btn.disabled=false;
+    if(res.ok&&res.body.access_token){
+      memberSaveSession(res.body);
+      _applyAuthIdentityB1(email);
+      sbProbeRole(true).then(function(role){
+        if(role.owner||role.staff){
+          S.adminAuthed=true; persistStateNow(); sbLoadStaff();
+          closeModal(); go('admin'); renderAdmin('stats'); toast('أهلاً بيك في لوحة التحكم');
+          sbSyncNow(true);
+        } else adminGateMsg('الحساب ده مش حساب إدارة على السيرفر — لوحة التحكم لصاحب التطبيق والموظفين المسجّلين في staff_members بس.');
+      });
+    } else adminGateMsg('تسجيل الدخول فشل: '+sbAuthErrText(res));
+  }).catch(function(){ if(btn) btn.disabled=false; adminGateMsg('مشروع Supabase مش بيرد دلوقتي — جرّب تاني كمان شوية.'); });
+}
+/* ---------- Boot: pin, probe, recover sync timers ---------- */
+sbPinSettings();
+if(!sbIsServerOwner()) S.settings.coupons=[];
+try{ renderSettings(); }catch(e){}
+sbProbeRole(true).then(function(){ try{syncAdminLink();}catch(e){} if(S.adminAuthed) sbLoadStaff(); });
+if(S.settings.supabaseAutoSync!==false&&sbEnabled()){
+  setTimeout(function(){ sbSyncNow(true); },800);
+  setInterval(function(){ sbSyncNow(true); },180000);
+}
+</script>
 
 </body>
 </html>
