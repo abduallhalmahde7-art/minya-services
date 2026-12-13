@@ -506,7 +506,7 @@ mark{background:#fde68a; color:inherit; border-radius:3px; padding:0 1px}
 /* ================= البيانات والحالة ================= */
 var S = {
   settings: {
-    appName: 'خدمات المنيا', adminPass: '',
+    appName: 'خدمات المنيا',
     vodafone: '01031323687', adminPhone: '01031323687', adminWhats: '201031323687',
     tickerOn: true,
     ticker: ['تنبيه إداري: تأكد من تحويل رسوم الميزات المدفوعة على محفظة فودافون كاش الرسمية فقط لتجنب النصب', 'جديد: دلوقتي تقدر تستقبل عروض أسعار على طلبك وتتابع حالته خطوة بخطوة', 'خصم 20% على باقة العضوية الذهبية بكوبون MINYA20'],
@@ -653,6 +653,74 @@ function persistStateNow(){
   S.adminAuthed=false;
   S.memberAuthEmail=snap.memberAuthEmail||'';
   if(snap.welcomeSeen){ try{ sessionStorage.setItem('minya_welcome_v1','1'); }catch(e){} }
+})();
+/* ===== حارس تنظيف بيانات الاختبار/العرض عند الفتح (خطوة التنظيف 3) =====
+   أجهزة فتحت التطبيق قبل كده شايلة بيانات اختبار/عرض قديمة في حالتها المحلية،
+   بتعرضها وبترجع تزامنها للسحابة. الحارس ده بيشتغل عند الفتح بعد استرجاع
+   الحالة وقبل أي رسم أو مزامنة، ويمسح الكيانات المعروفة بالمعرف/الاسم/العنوان
+   بالضبط (من غير أي مطابقة عامة) — البيانات الحقيقية وحساب المالك وme/guest
+   ما بيتلمسوش، وتكرار التشغيل ما بيغيّرش حاجة (idempotent). */
+(function purgeTestDemoState(){
+  try{
+    var seedUserIds={u1:1,u2:1,u3:1,u4:1,u5:1,u6:1,u7:1};
+    var seedAdIds={a1:1,a2:1,a3:1,a4:1,a5:1,a6:1,a7:1,a8:1};
+    var seedReqIds={r1:1,r2:1,r3:1,r4:1};
+    var seedPaidIds={p1:1,p2:1,p3:1};
+    var seedReportIds={rp1:1,rp2:1};
+    var seedNotifIds={n1:1,n2:1,n3:1};
+    var seedAlertIds={al1:1};
+    var demoAdTitles={'سباك تأسيس وتشطيب — كشف تسريبات بدون تكسير':1,'عرض العيلة: كيلو مشويات مشكل + رز + سلاطات':1,'شقة 120م للإيجار — كورنيش النيل، تشطيب سوبر لوكس':1,'قاعة أفراح تسع 400 فرد — باقة شاملة بسعر خاص':1,'كهربائي منازل — تأسيس شقق وصيانة أعطال 24 ساعة':1,'توصيل دليفري سريع داخل مدينة المنيا':1,'تركيب وصيانة سخانات غاز وكهرباء':1,'تغيير شاشات هواتف بأسعار الجملة':1};
+    var testAdTitles={'إعلان اختبار مزامنة':1,'إعلان اختبار المزامنة الكاملة':1,'اختبار مزامنة نهائي ٢٠٢٦':1};
+    var demoReqTitles={'محتاجة سباك لتصليح تسريب في حمام':1,'نقل عفش شقة من المنيا للمنيا الجديدة':1,'دهان شقة 90 متر — لون أوف وايت':1,'بدور على شقة إيجار قريبة من الجامعة':1};
+    var testReqTitles={'اختبار 3 ديسمبر: محتاج عربية ملاكي بسائق لمشوار من المنيا لبني مزار':1,'اختبار 4 ديسمبر: محتاج سباك لتصليح تسريب في حمام شقة بالمنيا':1};
+    var testUserNames={'محمود السباك':1,'مطعم الشيف':1,'أ. كريم عبد الرحمن':1,'قاعة ليالينا':1,'حسن الكهربائي':1,'سارة محمد':1,'ورشة النور':1,'سباك اختبار — أبو أحمد':1,'مقدم اختبار مدفوع':1,'مقدم اختبار المزامنة':1,'مقدم اختبار المزامنة الكاملة':1,'مقدم اختبار الإصلاحات':1,'مركز اختبار نهائي':1,'اختبار يدوي مركز':1,'اختبار مزامنة':1,'اختبار إصلاح':1};
+    function isTestEmail(e){ e=String(e||''); return /^abduallhalmahde7\+[^@]*@gmail\.com$/i.test(e) || /minyatest|minya\.test/i.test(e); }
+    var purgedIds={};
+    function mark(id){ if(id) purgedIds[id]=1; }
+    [seedUserIds,seedAdIds,seedReqIds,seedPaidIds,seedReportIds,seedNotifIds,seedAlertIds].forEach(function(set){
+      Object.keys(set).forEach(mark);
+    });
+    if(Array.isArray(S.users)) S.users=S.users.filter(function(u){
+      if(!u || u.id==='me' || u.id==='guest') return true;
+      var bad=!!seedUserIds[u.id] || !!testUserNames[u.name] || isTestEmail(u.email);
+      if(bad) mark(u.id);
+      return !bad;
+    });
+    if(Array.isArray(S.ads)) S.ads=S.ads.filter(function(a){
+      if(!a) return false;
+      var bad=!!seedAdIds[a.id] || !!demoAdTitles[a.title] || !!testAdTitles[a.title];
+      if(bad) mark(a.id);
+      return !bad;
+    });
+    if(Array.isArray(S.requests)) S.requests=S.requests.filter(function(r){
+      if(!r) return false;
+      var bad=!!seedReqIds[r.id] || !!demoReqTitles[r.title] || !!testReqTitles[r.title];
+      if(bad) mark(r.id);
+      return !bad;
+    });
+    if(Array.isArray(S.paidOrders)) S.paidOrders=S.paidOrders.filter(function(p){ return !!p && !seedPaidIds[p.id]; });
+    if(Array.isArray(S.reports)) S.reports=S.reports.filter(function(r){ return !!r && !seedReportIds[r.id]; });
+    if(Array.isArray(S.notifs)) S.notifs=S.notifs.filter(function(n){ return !!n && !seedNotifIds[n.id]; });
+    if(Array.isArray(S.alerts)) S.alerts=S.alerts.filter(function(a){ return !!a && !seedAlertIds[a.id]; });
+    ['favs','recent','following'].forEach(function(k){
+      if(Array.isArray(S[k])) S[k]=S[k].filter(function(id){ return !purgedIds[id]; });
+    });
+    if(S.favHistory) Object.keys(S.favHistory).forEach(function(k){
+      var parts=String(k).split(':');
+      if(purgedIds[parts[0]] || purgedIds[parts[1]]) delete S.favHistory[k];
+    });
+    ['reviews','reqComments'].forEach(function(k){
+      if(S[k]) Object.keys(S[k]).forEach(function(id){ if(purgedIds[id]) delete S[k][id]; });
+    });
+    if(S.convos) Object.keys(S.convos).forEach(function(id){
+      var c=S.convos[id];
+      if(purgedIds[id] || (c && (purgedIds[c.peerId] || purgedIds[c.refId]))) delete S.convos[id];
+    });
+    if(S.user && S.user!=='guest' && purgedIds[S.user]) S.user='guest';
+    if(isTestEmail(S.memberAuthEmail)) S.memberAuthEmail='';
+    if(S.settings && ('adminPass' in S.settings)) delete S.settings.adminPass;
+    persistStateNow();
+  }catch(e){}
 })();
 setInterval(persistStateNow, 2000);
 window.addEventListener('pagehide', persistStateNow);
@@ -1378,30 +1446,9 @@ function retryPaidOrder(id){
   if(typeof openPaidOrder==='function') openPaidOrder(p.feature, p.price, p.reqId||p.adId||'');
 }
 /* ================= دخول الأدمن ================= */
-function openAdminLogin(){
-  if(S.adminAuthed){ go('admin'); renderAdmin('stats'); return; }
-  if(!S.settings.adminPass){ openAdminSetup(); return; }
-  openModal('<h3>دخول لوحة التحكم</h3><p class="small">اكتب كلمة مرور الأدمن اللي عيّنتها عند أول إعداد للوحة.</p><div class="f-row">'
-  +'<div><label>كلمة مرور الأدمن</label><input id="adminPassIn" type="password" placeholder="••••••••" autocomplete="new-password" value="" onkeydown="if(event.key===\'Enter\') adminLogin()"></div>'
-  +'<button class="btn btn-dark" onclick="adminLogin()"><i class="fa-solid fa-right-to-bracket"></i> دخول</button></div>');
-}
-function adminLogin(){
-  if(!S.settings.adminPass){ openAdminSetup(); return; }
-  if($('adminPassIn').value!==S.settings.adminPass){ toast('كلمة المرور غير صحيحة'); return; }
-  S.adminAuthed=true; closeModal(); go('admin'); renderAdmin('stats'); toast('أهلاً بيك في لوحة التحكم');
-}
-function openAdminSetup(){
-  openModal('<h3>إعداد لوحة التحكم لأول مرة</h3><p class="small">عيّن كلمة مرور الأدمن — 8 حروف على الأقل.</p><div class="f-row">'
-  +'<div><label>كلمة المرور الجديدة (8 حروف على الأقل)</label><input id="setupPass1" type="password" placeholder="••••••••" autocomplete="new-password" value=""></div>'
-  +'<div><label>تأكيد كلمة المرور الجديدة</label><input id="setupPass2" type="password" placeholder="••••••••" autocomplete="new-password" value="" onkeydown="if(event.key===\'Enter\') saveAdminSetup()"></div>'
-  +'<button class="btn btn-amber" onclick="saveAdminSetup()"><i class="fa-solid fa-shield-halved"></i> تعيين وفتح لوحة التحكم</button></div>');
-}
-function saveAdminSetup(){
-  var a=$('setupPass1').value.trim(), b=$('setupPass2').value.trim();
-  if(a.length<8){ toast('كلمة المرور 8 حروف على الأقل'); return; }
-  if(a!==b){ toast('تأكيد كلمة المرور مش مطابق'); return; }
-  S.settings.adminPass=a; S.adminAuthed=true; adminLog('تعيين كلمة مرور الأدمن عند أول إعداد'); closeModal(); go('admin'); renderAdmin('stats'); toast('اتعيّنت كلمة المرور — أهلاً بيك في لوحة التحكم');
-}
+/* خطوة التنظيف 3: كلمة مرور الأدمن المحلية وإعدادها لأول مرة اتشالوا نهائياً
+   بموافقة المالك — دخول لوحة التحكم بقى بحساب Supabase الحقيقي بس
+   (openAdminLogin/adminGateSignIn تحت)، ومفيش أي كلمة مرور محلية في التطبيق. */
 function adminLog(text){ S.adminLog.unshift({text:text, date:(typeof dbNow==='function'? dbNow() : new Date().toLocaleString('ar-EG'))});
   /* تعديل C — دفع سجل قرارات الأدمن للسحابة (جدول admin_log) best-effort: محروس بـ sbEnabled
      وصامت تماماً عند أي فشل (الجدول لسه مش موجود لحد ما يتشغّل SQL تعديل D) — ما بيوقفش أي تدفق */
@@ -2996,7 +3043,7 @@ function adminReadiness(){
   var adsNoImg=S.ads.filter(function(a){return a.status==='approved' && !a.img;}).length;
   return '<div class="panel-card"><b><i class="fa-solid fa-list-check" style="color:var(--brand2)"></i> جاهزية الإطلاق — إيه خلص وإيه فاضل</b>'
   +'<p class="small">فحص حي من حالة التطبيق الحالية دلوقتي. البنود اللي محتاجة خطوة منك بره التطبيق مكتوب تحتها تعملها إزاي بالظبط.</p>'
-  + readinessRow(!!st.adminPass, 'كلمة مرور الأدمن', st.adminPass? 'معيّنة في الجلسة دي ومش مكتوبة في كود التطبيق أصلاً — مفيش أي كلمة مرور افتراضية يقدر أي حد يقراها من مصدر الصفحة.' : 'لسه متعيّنتش — أول فتح للوحة التحكم هيطلب تعيينها قبل أي حاجة، ومفيش افتراضية في الكود.')
+  + readinessRow(true, 'دخول لوحة التحكم', 'الدخول بحساب Supabase الحقيقي بس — كلمة مرور الأدمن المحلية اتشالت نهائياً، ومفيش أي كلمة مرور مكتوبة في كود التطبيق.')
   + readinessRow(sbEnabled(), 'ربط Supabase الحي', sbEnabled()? 'الربط مفعّل — '+(st.supabaseTablesOk||'الجداول لم تُفحص بعد في الجلسة دي') : 'الربط مش مفعّل — فعّله من تبويب قاعدة البيانات.', '<button class="mini btn-line mt" onclick="renderAdmin(\'database\')">فتح تبويب قاعدة البيانات والانتعاش</button>')
   + readinessRow(!!authSess, 'حساب Supabase Auth للأدمن وتجربة الانتعاش', authSess? 'في جلسة أدمن شغالة دلوقتي'+(authEmail? ' ('+esc(authEmail)+')':'')+' — جرّب زر الانتعاش من تبويب قاعدة البيانات للتأكد النهائي.' : 'لسه مفيش جلسة أدمن في المتصفح ده — من تبويب «قاعدة البيانات والانتعاش» اعمل «إنشاء حساب أدمن أول مرة» بباسورد قوي من اختيارك، وبعدين سجّل دخول واضغط «انتعاش الآن» مرة واحدة للتأكيد.', '<button class="mini btn-line mt" onclick="renderAdmin(\'database\')">فتح تبويب قاعدة البيانات والانتعاش</button>')
   + readinessRow(true, 'توكن الانتعاش دائم (minya-revive)', 'توكن الانتعاش الحالي دائم — صلاحيته «Never» ومش محتاج تجديد قبل أي تاريخ. لو ظهر تنبيه تجديد قديم في أي مكان تاني، تجاهله.')
@@ -3017,12 +3064,10 @@ function adminSettings(){
   +'<button class="btn btn-amber" onclick="saveSettings()">حفظ البيانات</button></div></div>'
   +'<div class="panel-card mt"><b>الأمان والمراجعة</b>'
   + toggleRow('مراجعة الإعلانات قبل النشر','الإعلان الجديد يستنى قبول الأدمن قبل ما يظهر','moderationOn')
-  +'<div class="f-row"><div><label>كلمة مرور الأدمن الجديدة</label><input id="stPass" type="password" placeholder="اتركها فاضية لو مش هتغيّرها"></div>'
-  +'<button class="btn btn-dark" onclick="savePass()">تغيير كلمة المرور</button></div></div>'
+  +'</div>'
   +'<div class="panel-card mt"><b>عن النسخة</b><p class="small" style="margin-bottom:0">نسخة ويب احترافية قابلة للتثبيت على الموبايل ومجهزة للتغليف كتطبيق APK. كل الأنظمة تعمل بدون أي خدمة مدفوعة: التوثيق بموافقة الإدارة أو واتساب، والدفع فودافون كاش يدوي، والموقع بالمسافة التقريبية بدون خرائط مدفوعة.</p></div>';
 }
 function saveSettings(){ var st=S.settings; var wRaw=$('stWhats').value.trim(); var wNorm=wRaw? phoneToWhats(wRaw) : ''; if(wRaw && !wNorm){ toast('رقم واتساب الإدارة غير صحيح — اكتب رقم مصري صحيح (مثال: 01031323687)'); return; } st.appName=$('stName').value.trim()||st.appName; st.vodafone=$('stVoda').value.trim(); st.adminPhone=$('stPhone').value.trim(); st.adminWhats=wNorm; adminLog('تعديل بيانات التطبيق والتواصل وفودافون كاش'); renderSettings(); if(typeof sbPushSettings==='function' && sbEnabled()) sbPushSettings(); toast('اتحفظت البيانات'); }
-function savePass(){ var v=$('stPass').value.trim(); if(v.length<8){ toast('كلمة المرور 8 حروف على الأقل'); return; } S.settings.adminPass=v; adminLog('تغيير كلمة مرور الأدمن'); toast('اتغيّرت كلمة مرور الأدمن'); }
 function adminLogHtml(){
   if(!S.adminLog.length) return '<div class="empty panel-card"><i class="fa-solid fa-clock-rotate-left"></i>لا توجد قرارات مسجلة بعد.</div>';
   return S.adminLog.map(function(l){ return '<div class="tbl-row"><div class="spread"><span>'+esc(l.text)+'</span><span class="small">'+l.date+'</span></div></div>'; }).join('');
@@ -3867,21 +3912,32 @@ openProvider=function(uid){
     v.appendChild(sec);
   }
 }
-/* ===== مدخل لوحة التحكم: رابط «الإدارة» في التذييل بيفتح نافذة دخول الأدمن =====
-   اللوحة نفسها ما بتتفتحش إلا بعد تحقق فعلي: تسجيل دخول Supabase Auth بإيميل المالك
-   (أو إيميل موظف مضاف)، أو كلمة مرور الأدمن المحلية (إعداد عند أول فتح). أي حساب عادي
-   أو زائر أو حساب تجريبي بيترفض من البوابة دي ومبيوصلش للوحة أبداً. */
-var _openAdminLoginBase=openAdminLogin;
-openAdminLogin = function(){
+/* ===== مدخل لوحة التحكم: دخول Supabase فقط (خطوة التنظيف 3) =====
+   كلمة مرور الأدمن المحلية اتشالت نهائياً: اللوحة بتفتح مباشرة لصاحب التطبيق
+   أو الموظف المضاف وهو مسجّل دخوله بحساب Supabase الحقيقي (جلسة صالحة +
+   تعريف المالك/الموظف الحالي)، ومن غير جلسة صالحة بتظهر نافذة تسجيل دخول
+   الإدارة في Supabase بس. أي زائر أو حساب عادي ما يوصلش للوحة أبداً، ومدخل
+   اللوحة نفسه مخفي عنه أصلاً (syncAdminLink وقسم الإدارة في حسابي). */
+function adminSessionEmail(){
+  var s=(typeof sbAuthValidSession==='function')? sbAuthValidSession(): null;
+  if(s && s.user && s.user.email) return s.user.email;
+  var m=(typeof memberSession==='function')? memberSession(): null;
+  if(m && m.user && m.user.email) return m.user.email;
+  return '';
+}
+function openAdminLogin(){
   if(S.adminAuthed){ go('admin'); renderAdmin('stats'); return; }
+  var em=adminSessionEmail();
+  if(em){
+    applyAuthIdentity(em);
+    if(isAdminOrStaff()){ S.adminAuthed=true; persistStateNow(); go('admin'); renderAdmin('stats'); return; }
+  }
   openModal('<h3><i class="fa-solid fa-user-shield"></i> دخول لوحة تحكم الإدارة</h3>'
-  +'<p class="small">اللوحة دي لصاحب التطبيق والموظفين اللي يضيفهم بس. سجّل دخولك بحساب الإدارة الحقيقي، أو بكلمة مرور الأدمن المحلية اللي اتعيّنت على الجهاز ده.</p>'
+  +'<p class="small">اللوحة دي لصاحب التطبيق والموظفين اللي يضيفهم بس. سجّل دخولك بحساب الإدارة الحقيقي في Supabase.</p>'
   +'<div class="f-row"><div><label>إيميل الإدارة</label><input id="admEmail" type="email" dir="ltr" style="text-align:left" value="'+esc(S.settings.ownerEmail||'')+'"></div>'
   +'<div><label>باسورد حساب الإدارة</label><input id="admPass" type="password" dir="ltr" style="text-align:left" placeholder="••••••••" autocomplete="new-password" value="" onkeydown="if(event.key===\'Enter\') adminGateSignIn()"></div>'
   +'<button class="btn btn-dark" id="admInBtn" onclick="adminGateSignIn()"><i class="fa-solid fa-right-to-bracket"></i> تسجيل دخول الإدارة</button>'
-  +'<p class="small" id="admMsg" style="margin:0"></p></div>'
-  +'<div style="border-top:1px solid var(--line); margin-top:14px; padding-top:12px"><p class="small" style="margin-top:0">أول مرة على الجهاز ده ولسه ما عيّنتش كلمة مرور أدمن محلية؟</p>'
-  +'<button class="btn btn-line grow" style="width:100%" onclick="_openAdminLoginBase()"><i class="fa-solid fa-key"></i> الدخول بكلمة مرور الأدمن المحلية (إعداد أول مرة / دخول)</button></div>');
+  +'<p class="small" id="admMsg" style="margin:0"></p></div>');
 }
 function adminGateMsg(t){ var m=$('admMsg'); if(m) m.textContent=t; }
 function adminGateSignIn(){
@@ -3897,7 +3953,7 @@ function adminGateSignIn(){
       if(isAdminOrStaff()){ S.adminAuthed=true; persistStateNow(); closeModal(); go('admin'); renderAdmin('stats'); toast('أهلاً بيك في لوحة التحكم'); }
       else adminGateMsg('الحساب ده مش حساب إدارة — لوحة التحكم لصاحب التطبيق والموظفين اللي يضيفهم بس.');
     } else adminGateMsg('تسجيل الدخول فشل: '+sbAuthErrText(res));
-  }).catch(function(){ if(btn) btn.disabled=false; adminGateMsg('مشروع Supabase مش بيرد دلوقتي — جرّب تاني كمان شوية، أو استخدم كلمة مرور الأدمن المحلية.'); });
+  }).catch(function(){ if(btn) btn.disabled=false; adminGateMsg('مشروع Supabase مش بيرد دلوقتي — جرّب تاني كمان شوية.'); });
 }
 /* ===== الأسعار: مدة العادي والمميز قابلة للتعديل من اللوحة ===== */
 function adminPrices(){
@@ -5437,7 +5493,7 @@ var LOGO_SPRITE='data:image/webp;base64,UklGRgxUCABXRUJQVlA4IABUCACwISedASqgD2AJ
    إصلاح الدخول المعتمد — استكمال النقاط السبع (تقرير الفحص 32786a23)
    (5) سياق إنشاء الحساب + مسح pendingRole/pendingSignupPhone عند أي فشل
    (7) إعادة إرسال رسالة تأكيد الإيميل
-   (4) قفل إعداد كلمة مرور الأدمن المحلية خلف دخول Supabase Auth بإيميل المالك
+   (4) اتشال في خطوة التنظيف 3 — دخول لوحة التحكم بقى بـ Supabase بس
    (2) معالج رابط استرداد الإيميل (#access_token&type=recovery)
    (1) إعادة التحقق من الجلسات عند الفتح + تجديد تلقائي دوري
    (3) طلبات إعادة تعيين الرقم في Supabase + لوحة الأدمن لها
@@ -5460,41 +5516,7 @@ function memberResendConfirm(){
   }).catch(function(){ if(btn) btn.disabled=false; memberMsg('مشروع Supabase مش بيرد دلوقتي — جرّب تاني كمان شوية.'); });
 }
 
-/* ---------- (4) إعداد كلمة مرور الأدمن المحلية مقفول خلف دخول المالك في Supabase Auth ---------- */
-function adminSetupUnlocked(){
-  var em=normId(S.settings.ownerEmail); if(!em) return false;
-  var as=(typeof sbAuthValidSession==='function')? sbAuthValidSession(): null;
-  if(as && as.user && normId(as.user.email)===em) return true;
-  var ms=(typeof memberSession==='function')? memberSession(): null;
-  if(ms && ms.user && normId(ms.user.email)===em) return true;
-  return false;
-}
-var _openAdminSetupPrev=openAdminSetup;
-openAdminSetup = function(){
-  if(adminSetupUnlocked()){ _openAdminSetupPrev(); return; }
-  openModal('<h3><i class="fa-solid fa-user-shield"></i> إعداد كلمة مرور الأدمن المحلية — تحقق المالك أولاً</h3>'
-  +'<p class="small">حمايةً للوحة التحكم: تعيين كلمة مرور الأدمن المحلية على أي جهاز بقى مقفول خلف تسجيل دخول <b>Supabase Auth</b> ناجح بإيميل صاحب التطبيق (<span class="mono" dir="ltr">'+esc(S.settings.ownerEmail||'')+'</span>). سجّل دخولك بحساب المالك الحقيقي الأول، وبعدها هتقدر تعيّن كلمة المرور المحلية على الجهاز ده.</p>'
-  +'<div class="f-row"><div><label>إيميل المالك في Supabase</label><input id="admSetupEmail" type="email" dir="ltr" style="text-align:left" value="'+esc(S.settings.ownerEmail||'')+'" autocomplete="username"></div>'
-  +'<div><label>باسورد حساب المالك</label><input id="admSetupPass" type="password" dir="ltr" style="text-align:left" placeholder="••••••••" autocomplete="new-password" value="" onkeydown="if(event.key===\'Enter\') adminSetupGateSignIn()"></div>'
-  +'<button class="btn btn-dark" id="admSetupBtn" onclick="adminSetupGateSignIn()"><i class="fa-solid fa-right-to-bracket"></i> تسجيل دخول المالك والمتابعة للإعداد</button>'
-  +'<p class="small" id="admSetupMsg" style="margin:0"></p></div>');
-}
-function adminSetupGateSignIn(){
-  var email=($('admSetupEmail').value||'').trim(), pw=$('admSetupPass').value||'';
-  function msg(t){ var m=$('admSetupMsg'); if(m) m.textContent=t; }
-  if(!email||!pw){ msg('اكتب إيميل المالك والباسورد الأول'); return; }
-  if(normId(email)!==normId(S.settings.ownerEmail)){ msg('الإيميل ده مش إيميل صاحب التطبيق المسجّل — إعداد كلمة المرور المحلية مقفول على حساب المالك بس.'); return; }
-  var btn=$('admSetupBtn'); if(btn) btn.disabled=true;
-  msg('جاري تسجيل دخول المالك في Supabase…');
-  sbAuthPost('/auth/v1/token?grant_type=password',{email:email,password:pw}).then(function(res){
-    if(btn) btn.disabled=false;
-    if(res.ok && res.body.access_token){
-      sbAuthSave(res.body); memberSaveSession(res.body); S.memberAuthEmail=email; persistStateNow();
-      toast('اتحقق دخول المالك — دلوقتي عيّن كلمة مرور الأدمن المحلية');
-      _openAdminSetupPrev();
-    } else msg('تسجيل الدخول فشل: '+sbAuthErrText(res));
-  }).catch(function(){ if(btn) btn.disabled=false; msg('مشروع Supabase مش بيرد دلوقتي — جرّب تاني كمان شوية.'); });
-}
+/* ---------- (4) اتشال في خطوة التنظيف 3: مفيش إعداد كلمة مرور أدمن محلية أصلاً ---------- */
 
 /* ---------- (2) معالج رابط استرداد الإيميل ---------- */
 function sbHashParams(){
