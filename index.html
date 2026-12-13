@@ -9288,5 +9288,327 @@ if(typeof sbMapReq==='function'){ var _sbMapReqB4=sbMapReq; sbMapReq=function(r)
   if(typeof window[fn]==='function'){ var orig=window[fn]; window[fn]=function(){ var r=orig.apply(this,arguments); if(r && r.then) return r.then(function(v){ xssSanitizeState(); return v; }); xssSanitizeState(); return r; }; }
 });
 </script>
+<script>
+/* ============================================================================
+   Batch 3 (2026-12-13): server price catalogue / paid integrity.
+   - Server forces price from catalogue SKU + validated coupon; client price
+     is display-only. Coupon code travels with the order.
+   - Package quota featuring: instant RPC for approved ads, 0 EGP
+     featured_quota order for pending ads, paid order beyond quota.
+   - Fixes dead batch-1 paths: myPackage() undefined, coupon input ids.
+   ============================================================================ */
+function sbSkuForFeature(feature){
+  var f=String(feature||'');
+  if(f.indexOf('طلب مميز')>-1) return 'featured_req';
+  if(f.indexOf('بث الطلب')>-1) return 'broadcast';
+  if(f.indexOf('إعلان محلي')>-1) return 'local_ad';
+  if(f.indexOf('رعاية')>-1) return 'sponsor';
+  if(f.indexOf('ذهبية')>-1) return 'gold';
+  if(f.indexOf('سنوية')>-1) return 'package_yearly';
+  if(f.indexOf('3 شهور')>-1||f.indexOf('٣ شهور')>-1) return 'package_quarter';
+  if(f.indexOf('شهرية')>-1) return 'package_monthly';
+  if(f.indexOf('مميز')>-1) return 'featured';
+  return null;
+}
+function sbPaidPrice(listPrice,pct){
+  var list=Number(listPrice)||0, p=Number(pct)||0;
+  if(p<0) p=0; if(p>90) p=90;
+  return list-Math.round(list*p/100);
+}
+function sbQuotaOk(used,limit){ return limit===Infinity||used<limit; }
+function sbCatalogueFromSettings(){
+  var p=S.settings.prices||{};
+  var cat={
+    featured:{price:Number(p.featured)||30,days:Number(p.featuredDays)||7},
+    featured_quota:{price:0,days:Number(p.featuredDays)||7},
+    gold:{price:Number(p.gold)||200,days:Number(p.goldDays)||30},
+    sponsor:{price:Number(p.sponsor)||500,days:Number(p.sponsorDays)||30},
+    featured_req:{price:Number(p.featuredReq)||20,days:Number(p.featuredReqDays)||7},
+    broadcast:{price:Number(p.broadcastReq)||20,days:30},
+    local_ad:{price:Number(p.localAd)||150,days:Number(p.localAdDays)||30}
+  };
+  var quotas={monthly:5,quarter:20,yearly:null};
+  (S.packages||[]).forEach(function(pk){
+    if(pk&&quotas.hasOwnProperty(pk.id)) cat['package_'+pk.id]={price:Number(pk.price)||0,days:Number(pk.days)||30,quota:quotas[pk.id]};
+  });
+  return cat;
+}
+function sbApplyCatalogue(cat){
+  if(!cat||typeof cat!=='object') return false;
+  var p=S.settings.prices,applied=false;
+  function num(sku,key,target){
+    var v=cat[sku]&&Number(cat[sku][key]);
+    if(isFinite(v)&&v>=0){ p[target]=v; applied=true; }
+  }
+  num('featured','price','featured'); num('featured','days','featuredDays');
+  num('gold','price','gold'); num('gold','days','goldDays');
+  num('sponsor','price','sponsor'); num('sponsor','days','sponsorDays');
+  num('featured_req','price','featuredReq'); num('featured_req','days','featuredReqDays');
+  num('broadcast','price','broadcastReq');
+  num('local_ad','price','localAd'); num('local_ad','days','localAdDays');
+  (S.packages||[]).forEach(function(pk){
+    var c=pk&&cat['package_'+pk.id]; if(!c) return;
+    if(isFinite(Number(c.price))){ pk.price=Number(c.price); applied=true; }
+    if(isFinite(Number(c.days))&&Number(c.days)>0){ pk.days=Number(c.days); applied=true; }
+  });
+  return applied;
+}
+function sbPullCatalogue(){
+  if(!sbEnabled()) return Promise.resolve(null);
+  var ctx=sbCtxToken('member')?'member':'public';
+  return sbRpc('price_catalogue',{},ctx).then(function(cat){
+    if(sbApplyCatalogue(cat)){ try{persistStateNow();}catch(e){} }
+    return cat;
+  }).catch(function(){ return null; /* pre-SQL: display prices stand */ });
+}
+/* private settings: merge raw row (catalogue/staff preserved) + coupons */
+var _sbPrivateRawB3=null;
+function sbSettingsPrivateValue(){
+  var base={};
+  if(_sbPrivateRawB3&&typeof _sbPrivateRawB3==='object'){
+    for(var k in _sbPrivateRawB3){ if(Object.prototype.hasOwnProperty.call(_sbPrivateRawB3,k)) base[k]=_sbPrivateRawB3[k]; }
+  }
+  base.coupons=(S.settings.coupons||[]).map(function(c){
+    return {code:String(c.code||'').toUpperCase(),pct:Number(c.pct)||0,active:!!c.active,
+      expires_at:c.expires_at||null,
+      max_uses:(c.max_uses==null||c.max_uses==='')?null:Number(c.max_uses),
+      uses:Number(c.uses)||0};
+  });
+  base.catalogue=sbCatalogueFromSettings();
+  return base;
+}
+function sbApplyPrivateSettings(v){
+  if(!v||typeof v!=='object') return false;
+  _sbPrivateRawB3=v;
+  if(v.catalogue) sbApplyCatalogue(v.catalogue);
+  if(!Array.isArray(v.coupons)) return true;
+  S.settings.coupons=v.coupons.filter(function(c){ return c&&sbValidStr(c.code,64)&&isFinite(Number(c.pct)); })
+    .map(function(c){ return {code:String(c.code).toUpperCase(),pct:Number(c.pct),active:!!c.active,
+      expires_at:c.expires_at||null,
+      max_uses:(c.max_uses==null?null:Number(c.max_uses)),
+      uses:Number(c.uses)||0}; }).slice(0,100);
+  return true;
+}
+/* coupon apply: correct input ids, code stored for the order */
+window._appliedCouponCode=''; window._appliedCouponPct=0;
+function sbCouponApplyUI(price,inputId,msgId,totalId,isLocal){
+  var inp=$(inputId); var code=inp?String(inp.value||'').trim().toUpperCase():'';
+  if(!code){ toast('اكتب كود الخصم الأول'); return; }
+  toast('جاري التحقق من الكوبون…');
+  sbValidateCoupon(code).then(function(pct){
+    var msg=$(msgId);
+    if(!pct){
+      if(isLocal){ laCouponDiscount=0; window._laCouponCode=''; window._laCouponPct=0; }
+      else { couponDiscount=0; window._appliedCouponCode=''; window._appliedCouponPct=0; }
+      if(msg) msg.innerHTML='<span style="color:var(--red); font-weight:800">الكوبون غير صالح أو منتهي.</span>';
+      var t0=$(totalId); if(t0) t0.textContent=fmt(price)+' جنيه';
+      return;
+    }
+    var disc=Math.round(price*pct/100);
+    if(isLocal){ laCouponDiscount=disc; window._laCouponCode=code; window._laCouponPct=pct; }
+    else { couponDiscount=disc; window._appliedCouponCode=code; window._appliedCouponPct=pct; }
+    if(msg) msg.innerHTML='<span style="color:var(--green); font-weight:800">الكوبون صالح — خصم '+pct+'% ('+fmt(disc)+' جنيه).</span>';
+    var t=$(totalId); if(t) t.textContent=fmt(sbPaidPrice(price,pct))+' جنيه';
+    toast('اتطبّق خصم '+pct+'% — هتدفع '+fmt(sbPaidPrice(price,pct))+' جنيه');
+  }).catch(function(){ toast('ما قدرناش نتحقق من الكوبون — اتأكد من تسجيل الدخول والاتصال'); });
+}
+function applyCoupon(price){ sbCouponApplyUI(price,'poCoupon','couponMsg','poTotal',false); }
+function applyCoupon2(price){ sbCouponApplyUI(price,'poCoupon','couponMsg','poTotal',false); }
+function applyLaCoupon(){ sbCouponApplyUI(laPrice(),'laCoupon','laCouponMsg','laTotal',true); }
+/* paid push: sku + coupon_code on insert; stripped retry pre-SQL */
+function sbPushPaid(p,opts){
+  opts=opts||{}; var admin=!!opts.admin||(S.adminAuthed&&p&&p.userId!==S.user);
+  var ctx=admin?'admin':'member';
+  if(!p||!sbEnabled()) return Promise.resolve(null);
+  if(!admin&&p.userId&&p.userId!==S.user&&!sbIsUuid(p.userId)) return Promise.resolve(null);
+  var receiptVal='';
+  if(p.receiptImg&&String(p.receiptImg).indexOf('data:')!==0) receiptVal=p.receiptImg;
+  var sku=p.sku||sbSkuForFeature(p.feature);
+  if(p.usedPackageQuota&&sku==='featured'&&Number(p.price)===0) sku='featured_quota';
+  var q;
+  if(admin){
+    q={feature:p.feature,price:p.price,phone:p.phone,receipt:p.receipt,status:p.status,reason:p.reason||null,
+       expires_at:p.expiresAt?new Date(p.expiresAt).toISOString():null,ad_id:p.adId||null,
+       sponsor_section:p.sponsorSection||null,local_paid_id:p.id};
+    if(receiptVal) q.receipt_img=receiptVal;
+    var ou=sbOwnerUserId(p.userId); if(ou&&!(p._sbId||p.sbId)) q.user_id=ou;
+  } else if((p._sbId||p.sbId)&&p.status==='expired'&&p.expiresAt&&p.expiresAt<=Date.now()){
+    q={status:'expired'};
+  } else if((p._sbId||p.sbId)&&(p.status==='approved'||p.status==='rejected')){
+    return Promise.resolve(true);
+  } else {
+    q={feature:p.feature,price:p.price,phone:p.phone,receipt:p.receipt,ad_id:p.adId||null,
+       sponsor_section:p.sponsorSection||null,local_paid_id:p.id};
+    if(receiptVal) q.receipt_img=receiptVal;
+  }
+  if(!(p._sbId||p.sbId)){
+    q.local_ad=p.localAd||null;
+    if(sku) q.sku=sku;
+    var cc=p.couponCode||(!admin?(sku==='local_ad'?window._laCouponCode:window._appliedCouponCode):'');
+    if(cc&&sku!=='featured_quota'){ q.coupon_code=String(cc).toUpperCase(); p.couponCode=q.coupon_code; }
+  }
+  var sbId=p._sbId||p.sbId;
+  if(sbId){
+    p._sbId=sbId;
+    return sbPatchVerified('paid_orders','id=eq.'+encodeURIComponent(sbId),q,ctx).then(function(rows){
+      if(rows[0]){ p.status=rows[0].status||p.status; if(rows[0].expires_at) p.expiresAt=Date.parse(rows[0].expires_at); if(rows[0].price!=null) p.price=Number(rows[0].price); }
+      p._sbPushed=true; return true;
+    }).catch(function(e){ dbLogAdd('دفع طلب مدفوع فشل: '+e.message); return null; });
+  }
+  return sbPostMin('paid_orders',q,'local_paid_id',ctx).then(function(rows){
+    p._sbPushed=true;
+    if(Array.isArray(rows)&&rows[0]){ p._sbId=rows[0].id; p.sbId=rows[0].id; if(rows[0].price!=null) p.price=Number(rows[0].price); }
+    S.settings.supabaseLastSync=dbNow(); return true;
+  }).catch(function(e){
+    if(/PGRST204|42703|column/.test(e.message||'')){
+      var q2={}; for(var k in q){ if(k!=='sku'&&k!=='coupon_code') q2[k]=q[k]; }
+      return sbPostMin('paid_orders',q2,'local_paid_id',ctx).then(function(){ p._sbPushed=true; return true; })
+        .catch(function(e2){ dbLogAdd('دفع طلب مدفوع فشل: '+e2.message); return null; });
+    }
+    dbLogAdd('دفع طلب مدفوع فشل: '+e.message);
+    if(/COUPON_INVALID/.test(e.message||'')) toast('الكوبون ما بقاش صالح — الطلب ما اتبعتش، راجع الكود وحاول تاني');
+    else if(/QUOTA_FULL/.test(e.message||'')) toast('حصة التمييز في باقتك خلصت — الطلب ما اتبعتش');
+    else if(/SPONSOR_TAKEN/.test(e.message||'')) toast('القسم ده اتحجز لراعٍ تاني — اختار قسم تاني');
+    return null;
+  });
+}
+/* quota featuring */
+function sbQuotaState(uid){
+  var act=(typeof pkgActiveFor==='function')?pkgActiveFor(uid):null;
+  if(!act) return {hasPackage:false,ok:false,used:0,limit:0};
+  var chk=(typeof pkgCanFeature==='function')?pkgCanFeature(uid):{ok:false,used:0,limit:0};
+  return {hasPackage:true,ok:!!chk.ok,used:chk.used,limit:chk.limit};
+}
+function sbFeatureWithQuota(a){
+  var dup=S.paidOrders.some(function(p){ return p.userId===S.user&&p.adId===a.id&&p.status==='pending'&&(p.sku==='featured_quota'||(p.feature==='إعلان مميز'&&Number(p.price)===0)); });
+  if(dup){ toast('طلب تفعيل التمييز من باقتك لسه قيد المراجعة'); return; }
+  if(a.status==='approved'){
+    toast('جاري تفعيل التمييز من باقتك…');
+    var push=(typeof sbPushAd==='function')?sbPushAd(a):Promise.resolve(true);
+    Promise.resolve(push).then(function(){
+      return sbRpc('feature_ad_with_package',{p_ad_id:(a._sbId&&sbIsUuid(a._sbId))?a._sbId:null,p_local_ad_id:(a._sbId&&sbIsUuid(a._sbId))?null:String(a.id)},'member');
+    }).then(function(exp){
+      a.featured=true; a.featuredExpiresAt=exp?Date.parse(exp):Date.now()+(S.settings.prices.featuredDays||7)*DAYMS;
+      try{persistStateNow();}catch(e){}
+      toast('اتميّز إعلانك «'+a.title+'» ضمن باقتك — من غير دفع تاني');
+      if(currentView==='account') renderAccount(); renderHome();
+    }).catch(function(e){
+      if(/QUOTA_FULL/.test(e.message||'')) toast('حصة التمييز في باقتك خلصت — تقدر تميّز بالدفع من «الميزات المدفوعة»');
+      else if(/NO_PACKAGE/.test(e.message||'')) toast('مفيش باقة نشطة على حسابك');
+      else toast('تفعيل التمييز فشل — اتأكد من الاتصال وحاول تاني');
+      dbLogAdd('feature_ad_with_package فشل: '+e.message);
+    });
+    return;
+  }
+  var me=userOf(S.user);
+  var order={id:'p'+Date.now(),userId:S.user,userName:me?me.name:'',feature:'إعلان مميز',sku:'featured_quota',price:0,
+    phone:(me&&me.phone)||'',receipt:'تمييز من باقة مقدم الخدمة — تفعيل إدارة بعد اعتماد الإعلان',receiptImg:'',adId:a.id,
+    status:'pending',date:'الآن',reason:'',expiresAt:null,usedPackageQuota:true};
+  S.paidOrders.unshift(order);
+  sbPushPaid(order).then(function(r){
+    if(r===null){ S.paidOrders=S.paidOrders.filter(function(p){ return p.id!==order.id; }); toast('طلب تفعيل التمييز من باقتك فشل على السيرفر'); return; }
+    toast('اتبعت طلب تفعيل التمييز من باقتك للإدارة — هيتفعّل بعد اعتماد الإعلان');
+    notifyFor(S.user,'fa-star','طلب تمييز من باقتك','طلب تمييز إعلانك «'+a.title+'» من باقتك اتبعت للإدارة للتفعيل.','paid','');
+  });
+}
+function featureMyAd(id){
+  var a=adOf(id); if(!a) return;
+  if(a.userId!==S.user){ toast('الإعلان ده مش بتاعك'); return; }
+  if(a.featured&&Number(a.featuredExpiresAt||0)>Date.now()){ toast('إعلانك مميز أصلاً ✓'); return; }
+  var qs=sbQuotaState(S.user);
+  if(qs.hasPackage&&qs.ok){ sbFeatureWithQuota(a); return; }
+  openPaidOrder('إعلان مميز',S.settings.prices.featured||30,id);
+}
+function requestFeaturedAd(){
+  var qs=sbQuotaState(S.user);
+  if(qs.hasPackage&&qs.ok){
+    toast('عندك تمييز مجاني في باقتك ('+qs.used+'/'+(qs.limit===Infinity?'∞':qs.limit)+') — اختار إعلانك من حسابي ودوس «خليه مميز»');
+    go('account'); return;
+  }
+  openPaidOrder('إعلان مميز',S.settings.prices.featured||30);
+}
+/* publish checkbox / paid modal: quota holders are not charged */
+var _openPaidOrderB3=openPaidOrder;
+openPaidOrder=function(feature,price,adId){
+  window._appliedCouponCode=''; window._appliedCouponPct=0; couponDiscount=0;
+  if(feature==='إعلان مميز'&&adId){
+    var a=adOf(adId);
+    var qs=sbQuotaState(S.user);
+    if(a&&a.userId===S.user&&qs.hasPackage&&qs.ok){ sbFeatureWithQuota(a); return; }
+  }
+  return _openPaidOrderB3(feature,price,adId);
+};
+var _submitPaidOrder2B3=submitPaidOrder2;
+submitPaidOrder2=function(feature,price){
+  if(feature==='إعلان مميز'){
+    var sel=$('poAdId'); var aid=sel?sel.value:paidAdId;
+    var a=aid?adOf(aid):null;
+    var qs=sbQuotaState(S.user);
+    if(a&&a.userId===S.user&&qs.hasPackage&&qs.ok){ closeModal(); sbFeatureWithQuota(a); return; }
+  }
+  return _submitPaidOrder2B3(feature,price);
+};
+/* sponsor conflict pre-check at approval (server guard is authoritative) */
+var _paidActionB3=paidAction;
+paidAction=function(id,ok,reason){
+  var p=S.paidOrders.filter(function(x){ return x.id===id; })[0];
+  if(ok&&p&&(p.sku==='sponsor'||String(p.feature||'').indexOf('رعاية')>-1)&&p.sponsorSection){
+    var sp=(typeof activeSponsorFor==='function')?activeSponsorFor(p.sponsorSection):null;
+    if(sp&&sp.id!==p.id){ toast('القسم ده محجوز لراعٍ تاني حتى '+new Date(sp.expiresAt).toLocaleDateString('ar-EG')+' — الطلب هيفضل قيد المراجعة'); return; }
+  }
+  return _paidActionB3(id,ok,reason);
+};
+/* admin coupons: expiry/cap fields + code-based toggle/delete */
+function addCoupon(){
+  if(!sbIsServerOwner()){ toast('الكوبونات للمالك بس'); return; }
+  var codeEl=$('cpCode'),pctEl=$('cpPct'); if(!codeEl||!pctEl) return;
+  var code=codeEl.value.trim().toUpperCase(),pct=parseFloat(pctEl.value);
+  if(code.length<8){ toast('كود الكوبون لازم يكون 8 حروف/أرقام على الأقل وعشوائي'); return; }
+  if(!(pct>0&&pct<=90)){ toast('نسبة الخصم لازم تكون من 1 لـ 90'); return; }
+  var expEl=$('cpExpires'),maxEl=$('cpMaxUses');
+  var expiresAt=null,maxUses=null;
+  if(expEl&&expEl.value){ var d=new Date(expEl.value+'T23:59:59'); if(!isNaN(d)) expiresAt=d.toISOString(); }
+  if(maxEl&&maxEl.value){ var m=parseInt(maxEl.value,10); if(m>0) maxUses=m; }
+  var before=(S.settings.coupons||[]).slice();
+  S.settings.coupons=(S.settings.coupons||[]).filter(function(c){ return c.code!==code; });
+  S.settings.coupons.push({code:code,pct:pct,active:true,expires_at:expiresAt,max_uses:maxUses,uses:0});
+  sbPushSettings().then(function(r){
+    if(r===null){ S.settings.coupons=before; toast('حفظ الكوبون في الإعدادات الخاصة فشل'); renderAdmin('prices'); return; }
+    adminLog('إضافة كوبون خصم '+pct+'%'); toast('اتضاف الكوبون واتحفظ في إعدادات المالك الخاصة'); renderAdmin('prices');
+  });
+}
+var _adminPricesB3=adminPrices;
+adminPrices=function(){
+  var h=_adminPricesB3();
+  h=h.replace(/onclick="toggleCoupon\((\d+)\)"/g,function(m,i){
+    var c=(S.settings.coupons||[])[Number(i)]; return c?'onclick="toggleCoupon(\''+esc(c.code)+'\')"':m;
+  }).replace(/onclick="delCoupon\((\d+)\)"/g,function(m,i){
+    var c=(S.settings.coupons||[])[Number(i)]; return c?'onclick="delCoupon(\''+esc(c.code)+'\')"':m;
+  });
+  h=h.replace('<button class="btn btn-amber" onclick="addCoupon()">إضافة الكوبون</button>',
+    '<div class="f2"><div><label>تاريخ انتهاء الكوبون (اختياري)</label><input id="cpExpires" type="date"></div>'
+    +'<div><label>أقصى عدد مرات استخدام (اختياري)</label><input id="cpMaxUses" type="number" min="1" placeholder="بدون حد"></div></div>'
+    +'<button class="btn btn-amber" onclick="addCoupon()">إضافة الكوبون</button>');
+  var meta=(S.settings.coupons||[]).map(function(c){
+    return '<div class="small">كوبون '+esc(c.code)+': اتستخدم '+(Number(c.uses)||0)
+      +(c.max_uses?(' من '+c.max_uses):' مرة (بدون حد)')
+      +(c.expires_at?(' — ينتهي '+new Date(c.expires_at).toLocaleDateString('ar-EG')):' — بدون تاريخ انتهاء')+'</div>';
+  }).join('');
+  if(meta) h+='<section class="blk"><div class="sec-head"><h2>استخدام الكوبونات</h2></div>'+meta+'</section>';
+  return h;
+};
+/* price saves: catalogue syncs for owner; warn staff */
+['savePrices','savePkgPrice','saveLocalAdsSettings'].forEach(function(fn){
+  if(typeof window[fn]!=='function') return;
+  var orig=window[fn];
+  window[fn]=function(){
+    var r=orig.apply(this,arguments);
+    if(fn==='savePkgPrice'&&typeof sbPushSettings==='function'&&sbEnabled()) sbPushSettings();
+    if(!sbIsServerOwner()) toast('تنبيه: تعديل الأسعار من الموظف بيغيّر العرض بس — السعر الرسمي بيتحدّث لما المالك يحفظ الأسعار');
+    return r;
+  };
+});
+try{ setTimeout(function(){ sbPullCatalogue(); },1200); }catch(e){}
+</script>
 </body>
 </html>
