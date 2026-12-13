@@ -9609,6 +9609,205 @@ adminPrices=function(){
   };
 });
 try{ setTimeout(function(){ sbPullCatalogue(); },1200); }catch(e){}
+/* ============================================================================
+   Batch 5 (2026-12-13): phone reset sets the REAL Auth password via Edge
+   Function; server account deletion; one clean sign-out; generic
+   forgot-password responses (enumeration). Findings 13/14/22/23.
+   ============================================================================ */
+var fpPhoneCodeMem=''; /* code in memory only, never persisted */
+var fpResendUntil=0;
+function sbEdgePost(name,body,ctx){
+  return fetchWithTimeout(sbBase()+'/functions/v1/'+name,{
+    method:'POST',headers:sbHeaders({},ctx||'public'),body:JSON.stringify(body||{})
+  },20000).then(function(r){
+    return r.text().then(function(t){ var j=null; try{ j=t?JSON.parse(t):null; }catch(e){}
+      return {ok:r.ok,status:r.status,body:j}; });
+  });
+}
+function sbCleanGuestState(){
+  try{ memberClearSession(); }catch(e){}
+  try{ sbAuthSave(null); }catch(e){}
+  try{ localStorage.removeItem('minyaResetReq'); }catch(e){}
+  try{ localStorage.removeItem('minyaMyLoc'); }catch(e){}
+  try{ if(typeof SIGNUP_LINK_KEY!=='undefined') localStorage.removeItem(SIGNUP_LINK_KEY); }catch(e){}
+  fpPhoneCodeMem=''; fpToken=''; fpReset=null;
+  if(typeof authVals!=='undefined') authVals={name:'',phone:'',email:'',service:'',center:''};
+  S.adminAuthed=false; S.memberAuthEmail=''; S.user='guest';
+  try{ persistStateNow(); }catch(e){}
+}
+function sbCleanSignOut(msg){
+  var toks=[];
+  try{ var ms=memberRawSession(); if(ms&&ms.access_token) toks.push(ms.access_token); }catch(e){}
+  try{ var as=sbAuthSession(); if(as&&as.access_token&&toks.indexOf(as.access_token)===-1) toks.push(as.access_token); }catch(e){}
+  function done(){
+    sbCleanGuestState();
+    toast(msg||'تم تسجيل الخروج — رجعت زائر');
+    try{ renderNotifDot(); }catch(e){}
+    try{ syncAdminLink(); }catch(e){}
+    go('home');
+  }
+  if(!toks.length){ done(); return; }
+  var left=toks.length;
+  toks.forEach(function(t){
+    sbAuthPost('/auth/v1/logout',null,t).then(fin,fin);
+    function fin(){ if(--left<=0) done(); }
+  });
+}
+memberSignOut=function(){ sbCleanSignOut(); };
+signOutEverywhere=function(){ sbCleanSignOut(); };
+sbAuthSignOut=function(){ sbCleanSignOut('تم تسجيل الخروج من Supabase'); };
+/* refresh failure -> clean guest, never stale identity */
+var _memberEnsureSessionB5=memberEnsureSession;
+memberEnsureSession=function(cb){
+  _memberEnsureSessionB5(function(s,failed){
+    if(!s&&failed&&S.user!=='guest'){ sbCleanGuestState(); try{ renderNotifDot(); syncAdminLink(); }catch(e){} }
+    cb(s,failed);
+  });
+};
+/* ---- forgot password: generic responses, no local-link check ---- */
+fpStart=function(){
+  var raw=($('fpId').value||'').trim();
+  if(!raw){ fpMsg('fpMsg1','اكتب الإيميل أو رقم الهاتف الأول'); return; }
+  if(raw.indexOf('@')!==-1){
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)){ fpMsg('fpMsg1','اكتب إيميل صحيح — لازم يكون فيه @ ونقطة'); return; }
+    fpMode='email'; fpEmail=raw; fpSendEmailOtp(false);
+  } else {
+    var k=phoneKey(raw);
+    if(k.length<9){ fpMsg('fpMsg1','اكتب رقم هاتف صحيح — 9 أرقام على الأقل'); return; }
+    fpMode='phone'; fpPhone=raw; fpPhoneUser=null; fpSendPhone();
+  }
+};
+fpSendEmailOtp=function(isResend){
+  var now=Date.now();
+  if(isResend&&now<fpResendUntil){ fpMsg('fpMsg2','استنى '+Math.ceil((fpResendUntil-now)/1000)+' ثانية قبل إعادة الإرسال'); return; }
+  fpResendUntil=now+60000;
+  var btn=isResend?$('fpResendBtn'):$('fpStartBtn');
+  if(btn) btn.disabled=true;
+  if(!isResend) fpMsg('fpMsg1','جاري إرسال الرمز…');
+  sbAuthPost('/auth/v1/otp',{email:fpEmail,create_user:false}).then(function(){
+    if(btn) btn.disabled=false;
+    /* generic: identical whether or not the email is linked */
+    fpGoStep(2);
+    var info=$('fpStep2Info'); if(info) info.textContent='لو الإيميل مربوط بحساب، هيوصلك رمز تحقق عليه — اكتبه هنا:';
+    var gn=$('fpGmailNote'); if(gn) gn.classList.remove('hide');
+    var wn=$('fpWaNote'); if(wn) wn.classList.add('hide');
+    var wb=$('fpWaBtn'); if(wb) wb.innerHTML='';
+    fpMsg('fpMsg2','لو الإيميل مربوط بحساب، اتبعت لك رمز التحقق. '+FP_GMAIL_NOTE);
+    var c=$('fpCode'); if(c){ c.value=''; c.focus(); }
+  }).catch(function(){ if(btn) btn.disabled=false; fpMsg(isResend?'fpMsg2':'fpMsg1','الاتصال بـ Supabase فشل — جرّب تاني كمان شوية'); });
+};
+fpSendPhone=function(){
+  var phone=fpPhone;
+  var now=Date.now();
+  if(now<fpResendUntil&&fpStep===2){ fpMsg('fpMsg2','استنى '+Math.ceil((fpResendUntil-now)/1000)+' ثانية قبل إعادة الإرسال'); return; }
+  fpResendUntil=now+60000;
+  var sBtn=$('fpStartBtn'); if(sBtn) sBtn.disabled=true;
+  fpReset={phone:phone};
+  sbRpc('request_phone_reset',{p_phone:phone},'public').then(function(){
+    if(sBtn) sBtn.disabled=false;
+    fpGoStep(2);
+    var info=$('fpStep2Info'); if(info) info.textContent='طلبنا رمز تحقق لحساب الرقم '+phone+':';
+    var gn=$('fpGmailNote'); if(gn) gn.classList.add('hide');
+    var wn=$('fpWaNote'); if(wn) wn.classList.remove('hide');
+    fpMsg('fpMsg2','لو الرقم مربوط بحساب، الإدارة هتبعت لك رمز التحقق على واتساب خلال دقايق. الرمز صالح 15 دقيقة.');
+    var wb=$('fpWaBtn');
+    var admWaFp=phoneToWhats(S.settings.adminWhats);
+    if(wb) wb.innerHTML=admWaFp?'<a class="btn btn-wa grow" style="width:100%; margin-top:8px" target="_blank" rel="noopener noreferrer" href="https://wa.me/'+admWaFp+'?text='+encodeURIComponent('سلام عليكم، طلبت رمز إعادة تعيين كلمة السر لحسابي برقم '+phone+' في خدمات المنيا — Minya Service')+'">كلّم الإدارة واتساب</a>':'';
+    var c=$('fpCode'); if(c){ c.value=''; c.focus(); }
+  }).catch(function(){
+    if(sBtn) sBtn.disabled=false;
+    fpMsg('fpMsg1','طلب الرمز فشل — اتأكد من الاتصال وجرّب تاني، أو كلّم الإدارة واتساب.');
+  });
+};
+fpVerifyCode=function(){
+  if(fpVerifying) return;
+  var codeEl=$('fpCode'),code=codeEl?(codeEl.value||'').trim():'';
+  if(!code){ fpMsg('fpMsg2','اكتب رمز التحقق الأول'); return; }
+  if(fpMode==='email'){
+    fpVerifying=true;
+    var btn=$('fpVerifyBtn'); if(btn) btn.disabled=true;
+    fpMsg('fpMsg2','جاري التحقق من الرمز…');
+    sbAuthPost('/auth/v1/verify',{email:fpEmail,token:code,type:'email'}).then(function(res){
+      fpVerifying=false; if(btn) btn.disabled=false;
+      if(res.ok&&res.body.access_token){ fpToken=res.body.access_token; fpGoStep(3); var np=$('fpNewPass'); if(np) np.focus(); }
+      else fpMsg('fpMsg2','الرمز غير صحيح — اتأكد منه وجرّب تاني');
+    }).catch(function(){ fpVerifying=false; if(btn) btn.disabled=false; fpMsg('fpMsg2','الاتصال بـ Supabase فشل — جرّب تاني كمان شوية'); });
+  } else if(fpMode==='phone'){
+    if(!fpReset||!fpReset.phone){ fpMsg('fpMsg2','اطلب الرمز الأول من الخطوة الأولى'); return; }
+    fpVerifying=true;
+    var btn2=$('fpVerifyBtn'); if(btn2) btn2.disabled=true;
+    fpMsg('fpMsg2','جاري التحقق من الرمز على السيرفر…');
+    sbRpc('check_phone_reset',{p_phone:fpReset.phone,p_code:code},'public').then(function(ok){
+      fpVerifying=false; if(btn2) btn2.disabled=false;
+      if(ok===true){ fpPhoneCodeMem=code; fpGoStep(3); var np2=$('fpNewPass'); if(np2) np2.focus(); }
+      else fpMsg('fpMsg2','الرمز مش صحيح أو انتهت صلاحيته أو اتقفل بعد محاولات كتير — اطلب رمزاً جديداً');
+    }).catch(function(){ fpVerifying=false; if(btn2) btn2.disabled=false; fpMsg('fpMsg2','الاتصال فشل — جرّب تاني كمان شوية'); });
+  }
+};
+fpSavePass=function(){
+  var np=($('fpNewPass').value||''),np2=($('fpNewPass2').value||'');
+  if(np.length<6){ fpMsg('fpMsg3','كلمة السر الجديدة لازم 6 حروف على الأقل'); return; }
+  if(np!==np2){ fpMsg('fpMsg3','كلمتا السر غير متطابقتين'); return; }
+  var btn=$('fpSaveBtn'); if(btn) btn.disabled=true;
+  function clearPw(){ var a=$('fpNewPass'),b=$('fpNewPass2'); if(a) a.value=''; if(b) b.value=''; }
+  if(fpMode==='email'){
+    fpMsg('fpMsg3','جاري حفظ كلمة السر الجديدة…');
+    sbAuthUpdatePassword(fpToken,np).then(function(r2){
+      if(btn) btn.disabled=false; clearPw(); fpToken='';
+      if(r2.ok){ closeModal(); toast('تم تغيير كلمة السر بنجاح — سجّل دخولك بكلمة السر الجديدة'); go('account'); }
+      else fpMsg('fpMsg3','تعيين كلمة السر فشل: '+sbAuthErrText(r2));
+    }).catch(function(){ if(btn) btn.disabled=false; fpMsg('fpMsg3','الاتصال فشل أثناء تعيين كلمة السر — جرّب تاني'); });
+  } else if(fpMode==='phone'){
+    if(!fpReset||!fpReset.phone||!fpPhoneCodeMem){ if(btn) btn.disabled=false; fpMsg('fpMsg3','اطلب الرمز واتأكد منه الأول'); return; }
+    fpMsg('fpMsg3','جاري تعيين كلمة السر الجديدة على حسابك…');
+    sbEdgePost('phone-reset',{phone:fpReset.phone,code:fpPhoneCodeMem,new_password:np},'public').then(function(r){
+      if(btn) btn.disabled=false; clearPw();
+      if(r.ok&&r.body&&r.body.ok){
+        fpPhoneCodeMem=''; fpReset=null;
+        try{ localStorage.removeItem('minyaResetReq'); }catch(e){}
+        closeModal();
+        toast('تم تغيير كلمة سر حسابك بنجاح — سجّل دخولك بكلمة السر الجديدة');
+        go('account');
+      } else {
+        fpPhoneCodeMem='';
+        fpMsg('fpMsg3','تعيين كلمة السر فشل — الرمز ممكن يكون انتهى أو اتستخدم. اطلب رمزاً جديداً من الإدارة وجرّب تاني.');
+      }
+    }).catch(function(){ if(btn) btn.disabled=false; fpMsg('fpMsg3','الاتصال فشل — جرّب تاني كمان شوية، ولو استمر كلّم الإدارة واتساب.'); });
+  }
+};
+/* ---- server account deletion (finding 14) ---- */
+deleteMyAccount=function(){
+  var me=userOf(S.user); if(!me||!me.id||S.user==='guest') return;
+  if(isOwnerUser(me)){ toast('حساب صاحب التطبيق ما بيتحذفش من هنا'); return; }
+  var sess=(typeof memberSession==='function')?memberSession():null;
+  if(!sess||!sess.access_token){ toast('سجّل دخولك بحسابك الحقيقي الأول عشان تحذف الحساب من السيرفر'); return; }
+  var btn=$('delBtn'); if(btn){ btn.disabled=true; btn.textContent='جاري حذف الحساب من السيرفر…'; }
+  sbEdgePost('delete-my-account',{},'member').then(function(r){
+    if(r.ok&&r.body&&r.body.ok){
+      var uid=me.id,uname=me.name;
+      S.ads=S.ads.filter(function(a){ return a.userId!==uid; });
+      S.requests=S.requests.filter(function(x){ return x.userId!==uid; });
+      S.requests.forEach(function(x){ x.offers=(x.offers||[]).filter(function(o){ return o.userId!==uid; }); x.chat=(x.chat||[]).filter(function(m){ return m.from!==uid; }); });
+      for(var k in S.reviews){ if(S.reviews.hasOwnProperty(k)) S.reviews[k]=S.reviews[k].filter(function(x){ return x.by!==uname; }); }
+      delete S.reviews[uid];
+      S.paidOrders=S.paidOrders.filter(function(p){ return p.userId!==uid; });
+      S.following=S.following.filter(function(x){ return x!==uid; });
+      S.notifs=S.notifs.filter(function(n){ return n.forUser!==uid; });
+      S.users=S.users.filter(function(u){ return u.id!==uid; });
+      closeModal();
+      sbCleanGuestState();
+      toast('اتحذف حسابك وبياناتك من السيرفر نهائياً — مع السلامة');
+      try{ renderNotifDot(); }catch(e){}
+      go('home');
+    } else {
+      if(btn){ btn.disabled=false; btn.innerHTML='<i class="fa-solid fa-trash"></i> حذف حسابي نهائياً'; }
+      toast('حذف الحساب من السيرفر فشل — حسابك لسه موجود. جرّب تاني، ولو استمر كلّم الإدارة.');
+    }
+  }).catch(function(){
+    if(btn){ btn.disabled=false; btn.innerHTML='<i class="fa-solid fa-trash"></i> حذف حسابي نهائياً'; }
+    toast('الاتصال فشل أثناء حذف الحساب — حسابك لسه موجود. جرّب تاني كمان شوية.');
+  });
+};
 </script>
 </body>
 </html>
