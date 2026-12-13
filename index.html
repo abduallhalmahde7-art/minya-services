@@ -540,15 +540,8 @@ var S = {
     {id:'yearly', name:'باقة سنوية', price:799, days:365, perks:['إعلانات مميزة غير محدودة','أولوية قصوى في كل مكان','شارة نشط + مدير حساب'], hot:false}
   ],
   users: [
-    {id:'u1', name:'محمود السباك', role:'provider', phone:'0100 111 2233', whats:'201001112233', center:'بني مزار', cat:'artisans', verified:true, gold:true, banned:false, online:true, joined:'2024', done:47, about:'سباك تأسيس وتشطيب خبرة 12 سنة — تأسيس حمامات ومطابخ، كشف تسريبات، وصيانة فورية داخل بني مزار والمنيا.', follows:132},
-    {id:'u2', name:'مطعم الشيف', role:'provider', phone:'0102 333 4455', whats:'201023334455', center:'المنيا', cat:'restaurants', verified:true, gold:false, banned:false, online:true, joined:'2023', done:310, about:'مشويات ومأكولات شرقية — توصيل داخل مدينة المنيا، وعروض عائلية كل خميس.', follows:860},
-    {id:'u3', name:'أ. كريم عبد الرحمن', role:'provider', phone:'0105 666 7788', whats:'201056667788', center:'المنيا', cat:'realestate', verified:true, gold:false, banned:false, online:false, joined:'2024', done:23, about:'وسيط عقاري — شقق إيجار وتمليك ومحلات في مدينة المنيا والمنيا الجديدة بعقود موثقة.', follows:98},
-    {id:'u4', name:'قاعة ليالينا', role:'provider', phone:'0111 222 3344', whats:'201112223344', center:'سمالوط', cat:'events', verified:false, gold:false, banned:false, online:true, joined:'2025', done:61, about:'قاعة أفراح ومناسبات تسع 400 فرد — باقات شاملة دي جي وتصوير وبوفيه.', follows:240},
-    {id:'u5', name:'حسن الكهربائي', role:'provider', phone:'0109 888 7766', whats:'201098887766', center:'ملوي', cat:'artisans', verified:true, gold:false, banned:false, online:false, joined:'2024', done:35, about:'كهربائي منازل وتأسيس شقق — تركيب لوحات وإضاءة وصيانة أعطال في ملوي ودير مواس.', follows:57},
     {id:'me', name:'أحمد سامي', role:'client', phone:'0107 555 4433', whats:'201075554433', center:'المنيا', cat:'', verified:true, gold:false, banned:false, online:true, joined:'2025', done:6, about:'', follows:0},
     {id:'guest', name:'زائر', role:'client', phone:'', whats:'', center:'المنيا', cat:'', verified:false, gold:false, banned:false, online:true, joined:'2026', done:0, about:'', follows:0, email:''},
-    {id:'u6', name:'سارة محمد', role:'client', phone:'0112 999 8877', whats:'201129998877', center:'مغاغة', cat:'', verified:false, gold:false, banned:false, online:false, joined:'2025', done:2, about:'', follows:0},
-    {id:'u7', name:'ورشة النور لصيانة الهواتف', role:'provider', phone:'0103 444 5566', whats:'201034445566', center:'مطاي', cat:'phones', verified:false, gold:false, banned:true, online:false, joined:'2025', done:4, about:'صيانة هواتف وشاشات.', follows:9}
   ],
   ads: [
   ],
@@ -558,38 +551,17 @@ var S = {
   requests: [
   ],
   paidOrders: [
-    {id:'p1', userId:'u1', userName:'محمود السباك', feature:'إعلان مميز', price:30, phone:'01001112233', receipt:'وصل تحويل — 30 جنيه — 12:40 ظهراً', status:'pending', date:'قبل ساعتين', reason:''},
-    {id:'p2', userId:'u2', userName:'مطعم الشيف', feature:'عضوية ذهبية', price:200, phone:'01023334455', receipt:'وصل تحويل — 200 جنيه — أمس 8 مساءً', status:'approved', date:'أمس', reason:'', expires:'ينتهي بعد 29 يوم'},
-    {id:'p3', userId:'u4', userName:'قاعة ليالينا', feature:'رعاية قسم المناسبات', price:500, phone:'01112223344', receipt:'وصل تحويل — 500 جنيه — قبل ٣ أيام', status:'rejected', date:'قبل ٣ أيام', reason:'صورة الوصل غير واضحة — أعد رفع وصل أوضح'}
   ],
   reports: [
-    {id:'rp1', target:'إعلان: تغيير شاشات هواتف بأسعار الجملة', by:'أحمد سامي', reason:'رقم الهاتف لا يرد / غير صحيح', status:'open', date:'قبل يوم'},
-    {id:'rp2', target:'إعلان: شقة 120م للإيجار — كورنيش النيل', by:'سارة محمد', reason:'السعر المعلن مختلف عن السعر الحقيقي', status:'open', date:'قبل ساعتين'}
   ],
   notifs: [
-    {id:'n1', icon:'fa-handshake', title:'عرض سعر جديد على طلبك', text:'حسن الكهربائي بعت لك عرض بـ 320 جنيه على طلب تصليح التسريب.', date:'قبل ٢٥ دقيقة', read:false, forUser:'me', targetType:'request', targetId:'r1'},
-    {id:'n2', icon:'fa-circle-check', title:'تم قبول طلبك المدفوع', text:'عضوية مطعم الشيف الذهبية اتفعّلت وتنتهي بعد 29 يوم.', date:'أمس', read:false, forUser:'me', targetType:'paid', targetId:'p2'},
-    {id:'n3', icon:'fa-bullhorn', title:'عرض الإدارة', text:'خصم 20% على العضوية الذهبية بكوبون MINYA20 حتى نهاية الشهر.', date:'قبل يومين', read:true, forUser:'me', targetType:'paid', targetId:''}
   ],
-  alerts: [ {id:'al1', text:'سباك', cat:'artisans', center:'بني مزار'} ],
+  alerts: [],
   adminLog: [
-    {text:'قبول طلب العضوية الذهبية — مطعم الشيف', date:'أمس'},
-    {text:'رفض طلب رعاية قسم — قاعة ليالينا (وصل غير واضح)', date:'قبل ٣ أيام'}
   ],
   dbLog: [
-    {text:'رفع أولي حي بعد تشغيل كود فتح إدخال RLS — النتيجة رقماً: 13 صف ناجح وصل فعلاً لجداول Supabase. التفاصيل: POST على ads ‏8 مرات (7 إعلانات approved رجّعت HTTP 201 من أول مرة، وإعلان واحد pending «تركيب وصيانة سخانات غاز وكهرباء»)، و POST على requests ‏4 مرات كلها HTTP 201، و POST على app_settings مرة واحدة (key=main) HTTP 201 — يعني POST على ads و requests و app_settings ما رجّعش 401/42501 في المسار الطبيعي خلاص. الخطأ الوحيد اللي ظهر حرفياً كان مع الإعلان الـ pending لما اتبعت بـ Prefer: return=representation: HTTP 401 {"code":"42501","details":null,"hint":null,"message":"new row violates row-level security policy for table \\"ads\\""} — وسببه إن سياسة قراءة ads بتسمح لـ anon بقراءة المعتمد بس (status = approved)، فصف لسه pending مش بيعدي فحص الـ RETURNING؛ ولما نفس الصف اتبعت بـ return=minimal رجّع HTTP 201 واتحفظ فعلاً. عشان كده زر «رفع البيانات الحالية» في التبويب اتعدّل يرفع بـ return=minimal فالرفع الجاي من جوه التطبيق هيطلع 13/13 على طول', date:'بعد فتح إدخال RLS — رفع حي'},
-    {text:'GET حي بعد الرفع الأولي (بمفتاح anon — اللي أي زائر يقدر يشوفه): ads رجّع 7 صفوف ظاهرة (Content-Range: 0-6/7) وهي الإعلانات المعتمدة السبعة، والصف الثامن (الـ pending) موجود في الجدول فعلاً (POST رجّع 201) لكنه مش ظاهر لـ anon لأن سياسة القراءة بتحجب غير المعتمد — ده السلوك الآمن المقصود. requests رجّع 4 صفوف (0-3/4)، و app_settings رجّع صف واحد (0-0/1) هو key=main. وباقي الجداول GET رجّع [] بـ HTTP 200 لأن الرفع الأولي ما بيرفعش لها بيانات بداية: profiles ‏0، offers ‏0، messages ‏0، paid_orders ‏0، reviews ‏0، reports ‏0', date:'بعد فتح إدخال RLS — فحص حي'},
-    {text:'فحص شامل حي أعيد بعد فتح إدخال RLS والرفع: النتيجة رقماً 9/9 جاهز — GET على profiles و ads و requests و offers و messages و paid_orders و reviews و reports و app_settings رجّع HTTP 200 على التسعة كلهم، وفحص الصحة auth/v1/health رجّع HTTP 200، وسرد مخزن ad-images رجّع المرة دي HTTP 200 و [] (فاضي) — يعني الباكت موجود و PUBLIC وبيتسرد عادي، واتحل تنبيه «Bucket not found» اللي ظهر في فحص قبل كده', date:'بعد فتح إدخال RLS — فحص حي'},
-    {text:'رفع أولي حي بعد تشغيل GRANT — النتيجة رقماً: 0 عملية ناجحة. POST على ads و requests و offers و messages و paid_orders و reviews و reports و app_settings رجّع نفس الخطأ حرفياً على كل جدول: HTTP 401 {"code":"42501","details":null,"hint":null,"message":"new row violates row-level security policy for table \\"ads\\""} (وبنفس النص لباقي الجداول). و GET على ads و app_settings و requests بعد محاولات الرفع رجّع لسه [] — يعني مفيش أي صفوف وصلت فعلاً لجداول Supabase لحد دلوقتي. ملحوظة: الخطأ ده مختلف عن اللي قبله — «permission denied for table» بتاعة الـ GRANT اتحلت خلاص، وده رفض من سياسات RLS نفسها لإدخال بمفتاح anon من غير جلسة مستخدم مسجّل (auth.uid())', date:'بعد تشغيل GRANT — فحص حي'},
-    {text:'مزامنة حية (جلب GET) بعد تشغيل GRANT: نجحت تقنياً — كل طلبات الجلب رجّعت HTTP 200 — لكن عدد الصفوف المدمجة 0، لأن الجداول التسعة كلها فاضية حالياً (Content-Range: */0 و body: [] على كل جدول). المزامنة مش هتجيب حاجة غير لما الرفع ينجح الأول أو بيانات تتدخل من لوحة Supabase نفسها', date:'بعد تشغيل GRANT — فحص حي'},
-    {text:'فحص شامل حي أعيد بعد تشغيل كود GRANT — النتيجة رقماً: 9/9 جاهز للوصول بالقراءة. GET على profiles و ads و requests و offers و messages و paid_orders و reviews و reports و app_settings رجّع HTTP 200 و body: [] على التسعة كلهم، ومفيش 401 ولا «permission denied for table» (42501 القديم) على أي جدول — الـ GRANT اشتغل فعلاً. فحص الصحة auth/v1/health رجّع HTTP 200. تنبيه منفصل: سرد مخزن ad-images رجّع {"statusCode":"404","error":"Bucket not found","message":"Bucket not found"} — يعني الباكت مش ظاهر لطلب السرد بمفتاح anon دلوقتي ولازم يتراجع من Storage في لوحة Supabase', date:'بعد تشغيل GRANT — فحص حي'},
-    {text:'محاولة رفع أولي حية بعد إنشاء الجداول: POST على ads وعلى app_settings رجّعت نفس الخطأ حرفياً: HTTP 401 {"code":"42501","message":"permission denied for table ads","hint":"Grant the required privileges to the current role with: GRANT SELECT, INSERT ON public.ads TO anon;"} — فالرفع والمزامنة مش هيكملوا غير بعد تشغيل «كود إصلاح الصلاحيات (GRANT)» اللي في تبويب قاعدة البيانات مرة واحدة في SQL Editor، وبعده الفحص الشامل هيطلع 9/9 جاهز ودوس «رفع البيانات الحالية» تاني', date:'بعد إنشاء الجداول'},
-    {text:'فحص شامل حي اتعمل بعد إنشاء الجداول: مفيش 404 PGRST205 على أي جدول — لا ads ولا profiles ولا app_settings ولا غيرهم — الجداول التسعة موجودة فعلاً. لكن كل جدول رجّع HTTP 401 كود 42501 «permission denied for table …» مع تلميح «GRANT SELECT ON public.<table> TO anon» — يعني الجداول اتعملت من غير منح صلاحيات الوصول (GRANT) لأدوار anon/authenticated، فالفحص داخل التطبيق هيحسبها 0/9 «جاهز» لحد تشغيل كود الإصلاح. مخزن ad-images موجود وبيرد HTTP 200 على سرد محتوياته (فاضي حالياً)، وفحص الصحة auth/v1/health رجّع HTTP 200 — المشروع صاحي وHealthy', date:'بعد إنشاء الجداول'},
-    {text:'اختبار اتصال حقيقي اتعمل وقت التفعيل: مشروع Supabase بيرد وشغال (فحص الصحة auth/v1/health رجّع 200) — لكن فحص الجداول التسعة رجّع PGRST205 «الجدول غير موجود» لكل جدول، يعني الجداول لسه ما اتعملتش. الخطوة الجاية: شغّل كود SQL اللي في تبويب قاعدة البيانات مرة واحدة في SQL Editor، وبعدها اعمل فحص شامل من نفس التبويب', date:'وقت التفعيل'},
-    {text:'اتفعّل الربط الحي افتراضياً — المشروع pyjgonvytukofhemmhsd مربوط ومفتاح anon العام محفوظ في الإعدادات، والمزامنة التلقائية شغالة. مفيش أي مفتاح سري (service_role أو Management token) في كود التطبيق', date:'وقت التفعيل'},
-    {text:'الربط الكامل جاهز — محرك مزامنة Supabase REST مفعّل في الكود: فحص شامل للجداول + جلب + رفع + دفع تلقائي للإعلانات والطلبات والعروض والمدفوعات', date:'الآن'}
   ],
-  favs: ['a2'], recent: [], following: ['u2'], myPackages: [],
+  favs: [], recent: [], following: [], myPackages: [],
   staff: [], favHistory: {}, memberAuthEmail: '',
   filter: { center:'الكل', query:'', cat:null, sub:null },
   reqFilterVal: 'all', adminAuthed: false, onbStep: 0, user: 'guest'
