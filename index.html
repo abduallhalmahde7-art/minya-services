@@ -264,6 +264,15 @@ footer.site a{color:#fbbf24}
 .db-steps b{color:var(--ink)}
 code.mono, .mono{font-family:ui-monospace,Menlo,Consolas,monospace; direction:ltr; unicode-bidi:embed; font-size:12.5px}
 textarea.mono{font-family:ui-monospace,Menlo,Consolas,monospace; direction:ltr; text-align:left; font-size:12px; line-height:1.6}
+.offer-cta{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+.offer-cta .btn{width:100%;min-height:52px;font-size:16px;font-weight:900;border-radius:14px}
+.offer-cta .offer-note{text-align:center}
+.btn[disabled]{opacity:.65;cursor:not-allowed}
+#bottomNav button{position:relative}
+.nav-dot{position:absolute;top:4px;inset-inline-start:calc(50% - 22px);background:#dc2626;color:#fff;font-size:10.5px;font-weight:900;min-width:19px;height:19px;border-radius:99px;display:flex;align-items:center;justify-content:center;padding:0 4px;z-index:2}
+.convo-unread{background:#dc2626;color:#fff;font-size:11px;font-weight:900;min-width:22px;height:22px;border-radius:99px;display:inline-flex;align-items:center;justify-content:center;padding:0 6px;flex-shrink:0}
+.acct-row.convo-unread-row b{font-weight:900}
+@media(max-width:767px){header.site .hd-in{gap:7px;padding:10px}header.site .logo{gap:6px}header.site .logo b{font-size:14px}header.site .searchbox button{padding:0 10px}header.site .searchbox input{font-size:13px;padding:0 8px}header.site .hd-btn{width:40px;height:40px;min-width:40px;min-height:40px}}
 </style>
 <style>
 /* ===== شاشة البداية (Splash) + أيقونة الهيدر: فيديو الشعار نفسه =====
@@ -345,6 +354,7 @@ mark{background:#fde68a; color:inherit; border-radius:3px; padding:0 1px}
       <input id="searchInput" type="search" placeholder="ابحث عن خدمة، صنايعي، محل، شقة…" aria-label="بحث" oninput="onHeaderSearchInput(this)">
       <button type="button" onclick="openSearchPage()" aria-label="بحث"><i class="fa-solid fa-magnifying-glass"></i></button>
     </form>
+    <button class="hd-btn" onclick="openMessagesInbox()" aria-label="الرسائل"><i class="fa-regular fa-comments"></i><span class="dot hide" id="chatDot">0</span></button>
     <button class="hd-btn" onclick="go('notifs')" aria-label="الإشعارات"><i class="fa-regular fa-bell"></i><span class="dot hide" id="notifDot">0</span></button>
   </div>
 </header>
@@ -518,7 +528,7 @@ mark{background:#fde68a; color:inherit; border-radius:3px; padding:0 1px}
   <button data-nav="requests" onclick="go('requests')"><i class="fa-solid fa-clipboard-list"></i>الطلبات</button>
   <button class="post-mid" onclick="openPostMenu()"><span class="circ"><i class="fa-solid fa-plus"></i></span>انشر</button>
   <button data-nav="favs" onclick="go('favs')"><i class="fa-solid fa-heart"></i>المفضلة</button>
-  <button data-nav="account" onclick="go('account')"><i class="fa-solid fa-user"></i>حسابي</button>
+  <button data-nav="account" onclick="go('account')"><span class="nav-dot hide" id="chatNavDot">0</span><i class="fa-solid fa-user"></i>حسابي</button>
 </nav>
 
 <div class="toast" id="toast"></div>
@@ -1308,9 +1318,18 @@ function openRequest(id){
   var offersHtml=moreWrap('req-offers', offersArr, '');
   var flowBtns='';
   if(mine && r.status==='progress') flowBtns='<button class="btn btn-green grow" onclick="reqFlow(\''+r.id+'\',\'done\')"><i class="fa-solid fa-circle-check"></i> الشغل خلص — تأكيد الإتمام والتقييم</button>';
-  if(!mine && (r.status==='new'||r.status==='offers')){
-    if((userOf(S.user)||{}).role==='provider') flowBtns='<button class="btn btn-amber grow" onclick="openOfferForm(\''+r.id+'\')"><i class="fa-solid fa-handshake"></i> قدّم عرض سعر</button>';
-    else flowBtns='<span class="small" style="align-self:center">العروض للمقدمين بس — بدّل لحساب مقدم خدمة عشان تقدّم عرض سعر على الطلب ده.</span>';
+  /* زر تقديم العرض ظاهر دايماً في تفاصيل الطلب — ما بيختفيش حسب الدور/الحالة */
+  var offerCta='';
+  if(mine){
+    offerCta='<div class="offer-cta"><button class="btn btn-amber" disabled><i class="fa-solid fa-handshake"></i> قدّم عرض سعر</button><span class="small offer-note">ده طلبك أنت — عروض مقدمي الخدمة هتظهر لك تحت هنا، ويوصلك إشعار بكل عرض جديد.</span></div>';
+  } else if(r.status==='done'||r.status==='closed'||r.status==='progress'){
+    offerCta='<div class="offer-cta"><button class="btn btn-amber" disabled><i class="fa-solid fa-handshake"></i> قدّم عرض سعر</button><span class="small offer-note">استقبال العروض مقفول على الطلب ده — حالته الحالية لا تسمح بعروض جديدة.</span></div>';
+  } else if(typeof isGuest==='function' && isGuest()){
+    offerCta='<div class="offer-cta"><button class="btn btn-amber" onclick="openLoginPrompt(\'تقديم عرض سعر\')"><i class="fa-solid fa-handshake"></i> قدّم عرض سعر</button><span class="small offer-note">سجّل دخولك بحساب مقدم خدمة عشان تقدّم عرضك لصاحب الطلب.</span></div>';
+  } else if((userOf(S.user)||{}).role==='provider'){
+    offerCta='<div class="offer-cta"><button class="btn btn-amber" onclick="openOfferForm(\''+r.id+'\')"><i class="fa-solid fa-handshake"></i> قدّم عرض سعر</button></div>';
+  } else {
+    offerCta='<div class="offer-cta"><button class="btn btn-amber" onclick="offerNeedsProvider()"><i class="fa-solid fa-handshake"></i> قدّم عرض سعر</button><span class="small offer-note">حسابك الحالي حساب عميل — العروض من حساب مقدم خدمة. اضغط الزر وهنقولك تبدّل نوع حسابك إزاي.</span></div>';
   }
   if(mine && r.status!=='done' && r.status!=='closed') flowBtns+='<button class="btn btn-line" onclick="reqFlow(\''+r.id+'\',\'closed\')">إغلاق الطلب</button>';
   if(!mine) flowBtns+='<button class="btn btn-line grow" onclick="openChatPage(\'request\',\''+r.id+'\',\''+r.userId+'\')"><i class="fa-regular fa-comments"></i> مراسلة صاحب الطلب</button>';
@@ -1323,7 +1342,7 @@ function openRequest(id){
   +'<div class="price">الميزانية التقريبية: '+fmt(r.budget)+' جنيه</div>'
   + stepsHtml(r)
   +(r.rating? '<div class="offer acc"><b>تقييم العميل بعد الإتمام:</b> <span class="stars">'+starIcons(r.rating.stars)+'</span><p class="small" style="margin:3px 0 0">'+esc(r.rating.text)+'</p></div>':'')
-  +'<div class="row-btns">'+flowBtns+(waReq? '<a class="btn btn-wa grow" target="_blank" rel="noopener noreferrer" href="'+waReq+'"><i class="fa-brands fa-whatsapp"></i> واتساب صاحب الطلب</a>' : '')+'<button class="btn btn-line grow" onclick="openReportRequest(\''+r.id+'\')"><i class="fa-regular fa-flag"></i> إبلاغ عن الطلب</button></div>'
+  +offerCta+'<div class="row-btns">'+flowBtns+(waReq? '<a class="btn btn-wa grow" target="_blank" rel="noopener noreferrer" href="'+waReq+'"><i class="fa-brands fa-whatsapp"></i> واتساب صاحب الطلب</a>' : '')+'<button class="btn btn-line grow" onclick="openReportRequest(\''+r.id+'\')"><i class="fa-regular fa-flag"></i> إبلاغ عن الطلب</button></div>'
   +reqPaidBtnsHtml(r, mine)
   +'</div>'
   +'<section class="blk"><div class="sec-head"><h2>عروض الأسعار ('+r.offers.length+')</h2></div>'
@@ -2551,7 +2570,7 @@ function sbSyncNow(silent){
         if(!S.convos) S.convos={}; var cv=S.convos[m.local_convo_id];
         if(!cv){ var seg=String(m.local_convo_id).split('-'); var ck=(seg[1]==='ad'||seg[1]==='request'||seg[1]==='provider')? seg[1] : (m.local_ad_id? 'ad':'request'); var crid=m.local_ad_id||m.local_request_id||(seg.length>=5? seg.slice(2,seg.length-2).join('-'):''); if(!crid) return; if(ck==='ad' && !adOf(crid)) return; if(ck==='request' && !reqOf(crid)) return; if(ck==='provider' && !S.users.some(function(u){ return u.id===crid; })) return; var cpeer=(m.local_sender_id===S.user)? (m.local_peer_id||'') : (m.local_sender_id||''); if(!cpeer) return; cv={id:m.local_convo_id, kind:ck, refId:crid, title:convoRefTitle(ck, crid), peerId:cpeer, msgs:[], updatedAt:Date.now()}; S.convos[m.local_convo_id]=cv; }
         if(cv.msgs.some(function(c){ return c.text===m.body && c.from===m.local_sender_id; })) return;
-        cv.msgs.push({from:m.local_sender_id||'', text:m.body, date:m.created_at? String(m.created_at).slice(0,10):'الآن'}); cv.updatedAt=Date.now(); return; }
+        var _mts=m.created_at? Date.parse(m.created_at):Date.now(); cv.msgs.push({from:m.local_sender_id||'', text:m.body, date:m.created_at? String(m.created_at).slice(0,10):'الآن', ts:_mts||Date.now()}); cv.updatedAt=Math.max(cv.updatedAt||0,_mts||Date.now()); if(typeof updateChatBadges==='function') updateChatBadges(); return; }
       if(!m.local_request_id) return; var rq=reqOf(m.local_request_id); if(!rq) return; if(rq.chat.some(function(c){ return c.text===m.body && c.from===m.local_sender_id; })) return; rq.chat.push({from:m.local_sender_id||'', text:m.body, date:m.created_at? String(m.created_at).slice(0,10):'الآن'}); }); }
     S.settings.supabaseLastSync=dbNow(); S.settings.supabaseStatus='online'; S.settings.supabaseLastCheck=dbNow();
     dbLogAdd('مزامنة ناجحة — اندمج '+merged+' عنصر جديد من Supabase');
@@ -3114,7 +3133,7 @@ function notifyFor(userId, icon, title, text, targetType, targetId){
   S.notifs.unshift(n); sbPushNotif(n); renderNotifDot(); return n;
 }
 function notify(icon,title,text){ return notifyFor(S.user, icon, title, text, 'none', ''); }
-function renderNotifDot(){ var n=myNotifs().filter(function(x){return !x.read;}).length; var d=$('notifDot'); if(!d) return; d.textContent=n; d.classList.toggle('hide', n===0); }
+function renderNotifDot(){ var n=myNotifs().filter(function(x){return !x.read;}).length; var d=$('notifDot'); if(d){ d.textContent=n; d.classList.toggle('hide', n===0); } if(typeof updateChatBadges==='function') updateChatBadges(); }
 function openNotif(id){
   var n=null; S.notifs.forEach(function(x){ if(x.id===id) n=x; }); if(!n) return;
   n.read=true; renderNotifDot();
@@ -3774,7 +3793,7 @@ function renderAccount(){
     +'<section class="blk"><div class="sec-head"><h2>حسابي</h2></div><div class="panel-card" style="padding:8px">'
     +acctRow('fa-bullhorn','إعلاناتي',(myAds.length? myAds.length+' إعلان':'لسه ما نشرت إعلانات')+(myExpired.length? ' — '+myExpired.length+' منتهي':''),"acctGo('ads')")
     +acctRow('fa-clipboard-list','طلباتي',myReqs.length? myReqs.length+' طلب':'لسه ما نشرت طلبات',"acctGo('reqs')")
-    +acctRow('fa-comments','محادثاتي',Object.keys(S.convos||{}).length? Object.keys(S.convos||{}).length+' محادثة خاصة':'لسه مفيش محادثات',"acctGo('chats')")
+    +acctRow('fa-comments','محادثاتي',(totalUnreadChats()? totalUnreadChats()+' رسالة جديدة غير مقروءة — ':'')+(Object.keys(S.convos||{}).length? Object.keys(S.convos||{}).length+' محادثة خاصة':'لسه مفيش محادثات'),"acctGo('chats')")
     +acctRow('fa-money-bill-wave','طلباتي المدفوعة',myPaid.length? myPaid.length+' طلب مدفوع':'لا توجد طلبات مدفوعة بعد',"acctGo('paid')")
     +acctRow('fa-user-pen','تعديل بياناتي وكلمة السر','الاسم، الهاتف، الصورة، كلمة السر',"acctGo('settings')")
     +acctRow('fa-share-nodes','مشاركة التطبيق ودعوة الأصدقاء','شارك التطبيق أو حمّله مباشرة بأحدث نسخة',"acctGo('invite')")
@@ -6047,12 +6066,7 @@ setInterval(function(){ checkLocalAdsExpiry(); }, 60000);
    ============================================================ */
 
 /* ---------- (2) تفاصيل الطلب للزائر = نافذة تسجيل الدخول زي باقي الأزرار ---------- */
-openRequest = (function(prev){
-  return function(id){
-    if(typeof isGuest==='function' && isGuest()){ openLoginPrompt('فتح تفاصيل الطلب والعروض والمحادثة'); return; }
-    return prev(id);
-  };
-})(openRequest);
+/* الزائر يقدر يفتح تفاصيل الطلب ويشوف زر «قدّم عرض سعر» — الضغط على أي إجراء يطلب تسجيل الدخول */
 
 /* ---------- (4) حفظ بيانات التسجيل وقت إنشاء الحساب وربطها عند أول تفعيل للهوية ----------
    السبب الجذري: لو إنشاء الحساب احتاج تأكيد إيميل، مفيش جلسة فورية، فكان الرقم
@@ -7548,6 +7562,36 @@ function ensureConvo(kind, refId, peerId){
   }
   return c;
 }
+function offerNeedsProvider(){
+  var me=userOf(S.user);
+  var adm=(typeof isAdminOrStaff==='function' && isAdminOrStaff());
+  openModal('<h3>قدّم عرض سعر</h3><p class="small">عروض الأسعار بيقدمها <b>مقدمو الخدمة</b> بس، وحسابك الحالي '+(adm?'حساب إدارة':'حساب عميل')+'.</p>'
+  +(adm? '<p class="small">حسابات الإدارة نوعها ثابت حمايةً لصلاحياتها — عشان تجرّب تقديم عرض، ادخل بحساب مقدم خدمة عادي.</p>'
+        : '<p class="small">تقدر تبدّل نوع حسابك لمقدم خدمة من «حسابي ← تعديل بياناتي» وتختار «مقدم خدمة»، وبعدها ارجع للطلب واضغط «قدّم عرض سعر».</p><div class="row-btns"><button class="btn btn-amber grow" onclick="closeModal();go(\'account\');acctGo(\'settings\')">بدّل نوع حسابي</button></div>'));
+}
+function convoUnread(c){
+  if(!c||!c.msgs) return 0;
+  var since=c.lastReadAt||0;
+  return c.msgs.filter(function(m){ return m.from!==S.user && (m.ts? m.ts>since : !since); }).length;
+}
+function totalUnreadChats(){
+  if(!S.convos||S.user==='guest') return 0;
+  var n=0; for(var k in S.convos){ if(Object.prototype.hasOwnProperty.call(S.convos,k)) n+=convoUnread(S.convos[k]); }
+  return n;
+}
+function updateChatBadges(){
+  var n=totalUnreadChats();
+  ['chatDot','chatNavDot'].forEach(function(id){ var d=document.getElementById(id); if(d){ d.textContent=n>99?'99+':n; d.classList.toggle('hide',n===0); } });
+}
+function openMessagesInbox(){
+  if(typeof isGuest==='function' && isGuest()){ openLoginPrompt('فتح الرسائل'); return; }
+  go('account'); acctGo('chats');
+}
+function openConvoById(cid){
+  var c=(S.convos||{})[cid];
+  if(c){ openChatPage(c.kind,c.refId,c.peerId); return true; }
+  openMessagesInbox(); return false;
+}
 var currentConvo=null, chatBackTarget=null;
 function openChatPage(kind, refId, peerId){
   var c=ensureConvo(kind, refId, peerId);
@@ -7558,6 +7602,9 @@ function openChatPage(kind, refId, peerId){
   else if(currentView==='account') chatBackTarget={type:'chats'};
   else chatBackTarget={type:'home'};
   currentConvo=c.id;
+  c.lastReadAt=Date.now();
+  if(typeof persistStateNow==='function') persistStateNow();
+  updateChatBadges();
   go('chat');
 }
 function chatGoBack(){
@@ -7590,10 +7637,10 @@ function renderChat(){
 function sendChatMsg(convoId){
   var inp=$('chatMsgInput'); if(!inp) return; var t=inp.value.trim(); if(!t) return;
   var c=(S.convos||{})[convoId]; if(!c) return;
-  c.msgs.push({from:S.user, text:t, date:'الآن'}); c.updatedAt=Date.now();
+  c.msgs.push({from:S.user, text:t, date:'الآن', ts:Date.now()}); c.updatedAt=Date.now(); c.lastReadAt=Date.now();
   if(typeof persistStateNow==='function') persistStateNow();
   if(typeof sbPushMessage==='function') sbPushMessage(c.kind==='request'? c.refId : null, t, {convoId:c.id, adId:(c.kind==='ad'? c.refId : null), peerId:c.peerId});
-  if(c.peerId!==S.user) notifyFor(c.peerId,'fa-comments','رسالة جديدة في محادثة خاصة', userOf(S.user).name+' بعت لك رسالة بخصوص «'+c.title+'».', c.kind==='ad'?'ad':(c.kind==='request'?'request':'provider'), c.kind==='provider'? c.peerId : c.refId);
+  if(c.peerId!==S.user) notifyFor(c.peerId,'fa-comments','رسالة جديدة من '+userOf(S.user).name, '«'+t.slice(0,120)+'» — بخصوص «'+c.title+'». اضغط لفتح المحادثة والرد.', 'chat', c.id);
   inp.value='';
   var box=$('chatMsgs'); if(box){ box.innerHTML=chatMsgsHtml(c); box.scrollTop=box.scrollHeight; }
 }
@@ -7608,7 +7655,8 @@ function convoInboxHtml(){
   if(!list.length) return '<div class="empty panel-card"><i class="fa-regular fa-comments"></i>لسه مفيش محادثات — اضغط «مراسلة» في أي إعلان أو طلب أو صفحة مقدم خدمة وابدأ أول محادثة.</div>';
   return '<div class="panel-card" style="padding:8px">'+list.map(function(c){
     var peer=userOf(c.peerId); var last=c.msgs.length? c.msgs[c.msgs.length-1] : null;
-    return '<button class="acct-row" onclick="openChatPage(\''+c.kind+'\',\''+c.refId+'\',\''+c.peerId+'\')"><span class="acct-row-ic"><i class="fa-solid fa-comments"></i></span><span class="grow" style="text-align:right"><b>'+esc(peer.name)+'</b><span class="small" style="display:block">'+esc(c.title)+'</span>'+(last? '<span class="small" style="display:block">'+(last.from===S.user?'أنت: ':'')+esc(last.text)+' — '+esc(last.date)+'</span>':'')+'</span><i class="fa-solid fa-chevron-left" style="color:var(--ink3)"></i></button>';
+    var un=convoUnread(c);
+    return '<button class="acct-row'+(un?' convo-unread-row':'')+'" onclick="openChatPage(\''+c.kind+'\',\''+c.refId+'\',\''+c.peerId+'\')"><span class="acct-row-ic"><i class="fa-solid fa-comments"></i></span><span class="grow" style="text-align:right"><b>'+esc(peer.name)+'</b><span class="small" style="display:block">'+esc(c.title)+'</span>'+(last? '<span class="small" style="display:block;'+(un?'font-weight:900;color:var(--ink)':'')+'">'+(last.from===S.user?'أنت: ':'')+esc(last.text)+' — '+esc(last.date)+'</span>':'')+'</span>'+(un? '<span class="convo-unread">'+un+'</span>':'')+'<i class="fa-solid fa-chevron-left" style="color:var(--ink3)"></i></button>';
   }).join('')+'</div>';
 }
 /* تعليق عام على إعلان — من غير نجوم، وما بيمسّش تقييم الإعلان (rating/ratingCount) خالص */
@@ -8321,7 +8369,9 @@ function openNotif(id){
   n.read=true; renderNotifDot();
   if(n._sbId&&sbCtxToken('member')) sbPatchById('notifications',n._sbId,{is_read:true},'member');
   var t=n.targetType,tid=n.targetId;
-  if(t==='ad'&&tid&&adOf(tid)) openAd(tid);
+  if(t==='chat'&&tid){ openConvoById(tid); }
+  else if(n.icon==='fa-comments'){ openMessagesInbox(); }
+  else if(t==='ad'&&tid&&adOf(tid)) openAd(tid);
   else if(t==='ad-expired'){ go('account'); }
   else if(t==='request'&&tid&&reqOf(tid)) openRequest(tid);
   else if(t==='provider'&&tid) openProvider(tid);
