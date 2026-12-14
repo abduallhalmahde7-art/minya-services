@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#005734">
 <link rel="manifest" href="manifest.webmanifest">
@@ -9935,6 +9935,73 @@ label{font-size:13px;font-weight:700}
     var f=l.parentElement && l.parentElement.querySelector('input,select,textarea');
     if(f){ if(!f.id) f.id='fld-'+(++n); l.htmlFor=f.id; }
   });
+})();
+</script>
+
+<!-- App-feel layer 2026-12-14: native big-app feel, no feature/behaviour change -->
+<style id="appFeelCss">
+html,body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+body{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;scrollbar-width:none}
+body::-webkit-scrollbar{display:none}
+input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:text}
+a{text-decoration:none}
+.view.on{animation:appViewIn .28s cubic-bezier(.22,.9,.3,1)}
+@keyframes appViewIn{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+#bottomNav{padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -4px 18px rgba(0,0,0,.08)}
+#bottomNav>button{position:relative;transition:color .2s,transform .15s}
+#bottomNav>button.on::after{content:"";position:absolute;top:0;right:22%;left:22%;height:3px;border-radius:0 0 4px 4px;background:var(--brand,#005734)}
+#bottomNav>button:active{transform:scale(.92)}
+button,.btn,[onclick]{transition:transform .12s,opacity .12s}
+button:active,.btn:active{transform:scale(.97);opacity:.88}
+img{opacity:0;transition:opacity .35s}
+img.appImgIn{opacity:1}
+#splash img,.brandLockup img,header img{opacity:1!important;transition:none}
+.toast{border-radius:999px!important;bottom:calc(96px + env(safe-area-inset-bottom))!important}
+.modal,.sheet,.drawer{animation:appSheetIn .3s cubic-bezier(.22,.9,.3,1)}
+@keyframes appSheetIn{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+.skel,.skeleton{background:linear-gradient(90deg,#e8ecea 25%,#f5f7f6 50%,#e8ecea 75%);background-size:200% 100%;animation:appShimmer 1.2s infinite}
+@keyframes appShimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+#appPull{position:fixed;top:calc(8px + env(safe-area-inset-top));right:50%;transform:translateX(50%) translateY(-60px);z-index:300;background:var(--surface,#fff);color:var(--brand,#005734);width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(0,0,0,.18);transition:transform .25s;font-size:18px}
+#appPull.on{transform:translateX(50%) translateY(0)}
+#appPull.spin i{animation:appSpin .7s linear infinite}
+@keyframes appSpin{to{transform:rotate(360deg)}}
+#appOffline{position:fixed;inset:0;z-index:400;background:var(--bg,#f6f8f7);display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:28px}
+#appOffline.on{display:flex}
+#appOffline button{background:var(--brand,#005734);color:#fff;border:0;border-radius:999px;padding:13px 34px;font-weight:800;font-size:15px}
+@media (prefers-reduced-motion:reduce){.view.on,.modal,.sheet,.drawer{animation:none}img{transition:none}}
+</style>
+<div id="appPull" aria-hidden="true"><i class="fa-solid fa-rotate"></i></div>
+<div id="appOffline" role="alert"><div style="font-size:52px">📶</div><h2 style="margin:0">لا يوجد اتصال بالإنترنت</h2><p style="margin:0;opacity:.75">تأكد من الاتصال وحاول مرة أخرى</p><button onclick="appRetryNet()">إعادة المحاولة</button></div>
+<script>
+(function(){
+  function buzz(ms){try{if(navigator.vibrate)navigator.vibrate(ms)}catch(e){}}
+  document.addEventListener('click',function(e){
+    var t=e.target.closest('#bottomNav>button,button,.btn'); if(t)buzz(8);
+  },true);
+  function fadeImgs(root){(root||document).querySelectorAll('img:not(.appImgIn)').forEach(function(im){
+    if(im.complete&&im.naturalWidth)im.classList.add('appImgIn');
+    else{im.addEventListener('load',function(){im.classList.add('appImgIn')},{once:true});
+         im.addEventListener('error',function(){im.classList.add('appImgIn')},{once:true});}
+  });}
+  fadeImgs(); new MutationObserver(function(){fadeImgs()}).observe(document.body,{childList:true,subtree:true});
+  var off=document.getElementById('appOffline');
+  function net(){off.classList.toggle('on',!navigator.onLine)}
+  window.appRetryNet=function(){buzz(12);if(navigator.onLine){off.classList.remove('on');try{renderHome()}catch(e){}}else net();};
+  addEventListener('offline',net); addEventListener('online',function(){off.classList.remove('on');buzz(15)});
+  var pull=document.getElementById('appPull'),sy=null;
+  addEventListener('touchstart',function(e){sy=(scrollY<=0)?e.touches[0].clientY:null},{passive:true});
+  addEventListener('touchmove',function(e){if(sy===null)return;var d=e.touches[0].clientY-sy;
+    pull.classList.toggle('on',d>55);},{passive:true});
+  addEventListener('touchend',function(e){if(sy===null)return;var d=e.changedTouches[0].clientY-sy;sy=null;
+    if(d>85){pull.classList.add('spin');buzz(15);
+      try{if(typeof syncNow==='function')syncNow();renderHome();}catch(err){}
+      setTimeout(function(){pull.classList.remove('on','spin');
+        try{toast('تم التحديث')}catch(err){}},700);}
+    else pull.classList.remove('on');},{passive:true});
+  var mq=matchMedia('(prefers-color-scheme: dark)');
+  function theme(){var m=document.querySelector('meta[name="theme-color"]');
+    if(m)m.setAttribute('content',mq.matches?'#0b3d27':'#005734');}
+  theme(); if(mq.addEventListener)mq.addEventListener('change',theme);
 })();
 </script>
 </body>
