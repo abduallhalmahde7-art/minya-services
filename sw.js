@@ -1,6 +1,6 @@
 // Minya Service service worker — network-first for HTML (never stale build),
 // cache-first for icons/manifest only. Versioned cache; bump on icon change.
-const CACHE = 'minya-pwa-v1';
+const CACHE = 'minya-pwa-v2-20261214';
 const ASSETS = ['./icon-192.png', './icon-512.png', './icon-maskable-512.png',
                 './apple-touch-icon.png', './manifest.webmanifest'];
 
