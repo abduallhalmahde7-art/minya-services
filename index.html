@@ -997,7 +997,7 @@ function openAd(id, keep){
   var similar=S.ads.filter(function(x){ return x.id!==id && x.cat===a.cat && x.status==='approved' && !isDemoAd(x) && !userOf(x.userId).banned; }).slice(0,3);
   var sellerAds=S.ads.filter(function(x){ return x.userId===u.id && x.id!==id && x.status==='approved' && !isDemoAd(x); });
   var waText=encodeURIComponent('سلام عليكم، شفت إعلانك «'+a.title+'» على خدمات المنيا وعايز أستفسر.');
-  var shareText=encodeURIComponent('شوف الإعلان ده على خدمات المنيا: '+a.title+' — '+fmt(a.price)+' جنيه في '+a.center);
+  var shareText=encodeURIComponent('شوف الإعلان ده على خدمات المنيا: '+a.title+' — '+fmt(a.price)+' جنيه في '+a.center+'\nحمّل التطبيق: '+APP_DOWNLOAD_URL);
   /* تعديل S14 — زر «مراسلة» مخفي تماماً على إعلانك أنت (بدل توست «ما تقدرش تراسل نفسك») */
   var msgBtnAd=(a.userId!==S.user)? '<button class="btn btn-amber grow" onclick="openChatPage(\'ad\',\''+a.id+'\',\''+a.userId+'\')"><i class="fa-regular fa-comments"></i> مراسلة</button>' : '';
   $('view-ad').innerHTML=
@@ -1016,7 +1016,7 @@ function openAd(id, keep){
   +'<div class="fixed-contact">'+contactBtnsFor(u, 'سلام عليكم، شفت إعلانك «'+a.title+'» على خدمات المنيا وعايز أستفسر.')
   +msgBtnAd+'</div>'
   +'<div class="row-btns"><a class="btn btn-line grow" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+shareText+'"><i class="fa-solid fa-share-nodes"></i> مشاركة واتساب</a>'
-  +'<a class="btn btn-line grow" target="_blank" rel="noopener noreferrer" href="https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(AUTH_LIVE_URL)+'&quote='+shareText+'"><i class="fa-brands fa-facebook"></i> مشاركة فيسبوك</a>'
+  +'<a class="btn btn-line grow" target="_blank" rel="noopener noreferrer" href="https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(APP_DOWNLOAD_URL)+'&quote='+shareText+'"><i class="fa-brands fa-facebook"></i> مشاركة فيسبوك</a>'
   +'<button class="btn btn-line grow" onclick="openReportAd(\''+a.id+'\')"><i class="fa-regular fa-flag"></i> إبلاغ</button></div>'
   /* بطاقة البائع */
   +'<div class="panel-card mt"><div class="flex"><span class="avatar">'+esc(u.name.charAt(0))+'</span><div class="grow"><b>'+esc(u.name)+'</b>'+verifiedBadge(u)+goldBadge(u)
@@ -1439,6 +1439,7 @@ function orderPackage(pid){
 /* دعوة ومشاركة حقيقية: مشاركة نظام الجهاز (navigator.share) وبديل بأزرار
    واتساب/فيسبوك/تيليجرام/X/نسخ الرابط. رابط التحميل ثابت دائماً ويشير
    لأحدث نسخة APK لأن ملف minya-services.apk يُستبدل مع كل إصدار. */
+var APP_BUILD='2026-12-14-share-netlify-v2';
 var APP_DOWNLOAD_URL='https://minya-service.netlify.app/download.html';
 function shareAppText(){
   return 'جرّب تطبيق خدمات المنيا — Minya Service: كل خدمات محافظة المنيا في مكان واحد، إعلانات وطلبات بعروض أسعار ومقدمي خدمة في المراكز التسعة.\nحمّل التطبيق من هنا (أحدث نسخة دائماً): '+APP_DOWNLOAD_URL;
@@ -1455,7 +1456,7 @@ function copyTextReal(txt, okMsg){
   else fallback();
 }
 function copyInvite(){ copyTextReal(inviteText(), 'اتنسخ نص الدعوة — ابعته لأصحابك'); }
-function copyShareLink(){ copyTextReal(shareAppText(), 'اتنسخ رابط تحميل التطبيق'); }
+function copyShareLink(){ copyTextReal(APP_DOWNLOAD_URL, 'اتنسخ رابط تحميل التطبيق'); }
 function shareApp(){
   var data={title:'خدمات المنيا — Minya Service', text:shareAppText(), url:APP_DOWNLOAD_URL};
   if(navigator.share){
@@ -9872,7 +9873,7 @@ deleteMyAccount=function(){
   });
 };
 </script>
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(reg){try{reg.update();}catch(e){}}).catch(function(){});var __swReloaded=false;navigator.serviceWorker.addEventListener('controllerchange',function(){if(__swReloaded)return;__swReloaded=true;try{if(!sessionStorage.getItem('minyaSwReload')){sessionStorage.setItem('minyaSwReload','1');location.reload();}}catch(e){}});});}</script>
 
 <style id="human-audit-style">
 /* Human audit 2026-12-14: style only — contrast, touch, type scale, 2-col cards */
