@@ -1439,32 +1439,31 @@ function orderPackage(pid){
 /* دعوة ومشاركة حقيقية: مشاركة نظام الجهاز (navigator.share) وبديل بأزرار
    واتساب/فيسبوك/تيليجرام/X/نسخ الرابط. رابط التحميل ثابت دائماً ويشير
    لأحدث نسخة APK لأن ملف minya-services.apk يُستبدل مع كل إصدار. */
-var APP_WEB_URL='https://abduallhalmahde7-art.github.io/minya-services/';
-var APP_DOWNLOAD_URL='https://abduallhalmahde7-art.github.io/minya-services/minya-services.apk';
+var APP_DOWNLOAD_URL='https://abduallhalmahde7-art.github.io/minya-services/download.html';
 function shareAppText(){
-  return 'جرّب تطبيق خدمات المنيا — Minya Service: كل خدمات محافظة المنيا في مكان واحد، إعلانات وطلبات بعروض أسعار ومقدمي خدمة في المراكز التسعة.\nافتح التطبيق: '+APP_WEB_URL+'\nحمّل التطبيق مباشرة (أحدث نسخة دائماً): '+APP_DOWNLOAD_URL;
+  return 'جرّب تطبيق خدمات المنيا — Minya Service: كل خدمات محافظة المنيا في مكان واحد، إعلانات وطلبات بعروض أسعار ومقدمي خدمة في المراكز التسعة.\nحمّل التطبيق من هنا (أحدث نسخة دائماً): '+APP_DOWNLOAD_URL;
 }
 function copyTextReal(txt, okMsg){
   function done(){ toast(okMsg); }
   function fallback(){
     var ta=document.createElement('textarea'); ta.value=txt; ta.style.position='fixed'; ta.style.opacity='0';
     document.body.appendChild(ta); ta.select();
-    try{ document.execCommand('copy'); done(); }catch(e){ toast('انسخ الرابط يدوياً: '+APP_WEB_URL); }
+    try{ document.execCommand('copy'); done(); }catch(e){ toast('انسخ الرابط يدوياً: '+APP_DOWNLOAD_URL); }
     document.body.removeChild(ta);
   }
   if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(done, fallback); }
   else fallback();
 }
 function copyInvite(){ copyTextReal(inviteText(), 'اتنسخ نص الدعوة — ابعته لأصحابك'); }
-function copyShareLink(){ copyTextReal(shareAppText(), 'اتنسخ رابط التطبيق ورابط التحميل المباشر'); }
+function copyShareLink(){ copyTextReal(shareAppText(), 'اتنسخ رابط تحميل التطبيق'); }
 function shareApp(){
-  var data={title:'خدمات المنيا — Minya Service', text:shareAppText(), url:APP_WEB_URL};
+  var data={title:'خدمات المنيا — Minya Service', text:shareAppText(), url:APP_DOWNLOAD_URL};
   if(navigator.share){
     navigator.share(data).catch(function(e){ if(!e || e.name!=='AbortError') openShareSheet(); });
   } else openShareSheet();
 }
 function openShareSheet(){
-  var t=encodeURIComponent(shareAppText()), u=encodeURIComponent(APP_WEB_URL);
+  var t=encodeURIComponent(shareAppText()), u=encodeURIComponent(APP_DOWNLOAD_URL);
   openModal('<h3 style="margin:0 0 4px">مشاركة التطبيق</h3>'
   +'<p class="small">شارك خدمات المنيا — Minya Service مع أصحابك، ورابط التحميل دايماً بيجيب أحدث نسخة.</p>'
   +'<div class="row-btns" style="flex-wrap:wrap">'
@@ -1473,7 +1472,7 @@ function openShareSheet(){
   +'<a class="btn btn-line grow" target="_blank" rel="noopener noreferrer" href="https://t.me/share/url?url='+u+'&text='+t+'"><i class="fa-brands fa-telegram"></i> تيليجرام</a>'
   +'<a class="btn btn-line grow" target="_blank" rel="noopener noreferrer" href="https://twitter.com/intent/tweet?text='+t+'"><i class="fa-brands fa-x-twitter"></i> X</a>'
   +'<button class="btn btn-line grow" onclick="copyShareLink()"><i class="fa-solid fa-link"></i> نسخ الرابط</button>'
-  +'<a class="btn btn-amber grow" href="'+APP_DOWNLOAD_URL+'" download><i class="fa-solid fa-download"></i> تحميل التطبيق</a>'
+  +'<a class="btn btn-amber grow" href="'+APP_DOWNLOAD_URL+'"><i class="fa-solid fa-download"></i> تحميل التطبيق</a>'
   +'</div>');
 }
 /* شاشة التعريف */
@@ -3586,7 +3585,7 @@ function suServiceOptionsHtml(){
 function memberAuthPanelHtml(){
   var s=memberSession();
   if(s){ S.memberAuthEmail=(s.user&&s.user.email)||S.memberAuthEmail;
-    return '<div class="panel-card" style="border-color:var(--green)"><b><i class="fa-solid fa-circle-check" style="color:var(--green)"></i> حسابي</b><p class="small">مسجّل دخولك بـ: <span class="mono" dir="ltr">'+esc(S.memberAuthEmail||'')+'</span> — إعلاناتك وطلباتك وإشعاراتك مربوطة بالحساب ده.</p></div>';
+    return '';
   }
   var emailVal=authVals.email || S.memberAuthEmail || '';
   if(authMode==='login'){
@@ -3708,14 +3707,14 @@ function renderAccount(){
   if(acctSub==='invite'){
     $('view-account').innerHTML= back
     +'<section class="blk"><div class="sec-head"><h2>مشاركة التطبيق</h2></div><div class="panel-card">'
-    +'<p class="small" style="margin-top:0">شارك خدمات المنيا — Minya Service مع أصحابك. رابط التحميل المباشر دايماً بيجيب أحدث نسخة من التطبيق.</p>'
+    +'<p class="small" style="margin-top:0">شارك خدمات المنيا — Minya Service مع أصحابك. رابط صفحة التحميل دايماً بيجيب أحدث نسخة من التطبيق.</p>'
     +'<div class="row-btns" style="flex-wrap:wrap">'
     +'<button class="btn btn-amber grow" onclick="shareApp()"><i class="fa-solid fa-share-nodes"></i> مشاركة التطبيق</button>'
-    +'<a class="btn btn-dark grow" href="'+APP_DOWNLOAD_URL+'" download><i class="fa-solid fa-download"></i> تحميل التطبيق</a>'
+    +'<a class="btn btn-dark grow" href="'+APP_DOWNLOAD_URL+'"><i class="fa-solid fa-download"></i> تحميل التطبيق</a>'
     +'</div><div class="row-btns" style="flex-wrap:wrap">'
     +'<a class="btn btn-wa grow" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent(shareAppText())+'"><i class="fa-brands fa-whatsapp"></i> واتساب</a>'
-    +'<a class="btn btn-line grow" target="_blank" rel="noopener noreferrer" href="https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(APP_WEB_URL)+'&quote='+encodeURIComponent(shareAppText())+'"><i class="fa-brands fa-facebook"></i> فيسبوك</a>'
-    +'<a class="btn btn-line grow" target="_blank" rel="noopener noreferrer" href="https://t.me/share/url?url='+encodeURIComponent(APP_WEB_URL)+'&text='+encodeURIComponent(shareAppText())+'"><i class="fa-brands fa-telegram"></i> تيليجرام</a>'
+    +'<a class="btn btn-line grow" target="_blank" rel="noopener noreferrer" href="https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(APP_DOWNLOAD_URL)+'&quote='+encodeURIComponent(shareAppText())+'"><i class="fa-brands fa-facebook"></i> فيسبوك</a>'
+    +'<a class="btn btn-line grow" target="_blank" rel="noopener noreferrer" href="https://t.me/share/url?url='+encodeURIComponent(APP_DOWNLOAD_URL)+'&text='+encodeURIComponent(shareAppText())+'"><i class="fa-brands fa-telegram"></i> تيليجرام</a>'
     +'<a class="btn btn-line grow" target="_blank" rel="noopener noreferrer" href="https://twitter.com/intent/tweet?text='+encodeURIComponent(shareAppText())+'"><i class="fa-brands fa-x-twitter"></i> X</a>'
     +'<button class="btn btn-line grow" onclick="copyShareLink()"><i class="fa-solid fa-link"></i> نسخ الرابط</button>'
     +'</div><div class="row-btns" style="flex-wrap:wrap">'
@@ -4584,7 +4583,7 @@ function contactBtnsFor(u, waText){
 }
 function inviteCode(){ return String(S.user||'').toUpperCase()+'2026'; }
 function inviteText(){
-  return 'حمّل تطبيق خدمات المنيا — Minya Service: كل خدمات المحافظة في مكان واحد، إعلانات وطلبات بعروض أسعار ومقدمي خدمة. كود دعوتي: '+inviteCode()+'\nافتح التطبيق: '+APP_WEB_URL+'\nحمّل التطبيق مباشرة (أحدث نسخة دائماً): '+APP_DOWNLOAD_URL;
+  return 'حمّل تطبيق خدمات المنيا — Minya Service: كل خدمات المحافظة في مكان واحد، إعلانات وطلبات بعروض أسعار ومقدمي خدمة. كود دعوتي: '+inviteCode()+'\nحمّل التطبيق من هنا (أحدث نسخة دائماً): '+APP_DOWNLOAD_URL;
 }
 /* homeAdLinkNorm: يقبل رابط https:// أو tel:… أو رقم هاتف خام (010… / +20…)
    فيحوّله لـ tel:+20… — ويرجع null لو القيمة غير صالحة (فتظهر رسالة خطأ بدل الحفظ). */
@@ -10006,9 +10005,60 @@ img.appImgIn{opacity:1}
 </script>
 <!-- Ticker sticky fix 2026-12-14: bar stays fixed under phone status bar while scrolling; content/control unchanged -->
 <style id="tickerStickyCss">
-#tickerBar{position:sticky;top:0;z-index:65;min-height:44px;padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 10px;border-bottom:2px solid rgba(252,211,77,.55);box-shadow:0 3px 12px rgba(0,0,0,.28)}
-#tickerTrack{font-size:13.5px;line-height:1.6}
-header.site{top:var(--ticker-h,0px)}
+/* Responsive top stack: ticker + header fit phones (notch/status bar),
+   tablets and desktop. Ticker content/admin control unchanged. */
+:root{--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);--safe-left:env(safe-area-inset-left,0px);--safe-right:env(safe-area-inset-right,0px);--ticker-h:0px;--header-h:0px;--top-stack-h:0px}
+html{scroll-padding-top:calc(var(--top-stack-h) + 10px)}
+#tickerBar{position:sticky;top:0;z-index:65;box-sizing:border-box;width:100%;min-height:44px;padding:calc(var(--safe-top) + 10px) calc(14px + var(--safe-right)) 10px calc(14px + var(--safe-left));border-bottom:2px solid rgba(252,211,77,.55);box-shadow:0 3px 12px rgba(0,0,0,.28)}
+#tickerTrack{box-sizing:border-box;width:100%;max-width:1060px;margin:0 auto;font-size:13.5px;line-height:1.6}
+header.site{top:var(--ticker-h,0px);box-sizing:border-box;width:100%}
+header.site .hd-in{box-sizing:border-box;width:100%;max-width:1060px;margin:0 auto}
+header.site .searchbox{min-width:0}
+#bottomNav{box-sizing:border-box;padding-bottom:var(--safe-bottom);padding-right:var(--safe-right);padding-left:var(--safe-left)}
+body{padding-bottom:calc(92px + var(--safe-bottom))}
+/* Phones: guarantee clearance below signal/battery icons even when the
+   WebView/PWA reports safe-area-inset-top as 0 (edge-to-edge). The dark
+   band above the text reads as an extension of the status bar. */
+@media (max-width:767px) and (pointer:coarse){
+  #tickerBar{padding-top:calc(max(var(--safe-top),28px) + 8px)}
+}
+@media (display-mode:standalone),(display-mode:fullscreen){
+  #tickerBar{padding-top:calc(max(var(--safe-top),28px) + 8px)}
+}
+/* Small phones */
+@media (max-width:360px){
+  #tickerBar{min-height:42px;padding-right:calc(10px + var(--safe-right));padding-left:calc(10px + var(--safe-left));padding-bottom:8px}
+  #tickerTrack{font-size:12.5px;line-height:1.55}
+  header.site .hd-in{padding:8px 10px;gap:7px}
+  header.site .logo small{display:none}
+  header.site .searchbox{min-height:42px}
+}
+/* Regular phones */
+@media (min-width:361px) and (max-width:767px){
+  #tickerTrack{font-size:13.5px}
+  header.site .hd-in{padding:10px 14px}
+}
+/* Tablets */
+@media (min-width:768px) and (max-width:1023px){
+  #tickerBar{padding:calc(var(--safe-top) + 11px) 20px 11px}
+  #tickerTrack{font-size:14px}
+  header.site .hd-in{padding:12px 20px;gap:14px}
+  #bottomNav{padding-right:max(12vw,var(--safe-right));padding-left:max(12vw,var(--safe-left))}
+}
+/* Desktop: centred 1060px column, bar background full width on purpose */
+@media (min-width:1024px){
+  #tickerBar{padding:10px 24px}
+  #tickerTrack{font-size:14.5px;text-align:center}
+  header.site .hd-in{padding:12px 24px;gap:16px}
+  #bottomNav{padding-right:calc((100% - 720px)/2);padding-left:calc((100% - 720px)/2)}
+  body{padding-bottom:calc(96px + var(--safe-bottom))}
+}
+/* Landscape phones: keep the stack compact */
+@media (max-height:500px) and (orientation:landscape){
+  #tickerBar{min-height:38px;padding-top:calc(max(var(--safe-top),10px) + 6px);padding-bottom:6px}
+  #tickerTrack{font-size:12.5px;line-height:1.45}
+  header.site .hd-in{padding-top:6px;padding-bottom:6px}
+}
 </style>
 <script>
 (function(){
@@ -10016,12 +10066,17 @@ header.site{top:var(--ticker-h,0px)}
   if(!bar)return;
   function syncTickerH(){
     var h=(getComputedStyle(bar).display==='none')?0:bar.offsetHeight;
+    var hd=document.querySelector('header.site');
+    var hh=hd?hd.offsetHeight:0;
     document.documentElement.style.setProperty('--ticker-h',h+'px');
+    document.documentElement.style.setProperty('--header-h',hh+'px');
+    document.documentElement.style.setProperty('--top-stack-h',(h+hh)+'px');
   }
   syncTickerH();
   if(window.ResizeObserver)new ResizeObserver(syncTickerH).observe(bar);
   if(window.MutationObserver)new MutationObserver(syncTickerH).observe(bar,{attributes:true,attributeFilter:['style','class']});
   addEventListener('resize',syncTickerH);
+  if(window.visualViewport)visualViewport.addEventListener('resize',syncTickerH);
   addEventListener('orientationchange',function(){setTimeout(syncTickerH,250);});
   document.addEventListener('DOMContentLoaded',syncTickerH);
   addEventListener('load',syncTickerH);
