@@ -10524,11 +10524,11 @@ function injectMapBtn(viewId,o,label){
   var meta=v.querySelector('.meta'); if(meta&&meta.parentNode) meta.parentNode.insertBefore(d,meta.nextSibling); else v.appendChild(d);
 }
 var _openAdExact=openAd;
-openAd=function(id,keep){ _openAdExact(id,keep); var a=adOf(id); if(a) injectMapBtn('view-ad',(a.exactLoc?a:userOf(a.userId)),'موقع صاحب الإعلان على خرائط جوجل'); };
+openAd=function(id,keep){ _openAdExact(id,keep); var a=adOf(id); if(a) injectMapBtn('view-ad',(a.exactLoc?a:userOf(a.userId)),'الموقع على خرائط جوجل'); };
 var _openReqExact=openRequest;
-openRequest=function(id){ _openReqExact(id); var r=reqOf(id); if(r) injectMapBtn('view-request',(r.exactLoc?r:userOf(r.userId)),'موقع صاحب الطلب على خرائط جوجل'); };
+openRequest=function(id){ _openReqExact(id); var r=reqOf(id); if(r) injectMapBtn('view-request',(r.exactLoc?r:userOf(r.userId)),'الموقع على خرائط جوجل'); };
 var _openProvExact=openProvider;
-openProvider=function(uid){ _openProvExact(uid); injectMapBtn('view-provider',userOf(uid),'موقع مقدم الخدمة على خرائط جوجل'); };
+openProvider=function(uid){ _openProvExact(uid); injectMapBtn('view-provider',userOf(uid),'الموقع على خرائط جوجل'); };
 /* مفاتيح الموافقة في النماذج */
 var _renderPublishExact=renderPublishPage;
 renderPublishPage=function(){
@@ -10660,5 +10660,114 @@ function saveManualExactLoc(){
   closeModal(); toast('تم حفظ موقعك الدقيق على الخريطة ✓'); renderAccount();
 }
 </script>
+
+<style id="firstPermsCss">
+/* First-open permissions 2026-12-15: word size fits button size */
+.perm-sheet{text-align:right}
+.perm-ic{width:58px;height:58px;border-radius:18px;background:var(--brand-soft,#e6f4ec);color:var(--brand,#005734);display:flex;align-items:center;justify-content:center;font-size:26px;margin:2px 0 10px}
+.perm-sheet h3{margin:0 0 6px;font-size:20px;line-height:1.35}
+.perm-sheet p{margin:0;font-size:14.5px;line-height:1.75;color:var(--ink2,#444)}
+.perm-step{font-size:12.5px;font-weight:800;color:var(--brand,#005734);margin-bottom:8px}
+.perm-status{min-height:24px;margin-top:10px;font-size:13.5px;font-weight:700;color:var(--ink2,#444)}
+.perm-btns{display:grid;gap:9px;margin-top:14px}
+.perm-btns .btn{width:100%;min-height:52px;height:52px;padding:10px 14px;font-size:15px;line-height:1.25;border-radius:13px;white-space:normal}
+.perm-btns .btn-ghost{min-height:46px;height:46px;font-size:14px}
+</style>
+<script>
+/* ===== أذونات أول فتح (زي التطبيقات الكبيرة) — مرة واحدة بس =====
+   1) إشعارات: اختيارية، فيها تخطي. 2) موقع دقيق: بيتلقط ويتحفظ
+   للزائر محلياً وللعضو على حسابه، ولسه إجباري عند التسجيل زي ما هو.
+   الاختيار بيتحفظ في minyaPermsV1 فمفيش إزعاج كل فتح. */
+(function(){
+  var KEY='minyaPermsV1', state={done:false,notif:'',loc:''};
+  try{ var raw=localStorage.getItem(KEY); if(raw){ var j=JSON.parse(raw); if(j) state=j; } }catch(e){}
+  if(state.done) return;
+  function save(){ try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){} }
+  function status(t){ var el=document.getElementById('permStatus'); if(el) el.textContent=t||''; }
+  function finish(msg){
+    state.done=true; state.at=Date.now(); save(); closeModal();
+    if(msg) toast(msg);
+  }
+  window.permSkipNotif=function(){ state.notif='skipped'; save(); showLoc(); };
+  window.permAllowNotif=function(){
+    if(!('Notification' in window)){ state.notif='unsupported'; save(); showLoc(); return; }
+    if(Notification.permission==='granted'){ state.notif='granted'; save(); showLoc(); return; }
+    if(Notification.permission==='denied'){ state.notif='denied'; save(); showLoc(); return; }
+    status('استنى لحظة… هيظهر لك طلب الإذن من الجهاز');
+    try{
+      var p=Notification.requestPermission(function(r){ state.notif=r||Notification.permission; save(); showLoc(); });
+      if(p && p.then) p.then(function(r){ state.notif=r||Notification.permission; save(); showLoc(); }).catch(function(){ state.notif='denied'; save(); showLoc(); });
+    }catch(e){ state.notif='unsupported'; save(); showLoc(); }
+  };
+  window.permAllowLoc=function(){
+    status('بنحدد موقعك دلوقتي… اسمح بالموقع لو الجهاز سألك');
+    captureExact(function(ok,lat,lng){
+      if(!ok){
+        state.loc='denied'; save();
+        status('ما قدرناش نحدد موقعك. الموقع مطلوب عند إنشاء الحساب — تقدر تحاول تاني أو تكمل دلوقتي.');
+        var b=document.getElementById('permLocLater'); if(b) b.style.display='';
+        return;
+      }
+      state.loc='granted'; save();
+      window._exactSignupCoords={lat:lat,lng:lng};
+      try{
+        if(S.user && S.user!=='guest'){
+          var me=userOf(S.user);
+          if(me && me.id){ me.lat=lat; me.lng=lng; me.exactLoc=true; var nc=nearestCenter(lat,lng); if(nc) me.center=nc; persistStateNow(); if(typeof sbSyncProfile==='function') sbSyncProfile(me); }
+        }
+      }catch(e){}
+      finish('تم تحديد موقعك الدقيق ✓ أهلاً بيك في خدمات المنيا');
+    });
+  };
+  window.permLocLater=function(){ if(!state.loc) state.loc='later'; finish('تقدر تحدد موقعك بعدين — وهو مطلوب عند إنشاء الحساب'); };
+  function showLoc(){
+    openModal('<div class="perm-sheet"><div class="perm-step">الخطوة 2 من 2</div>'
+      +'<div class="perm-ic"><i class="fa-solid fa-location-dot"></i></div>'
+      +'<h3>اسمح بتحديد موقعك</h3>'
+      +'<p>عشان نوريك أقرب الخدمات ليك، والناس توصلك بالضبط على خرائط جوجل — خصوصاً في القرى وحالات الطوارئ. موقعك الدقيق بيظهر على الخريطة لما تنشر إعلان أو طلب.</p>'
+      +'<div class="perm-status" id="permStatus"></div>'
+      +'<div class="perm-btns"><button type="button" class="btn btn-green" onclick="permAllowLoc()"><i class="fa-solid fa-location-crosshairs"></i> السماح بتحديد موقعي</button>'
+      +'<button type="button" class="btn btn-ghost" id="permLocLater" onclick="permLocLater()">إكمال الآن — أحدده عند التسجيل</button></div></div>');
+  }
+  function showNotif(){
+    /* امنع نافذة الموقع القديمة للأعضاء من الظهور فوق دي في نفس الجلسة */
+    try{ sessionStorage.setItem('exactLocPrompted','1'); }catch(e){}
+    state.done=true; state.at=Date.now(); save(); /* مرة واحدة حتى لو قفلها */
+    var note=('Notification' in window && Notification.permission==='denied')
+      ? '<p style="margin-top:8px">الإشعارات مقفولة من إعدادات الجهاز — تقدر تفتحها بعدين من إعدادات التطبيق.</p>' : '';
+    openModal('<div class="perm-sheet"><div class="perm-step">الخطوة 1 من 2</div>'
+      +'<div class="perm-ic"><i class="fa-solid fa-bell"></i></div>'
+      +'<h3>فعّل الإشعارات</h3>'
+      +'<p>عشان يوصلك تنبيه أول ما تجيلك رسالة جديدة أو عرض سعر على طلبك أو رد على إعلانك، حتى لو التطبيق مقفول.</p>'+note
+      +'<div class="perm-status" id="permStatus"></div>'
+      +'<div class="perm-btns"><button type="button" class="btn btn-green" onclick="permAllowNotif()"><i class="fa-solid fa-bell"></i> السماح بالإشعارات</button>'
+      +'<button type="button" class="btn btn-ghost" onclick="permSkipNotif()">تخطي الإشعارات</button></div></div>');
+  }
+  /* استنى شاشة الترحيب/السبلاش تخلص، وما تفتحش فوق أي نافذة تانية */
+  var tries=0;
+  (function wait(){
+    tries++;
+    var root=document.getElementById('modalRoot');
+    var toastEl=document.getElementById('toast'); var busy=(root && root.innerHTML.trim()!=='') || (toastEl && toastEl.classList.contains('on'));
+    if(!busy && tries>2){ showNotif(); return; }
+    if(tries<240) setTimeout(wait,500);
+  })();
+})();
+</script>
+
+<style id="calmDesignCss">
+/* Calm coordinated design pass 2026-12-15: new elements, no crowding */
+.exact-map-btn{margin:10px 0 4px}
+.exact-map-btn .row-btns{margin:0}
+.exact-map-btn a.btn{min-height:48px;height:48px;padding:10px 14px;font-size:14px;line-height:1.2;white-space:nowrap;border-radius:12px;box-shadow:none}
+.offer-cta{margin:12px 0}
+.offer-cta .btn{min-height:52px;height:52px;font-size:15px;line-height:1.2;border-radius:13px;box-shadow:none}
+.perm-ic{background:#e7f3ec;color:#005734}
+.perm-step{color:#6b7280;letter-spacing:.02em}
+.share-grid{gap:10px}
+.share-grid .btn{box-shadow:none}
+button[onclick*="requestPhoneVerify"],button[onclick*="sendVerifyWhats"]{width:100%;min-height:48px;height:48px;font-size:14.5px;line-height:1.2;border-radius:12px;margin-top:4px}
+.nav-dot,#chatDot{min-width:18px;height:18px;padding:0 5px;font-size:11px;line-height:18px}
+</style>
 </body>
 </html>
