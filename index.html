@@ -2729,7 +2729,7 @@ function sbPushAd(a){ var p={title:a.title,category:a.cat,sub_category:a.sub,cen
      ده سبب عطل NULLs) المسار البديل القديم كان بيدخل صف جديد من غيرهم؛ دلوقتي
      البديل هو sbRescuePush: تحديث لنفس الصف أو سكوت، وعمره ما يدخل صف مكرر. */
   var wp={}; for(var k in p) wp[k]=p[k]; wp.local_ad_id=a.id;
-  if(a.lat!=null && a.lng!=null && isFinite(a.lat) && isFinite(a.lng)){ wp.lat=Number(a.lat); wp.lng=Number(a.lng); }
+  if(a.lat!=null && a.lng!=null && isFinite(a.lat) && isFinite(a.lng)){ wp.lat=Number(a.lat); wp.lng=Number(a.lng); } wp.exact_loc=!!a.exactLoc;
   var pMid={}; for(var k in p) pMid[k]=p[k]; if(a.lat!=null && a.lng!=null && isFinite(a.lat) && isFinite(a.lng)){ pMid.lat=Number(a.lat); pMid.lng=Number(a.lng); }
   if(a._sbId) return sbPatchById('ads', a._sbId, wp).then(function(r){ if(r!==null) a._sbPushed=true; return r; });
   return sbPush('ads',wp,'local_ad_id').then(function(r){ if(r!==null){ a._sbPushed=true; return r; } if(!sbEnabled()) return r; return sbRescuePush('ads', wp, pMid, a, sbTitleFilter(a.title, a.center, a.userId), function(rows){ return sbTitlePick(rows, a.userId); }, null, sbIsUuid(a.userId)); }); }
@@ -2738,7 +2738,7 @@ function sbPushRequest(r){ var p={title:r.title,category:r.cat,center:r.center,b
      كـ upsert، وإعادة المحاولة بالحمولة الأساسية كانت بتدخل طلب مكرر بـ NULLs —
      دلوقتي sbRescuePush: تحديث لنفس الصف (PATCH) أو سكوت، وعمره ما يدخل صف مكرر. */
   var wp={}; for(var k in p) wp[k]=p[k]; wp.local_request_id=r.id;
-  if(r.lat!=null && r.lng!=null && isFinite(r.lat) && isFinite(r.lng)){ wp.lat=Number(r.lat); wp.lng=Number(r.lng); }
+  if(r.lat!=null && r.lng!=null && isFinite(r.lat) && isFinite(r.lng)){ wp.lat=Number(r.lat); wp.lng=Number(r.lng); } wp.exact_loc=!!r.exactLoc;
   var pMid={}; for(var k in p) pMid[k]=p[k]; if(r.lat!=null && r.lng!=null && isFinite(r.lat) && isFinite(r.lng)){ pMid.lat=Number(r.lat); pMid.lng=Number(r.lng); }
   if(r._sbId) return sbPatchById('requests', r._sbId, wp).then(function(r2){ if(r2!==null) r._sbPushed=true; return r2; });
   return sbPush('requests',wp,'local_request_id').then(function(res){ if(res!==null){ r._sbPushed=true; return res; } if(!sbEnabled()) return res; return sbRescuePush('requests', wp, pMid, r, sbTitleFilter(r.title, r.center, r.userId), function(rows){ return sbTitlePick(rows, r.userId); }, null, sbIsUuid(r.userId)); }); }
@@ -8424,7 +8424,7 @@ function sbMapAd(r){
     featured:!!r.featured,featuredExpiresAt:r.featured_expires_at?Date.parse(r.featured_expires_at):null,
     status:r.status||'approved',views:Number(r.views||0),date:r.created_at?String(r.created_at).slice(0,10):'الآن',
     rating:rating,ratingCount:rc,dist:ex?(ex.dist||5):5,
-    lat:r.lat!=null?Number(r.lat):null,lng:r.lng!=null?Number(r.lng):null,
+    lat:r.lat!=null?Number(r.lat):null,lng:r.lng!=null?Number(r.lng):null,exactLoc:!!r.exact_loc,
     createdAt:r.created_at?Date.parse(r.created_at):Date.now(),
     expiresAt:r.expires_at?Date.parse(r.expires_at):null,favCount:ex?(ex.favCount||0):0};
 }
@@ -8434,7 +8434,7 @@ function sbMapReq(r){
     status:r.status||'new',featured:!!r.featured,featuredExpiresAt:r.featured_expires_at?Date.parse(r.featured_expires_at):null,
     broadcasted:!!r.broadcasted_at,broadcastAt:r.broadcasted_at?Date.parse(r.broadcasted_at):null,
     date:r.created_at?String(r.created_at).slice(0,10):'الآن',offers:[],chat:[],
-    lat:r.lat!=null?Number(r.lat):null,lng:r.lng!=null?Number(r.lng):null};
+    lat:r.lat!=null?Number(r.lat):null,lng:r.lng!=null?Number(r.lng):null,exactLoc:!!r.exact_loc};
 }
 function sbPullReviews(){
   if(!sbEnabled()) return Promise.resolve(null);
@@ -8478,6 +8478,7 @@ function sbMergeProfileRow(r,full){
     if(r.avatar_url) u.avatar=r.avatar_url;
     u.verified=!!r.verified; if(r.verify_status!==undefined){u.verifyStatus=r.verify_status||'';u.verifyCode=r.verify_code||'';} u.gold=goldLive; u.goldExpiresAt=r.gold_expires_at?Date.parse(r.gold_expires_at):null;
     if(full) u.banned=!!r.banned;
+    if(r.exact_loc!==undefined){ u.exactLoc=!!r.exact_loc; if(r.exact_loc&&r.lat!=null&&r.lng!=null){ u.lat=Number(r.lat); u.lng=Number(r.lng); } }
     return 1;
   }
   if(r.id){
@@ -8485,16 +8486,16 @@ function sbMergeProfileRow(r,full){
       whatsapp:r.whatsapp||'',whats:r.whatsapp||'',center:r.center||'المنيا',category:r.category||'',cat:r.category||'',
       about:r.about||'',avatar:r.avatar_url||'',verified:!!r.verified,gold:goldLive,
       goldExpiresAt:r.gold_expires_at?Date.parse(r.gold_expires_at):null,banned:full?!!r.banned:false,
-      online:false,joined:r.created_at?String(r.created_at).slice(0,4):'',done:0,follows:0,email:''});
+      online:false,joined:r.created_at?String(r.created_at).slice(0,4):'',done:0,follows:0,email:'',exactLoc:!!r.exact_loc,lat:(r.exact_loc&&r.lat!=null)?Number(r.lat):null,lng:(r.exact_loc&&r.lng!=null)?Number(r.lng):null});
     return 1;
   }
   return 0;
 }
 function sbPullProfiles(){
   if(!sbEnabled()) return Promise.resolve(null);
-  var pub=sbReq('public_profiles','GET',null,'select=id,local_user_id,name,role,center,category,about,avatar_url,verified,gold,gold_expires_at,created_at,phone,whatsapp&limit=200','public')
+  var pub=sbReq('public_profiles','GET',null,'select=id,local_user_id,name,role,center,category,about,avatar_url,verified,gold,gold_expires_at,created_at,phone,whatsapp,exact_loc,lat,lng&limit=200','public')
     .then(function(rows){ var n=0; if(Array.isArray(rows)) rows.forEach(function(r){ n+=sbMergeProfileRow(r,false); }); return n; }).catch(function(){ return 0; });
-  var full=S.adminAuthed?sbReq('profiles','GET',null,'select=id,local_user_id,name,role,phone,whatsapp,center,category,about,avatar_url,verified,gold,gold_expires_at,banned,verify_status,verify_code,verify_requested_at,created_at&limit=200','admin')
+  var full=S.adminAuthed?sbReq('profiles','GET',null,'select=id,local_user_id,name,role,phone,whatsapp,center,category,about,avatar_url,verified,gold,gold_expires_at,banned,verify_status,verify_code,verify_requested_at,created_at,exact_loc,lat,lng&limit=200','admin')
     .then(function(rows){ var n=0; if(Array.isArray(rows)) rows.forEach(function(r){ n+=sbMergeProfileRow(r,true); }); return n; }).catch(function(){ return 0; }):Promise.resolve(0);
   return Promise.all([pub,full]).then(function(res){ var n=res[0]+res[1]; if(n) try{persistStateNow();}catch(e){} return n; });
 }
@@ -8627,9 +8628,9 @@ function sbSyncNow(silent){
   if(hasMember){ try{sbPullFavs();}catch(e){} try{sbPullSearches();}catch(e){} try{sbPullPaidOrders();}catch(e){} }
   try{ sbPullLocalAds(); }catch(e){}
   if(S.adminAuthed){ try{sbLoadStaff();}catch(e){} try{sbPullAdminLog();}catch(e){} }
-  var adsQ=sbReq('ads','GET',null,'select=id,local_ad_id,user_id,title,category,sub_category,center,price,price_note,description,image_url,featured,featured_expires_at,status,views,expires_at,lat,lng,created_at&order=created_at.desc&limit=100',contentCtx)
+  var adsQ=sbReq('ads','GET',null,'select=id,local_ad_id,user_id,title,category,sub_category,center,price,price_note,description,image_url,featured,featured_expires_at,status,views,expires_at,lat,lng,exact_loc,created_at&order=created_at.desc&limit=100',contentCtx)
     .catch(function(e){ syncErrs.push('ads: '+e.message); return null; });
-  var reqsQ=sbReq('requests','GET',null,'select=id,local_request_id,user_id,title,category,center,budget,description,status,featured,featured_expires_at,broadcasted_at,lat,lng,created_at&order=created_at.desc&limit=100',contentCtx)
+  var reqsQ=sbReq('requests','GET',null,'select=id,local_request_id,user_id,title,category,center,budget,description,status,featured,featured_expires_at,broadcasted_at,lat,lng,exact_loc,created_at&order=created_at.desc&limit=100',contentCtx)
     .catch(function(e){ syncErrs.push('requests: '+e.message); return null; });
   var offersQ=hasMember||S.adminAuthed?sbReq('offers','GET',null,'select=id,local_offer_id,local_request_id,request_id,user_id,local_user_id,price,duration,message,status,created_at&order=created_at.asc&limit=200',S.adminAuthed?'admin':'member').catch(function(){ return null; }):Promise.resolve(null);
   var msgsQ=hasMember?sbReq('messages','GET',null,'select=id,request_id,local_request_id,local_convo_id,local_ad_id,local_sender_id,local_peer_id,sender_id,peer_user_id,body,created_at&order=created_at.asc&limit=200','member').catch(function(){ return null; }):Promise.resolve(null);
@@ -9420,7 +9421,7 @@ function sbSyncProfile(u){
   return sbRpc('ensure_my_profile',{},'member').catch(function(){ return null; }).then(function(){
     var authId=sbCanonUid();
     var role=(u.role==='provider'||u.role==='client')?u.role:'client';
-    var row={name:u.name,role:role,phone:u.phone||null,whatsapp:u.whats||u.whatsapp||null,center:u.center||null,category:u.cat||u.category||null,about:u.about||null,local_user_id:authId||u.id};
+    var row={name:u.name,role:role,phone:u.phone||null,whatsapp:u.whats||u.whatsapp||null,center:u.center||null,category:u.cat||u.category||null,about:u.about||null,local_user_id:authId||u.id,exact_loc:!!u.exactLoc,lat:(u.exactLoc&&u.lat!=null&&isFinite(u.lat))?Number(u.lat):null,lng:(u.exactLoc&&u.lng!=null&&isFinite(u.lng))?Number(u.lng):null};
     var av=''; try{ av=avatarUrl(u)||''; }catch(e){}
     if(av&&/^https:\/\//.test(av)) row.avatar_url=av;
     if(authId){
@@ -10465,6 +10466,199 @@ renderAdmin=function(tab){
     if(box&&html&&box.innerHTML.indexOf('طلبات توثيق الرقم')===-1) box.insertAdjacentHTML('afterbegin',html);
   }
 };
+</script>
+
+<script>
+/* ===== الموقع الدقيق على خرائط جوجل (اختياري بموافقة صريحة) =====
+   الافتراضي مقفول: من غير موافقة يظهر المركز تقريبياً بس. لو صاحب
+   الإعلان/الطلب/الحساب فعّل «مشاركة موقعي الدقيق» بيتحفظ GPS الحالي
+   في lat/lng مع exactLoc، وزر الخريطة يفتح المكان بالضبط والاتجاهات. */
+function exactLocToggleHtml(id,checked){
+  return '<div class="offer" style="background:var(--gold-soft,#fff8e6);border-color:var(--gold,#d9a441)">'
+  +'<input type="checkbox" id="'+id+'" checked style="display:none">'
+  +'<b><i class="fa-solid fa-location-dot"></i> موقعك الدقيق على الخريطة — خطوة أساسية</b><br>'
+  +'<span class="small">بنحدد موقعك تلقائياً من تليفونك أو كمبيوترك، وبيظهر على خرائط جوجل للناس عشان يوصلوا لك بالضبط — خصوصاً أهل القرى والطوارئ. كمّل واسمح بالموقع لما يطلبه الجهاز.</span>'
+  +'<div class="small" id="'+id+'Status" style="margin-top:6px;font-weight:800"></div>'
+  +'<div class="row-btns" style="margin-top:6px"><button type="button" class="btn btn-line grow" onclick="retryExactLoc(\''+id+'\')">تحديد موقعي الآن</button></div>'
+  +'<div style="margin-top:6px"><label class="small">لو الموقع اترفض: الصق إحداثيات مكانك من خرائط جوجل (مثال: 28.5027, 30.7981)</label>'
+  +'<input id="'+id+'Manual" placeholder="28.5027, 30.7981" dir="ltr" style="text-align:left"></div></div>';
+}
+function parseManualCoords(id){
+  var el=document.getElementById(id+'Manual'); if(!el) return null;
+  var m=String(el.value||'').match(/(-?\d+\.\d+)\s*[, ]\s*(-?\d+\.\d+)/);
+  if(!m) return null;
+  var lat=parseFloat(m[1]),lng=parseFloat(m[2]);
+  if(lat<22||lat>32||lng<24||lng>37) return null;
+  return {lat:lat,lng:lng};
+}
+function retryExactLoc(id){
+  var st=document.getElementById(id+'Status'); if(st) st.textContent='جاري تحديد موقعك… اسمح بالموقع لما يظهر الطلب';
+  captureExact(function(ok,lat,lng){
+    if(st) st.textContent=ok?'تم تحديد موقعك الدقيق ✓':'الموقع مطلوب عشان الناس توصلك — اسمح بالموقع من إعدادات الجهاز واضغط «تحديد موقعي الآن»، أو الصق إحداثيات مكانك من خرائط جوجل تحت';
+    if(ok){ window._exactSignupCoords={lat:lat,lng:lng}; window._exactProfileCoords={lat:lat,lng:lng}; }
+  });
+}
+function mapsUrlFor(o){
+  if(!o) return '';
+  var lat=null,lng=null,exact=!!o.exactLoc;
+  if(exact&&o.lat!=null&&o.lng!=null&&isFinite(o.lat)&&isFinite(o.lng)){ lat=Number(o.lat); lng=Number(o.lng); }
+  else { var cp=o.center&&typeof CENTRE_LATLNG!=='undefined'?CENTRE_LATLNG[o.center]:null; if(!cp) return ''; lat=cp[0]; lng=cp[1]; exact=false; }
+  return {url:'https://www.google.com/maps/dir/?api=1&destination='+lat+','+lng, exact:exact, lat:lat, lng:lng};
+}
+function mapBtnHtml(o,label){
+  var m=mapsUrlFor(o); if(!m) return '';
+  return '<div class="row-btns"><a class="btn btn-green grow" style="min-height:48px;font-size:14.5px" target="_blank" rel="noopener noreferrer" href="'+m.url+'"><i class="fa-solid fa-map-location-dot"></i> '+(label||'الموقع على خرائط جوجل')+(m.exact?' — المكان بالضبط':' — موقع المركز (تقريبي)')+'</a></div>';
+}
+function captureExact(cb){
+  if(typeof requestMyLocation!=='function'){ cb(false); return; }
+  requestMyLocation(function(ok,lat,lng){
+    if(ok&&lat!=null&&lng!=null){ saveMyLoc(Number(lat),Number(lng)); cb(true,Number(lat),Number(lng)); }
+    else cb(false);
+  });
+}
+/* حقن زر الخريطة في التفاصيل بعد الرسم */
+function injectMapBtn(viewId,o,label){
+  var v=document.getElementById(viewId); if(!v||v.querySelector('.exact-map-btn')) return;
+  var html=mapBtnHtml(o,label); if(!html) return;
+  var d=document.createElement('div'); d.className='exact-map-btn'; d.innerHTML=html;
+  var meta=v.querySelector('.meta'); if(meta&&meta.parentNode) meta.parentNode.insertBefore(d,meta.nextSibling); else v.appendChild(d);
+}
+var _openAdExact=openAd;
+openAd=function(id,keep){ _openAdExact(id,keep); var a=adOf(id); if(a) injectMapBtn('view-ad',(a.exactLoc?a:userOf(a.userId)),'موقع صاحب الإعلان على خرائط جوجل'); };
+var _openReqExact=openRequest;
+openRequest=function(id){ _openReqExact(id); var r=reqOf(id); if(r) injectMapBtn('view-request',(r.exactLoc?r:userOf(r.userId)),'موقع صاحب الطلب على خرائط جوجل'); };
+var _openProvExact=openProvider;
+openProvider=function(uid){ _openProvExact(uid); injectMapBtn('view-provider',userOf(uid),'موقع مقدم الخدمة على خرائط جوجل'); };
+/* مفاتيح الموافقة في النماذج */
+var _renderPublishExact=renderPublishPage;
+renderPublishPage=function(){
+  _renderPublishExact();
+  var kind=S.publishKind||'ad', me=userOf(S.user);
+  var btn=document.querySelector('#view-publish .btn-amber[onclick^="submit"]');
+  if(btn&&!document.getElementById(kind==='ad'?'naExact':'nrExact')){
+    var d=document.createElement('div'); d.innerHTML=exactLocToggleHtml(kind==='ad'?'naExact':'nrExact',!!(me&&me.exactLoc));
+    btn.parentNode.insertBefore(d.firstChild,btn);
+  }
+};
+var _profileEditorExact=profileEditorHtml;
+profileEditorHtml=function(me){
+  var h=_profileEditorExact(me);
+  return h.replace('<button class="btn btn-green" onclick="saveMyProfile()">',
+    exactLocToggleHtml('peExact',!!me.exactLoc)+'<button class="btn btn-green" onclick="saveMyProfile()">');
+};
+var _memberAuthExact=memberAuthPanelHtml;
+memberAuthPanelHtml=function(){
+  var h=_memberAuthExact();
+  if(authMode==='signup'&&authStep===2&&h.indexOf('suExact')===-1){
+    h=h.replace('<div class="row-btns"><button class="btn btn-green grow" id="memUpBtn"',
+      exactLocToggleHtml('suExact',true)+'<div class="row-btns"><button class="btn btn-green grow" id="memUpBtn"');
+    setTimeout(function(){ if(!window._exactSignupCoords) retryExactLoc('suExact'); },600);
+  }
+  return h;
+};
+/* النشر: لو الموافقة مفعّلة نلتقط GPS الأول وبعدين ننشر بالمكان الدقيق */
+var _submitAdExact=submitAd;
+submitAd=function(){
+  var box=document.getElementById('naExact');
+  var _manAd=parseManualCoords('naExact'); if(_manAd) window._exactAdCoords=_manAd;
+  if(box&&box.checked&&!window._exactAdCoords){
+    toast('جاري تحديد موقعك الدقيق…');
+    captureExact(function(ok,lat,lng){
+      if(!ok){ toast('تعذّر تحديد موقعك الدقيق — اسمح بالموقع أو اقفل المفتاح وانشر بالمركز التقريبي'); return; }
+      window._exactAdCoords={lat:lat,lng:lng}; adCenterManual=true; submitAd();
+    });
+    return;
+  }
+  _submitAdExact();
+  if(window._exactAdCoords&&S.ads[0]){ var a=S.ads[0]; a.lat=window._exactAdCoords.lat; a.lng=window._exactAdCoords.lng; a.exactLoc=true; window._exactAdCoords=null; persistStateNow(); if(typeof sbPushAd==='function') sbPushAd(a); }
+};
+var _submitReqExact=submitRequest;
+submitRequest=function(){
+  var box=document.getElementById('nrExact');
+  var _manReq=parseManualCoords('nrExact'); if(_manReq) window._exactReqCoords=_manReq;
+  if(box&&box.checked&&!window._exactReqCoords){
+    toast('جاري تحديد موقعك الدقيق…');
+    captureExact(function(ok,lat,lng){
+      if(!ok){ toast('تعذّر تحديد موقعك الدقيق — اسمح بالموقع أو اقفل المفتاح وانشر بالمركز التقريبي'); return; }
+      window._exactReqCoords={lat:lat,lng:lng}; reqCenterManual=true; submitRequest();
+    });
+    return;
+  }
+  _submitReqExact();
+  if(window._exactReqCoords&&S.requests[0]){ var r=S.requests[0]; r.lat=window._exactReqCoords.lat; r.lng=window._exactReqCoords.lng; r.exactLoc=true; window._exactReqCoords=null; persistStateNow(); if(typeof sbPushRequest==='function') sbPushRequest(r); }
+};
+/* حفظ الحساب: الموافقة + الالتقاط، والإلغاء يرجّع إحداثيات المركز */
+var _saveProfileExact=saveMyProfile;
+saveMyProfile=function(){
+  var box=document.getElementById('peExact'), me=userOf(S.user);
+  var _manPe=parseManualCoords('peExact'); if(_manPe) window._exactProfileCoords=_manPe;
+  if(box&&box.checked&&me&&!window._exactProfileCoords){
+    toast('جاري تحديد موقعك الدقيق…');
+    captureExact(function(ok,lat,lng){
+      if(!ok){ toast('تعذّر تحديد موقعك الدقيق — اسمح بالموقع أو اقفل المفتاح'); return; }
+      window._exactProfileCoords={lat:lat,lng:lng}; saveMyProfile();
+    });
+    return;
+  }
+  _saveProfileExact();
+  if(me&&box){
+    if(box.checked&&(window._exactProfileCoords||me.exactLoc)){
+      if(window._exactProfileCoords){ me.lat=window._exactProfileCoords.lat; me.lng=window._exactProfileCoords.lng; window._exactProfileCoords=null; }
+      me.exactLoc=true;
+    } else if(!box.checked){ me.exactLoc=false; var cp=CENTRE_LATLNG[me.center]; if(cp){ me.lat=cp[0]; me.lng=cp[1]; } }
+    persistStateNow(); if(typeof sbSyncProfile==='function') sbSyncProfile(me);
+  }
+};
+/* التسجيل: الموافقة تنقل الإحداثيات الدقيقة للحساب الجديد */
+var _memberSignUpExact=memberSignUp;
+memberSignUp=function(){
+  var manual=parseManualCoords('suExact');
+  if(manual){ window._exactSignupCoords=manual; _memberSignUpExact(); return; }
+  if(window._exactSignupCoords){ _memberSignUpExact(); return; }
+  toast('خطوة الموقع أساسية — جاري تحديد موقعك، اسمح بالموقع');
+  captureExact(function(ok,lat,lng){
+    if(ok){ window._exactSignupCoords={lat:lat,lng:lng}; _memberSignUpExact(); }
+    else { var st=document.getElementById('suExactStatus'); if(st) st.textContent='الموقع مطلوب لإنشاء الحساب عشان الناس توصلك بالضبط — اسمح بالموقع واضغط «تحديد موقعي الآن»، أو الصق إحداثيات مكانك من خرائط جوجل'; toast('اسمح بالموقع أو الصق إحداثيات مكانك عشان نكمل التسجيل'); }
+  });
+};
+var _applyAuthExact=applyAuthIdentity;
+applyAuthIdentity=function(email){
+  _applyAuthExact(email);
+  if(window._exactSignupCoords){ var u=userOf(S.user); if(u&&u.id){ u.lat=window._exactSignupCoords.lat; u.lng=window._exactSignupCoords.lng; u.exactLoc=true; persistStateNow(); if(typeof sbSyncProfile==='function') sbSyncProfile(u); } window._exactSignupCoords=null; }
+};
+
+/* أعضاء حاليون: طلب تحديث الموقع الدقيق مرة في الجلسة */
+setTimeout(function(){
+  try{
+    var me=userOf(S.user);
+    if(!me||S.user==='guest'||me.exactLoc||sessionStorage.getItem('exactLocPrompted')) return;
+    sessionStorage.setItem('exactLocPrompted','1');
+    openModal('<h3><i class="fa-solid fa-location-dot"></i> حدّد موقعك الدقيق على الخريطة</h3>'
+    +'<p class="small">عشان العملاء يوصلوا لك بالضبط على خرائط جوجل — خصوصاً أهل القرى والطوارئ — اسمح بتحديد موقعك من تليفونك أو كمبيوترك. موقعك هيظهر على الخريطة للناس.</p>'
+    +'<div class="f-row"><button class="btn btn-green" onclick="allowExactLocNow()">السماح بتحديد موقعي الآن</button>'
+    +'<div><label class="small">أو الصق إحداثيات مكانك من خرائط جوجل</label><input id="promptManual" placeholder="28.5027, 30.7981" dir="ltr" style="text-align:left"></div>'
+    +'<button class="btn btn-line" onclick="saveManualExactLoc()">حفظ الإحداثيات دي</button>'
+    +'<button class="btn btn-ghost" onclick="closeModal()">بعدين</button></div>');
+  }catch(e){}
+},2500);
+function allowExactLocNow(){
+  captureExact(function(ok,lat,lng){
+    if(!ok){ toast('الموقع مطلوب — اسمح بيه من إعدادات الجهاز أو الصق إحداثيات مكانك'); return; }
+    var me=userOf(S.user); me.lat=lat; me.lng=lng; me.exactLoc=true;
+    var nc=nearestCenter(lat,lng); if(nc) me.center=nc;
+    persistStateNow(); if(typeof sbSyncProfile==='function') sbSyncProfile(me);
+    closeModal(); toast('تم حفظ موقعك الدقيق على الخريطة ✓'); renderAccount();
+  });
+}
+function saveManualExactLoc(){
+  var el=document.getElementById('promptManual');
+  var m=el?String(el.value||'').match(/(-?\d+\.\d+)\s*[, ]\s*(-?\d+\.\d+)/):null;
+  if(!m){ toast('الصق إحداثيات صحيحة من خرائط جوجل'); return; }
+  var me=userOf(S.user); me.lat=parseFloat(m[1]); me.lng=parseFloat(m[2]); me.exactLoc=true;
+  var nc=nearestCenter(me.lat,me.lng); if(nc) me.center=nc;
+  persistStateNow(); if(typeof sbSyncProfile==='function') sbSyncProfile(me);
+  closeModal(); toast('تم حفظ موقعك الدقيق على الخريطة ✓'); renderAccount();
+}
 </script>
 </body>
 </html>
