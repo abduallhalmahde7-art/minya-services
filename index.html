@@ -10112,37 +10112,65 @@ body{padding-bottom:calc(92px + var(--safe-bottom))}
 input[type=file]{min-height:44px;padding:8px 10px;font-size:13px}
 </style>
 
-<style id="btnFitCss">
-/* Button size system 2026-12-14: primary 48 / secondary+compact 44 / icon 44 touch, smaller visual. Style only. */
-.btn{min-height:48px;padding:12px 16px;font-size:15px;line-height:1.2;border-radius:12px}
-.btn i{font-size:16px;width:18px;text-align:center;flex:0 0 18px}
-.row-btns{align-items:stretch}
-.row-btns .btn,.fixed-contact .btn{min-height:44px;height:44px;padding:8px 10px;font-size:13.5px;border-radius:11px;flex:1 1 0;min-width:0;white-space:nowrap}
-.row-btns .btn i,.fixed-contact .btn i{font-size:16px}
-.row-btns .btn:not(.grow),.fixed-contact .btn:not(.grow){flex:0 0 44px;padding:8px 0}
-.btn-compact,.mini{min-height:44px;height:44px;padding:8px 12px;font-size:13px;border-radius:10px}
-.chip,.srch-tab,.admin-tabs button{min-height:44px;height:44px;padding:8px 15px;font-size:13px;display:inline-flex;align-items:center}
-.more{min-height:44px;padding:8px 4px}
-.hd-btn{width:44px;height:44px;font-size:16px}
-.fav-btn{width:44px;height:44px;top:3px;inset-inline-end:3px;font-size:15px;background:radial-gradient(circle at center,rgba(255,255,255,.95) 16px,transparent 17px);box-shadow:none;filter:drop-shadow(0 1px 3px rgba(0,0,0,.25));display:flex;align-items:center;justify-content:center;padding:0}
-.fav-btn:active{transform:scale(.9)}
-.sheet .x,.srch-mic,.local-ads .la-arrow{width:44px;height:44px;flex:0 0 44px;font-size:15px;display:inline-flex;align-items:center;justify-content:center;padding:0}
-.sheet .x{background:radial-gradient(circle at center,var(--surface2) 17px,transparent 18px)}
-.local-ads .la-arrow{background:radial-gradient(circle at center,rgba(0,0,0,.45) 17px,transparent 18px)}
-.recent-row .x{min-width:44px;min-height:44px;padding:8px}
-.fchip{min-height:44px;padding:4px 6px 4px 12px}
-.fchip button{min-width:44px;min-height:44px;margin:-8px -6px -8px 0;padding:8px;font-size:14px}
-.star-pick button{width:44px;height:44px;padding:6px;font-size:24px}
-.btn-revive{min-height:48px;padding:12px 18px;font-size:15px;border-radius:12px}
-.btn-revive-sm,.dev-card .dev-btn{min-height:44px;height:44px;padding:8px 14px;font-size:13.5px}
-.sugg-row{min-height:48px}
-.acct-row{min-height:56px}
-button[style*="min-height:3"],button[style*="min-height:30"],button[style*="min-height:32"],button[style*="min-height:34"],button[style*="min-height:36"]{min-height:44px!important}
-.local-ads .la-dots{bottom:0;gap:0}
-.local-ads .la-dots button{width:24px;height:44px;background:transparent;position:relative}
-.local-ads .la-dots button::after{content:"";position:absolute;top:50%;right:50%;transform:translate(50%,-50%);width:8px;height:8px;border-radius:99px;background:rgba(255,255,255,.45)}
-.local-ads .la-dots button.on{width:32px;background:transparent}
-.local-ads .la-dots button.on::after{width:20px;background:#fbbf24}
+<style id="visualFitCss">
+/* Visual size system 2026-12-14 v2 — verified by screenshots (visual_app_qa).
+   Proportionate: primary 44 / card actions 40 / chips 38 / icon visual 30-40.
+   Replaces btnFitCss which clipped call/WhatsApp text in 2-col cards. */
+.btn{min-height:44px;padding:10px 14px;font-size:14px;line-height:1.25;border-radius:11px;gap:6px}
+.btn i{font-size:15px}
+.row-btns{gap:6px}
+.row-btns .btn{min-height:42px;padding:8px 10px;font-size:13px;border-radius:10px}
+.card .row-btns .btn.grow,.req .row-btns .btn.grow{min-height:40px;height:40px;padding:6px 3px;font-size:12.5px;gap:4px;flex:1 1 0;min-width:0;white-space:nowrap}
+.card .row-btns .btn.grow i{font-size:14px}
+.card .row-btns .btn:not(.grow){flex:0 0 36px;width:36px;height:40px;min-height:40px;padding:6px 0}
+.fixed-contact .btn{min-height:48px;height:48px;padding:10px 8px;font-size:14px;flex:1 1 0;min-width:0;white-space:nowrap}
+.btn-compact,.mini{min-height:38px;height:38px;padding:7px 12px;font-size:13px;border-radius:10px}
+.chip,.srch-tab,.admin-tabs button{min-height:38px;height:38px;padding:7px 14px;font-size:13px;display:inline-flex;align-items:center}
+.more{min-height:38px;padding:6px 4px;font-size:13px}
+.hd-btn{width:40px;height:40px;font-size:16px}
+.fav-btn{width:36px;height:36px;top:6px;inset-inline-end:6px;font-size:14px;background:radial-gradient(circle at center,rgba(255,255,255,.96) 15px,transparent 16px);box-shadow:none;filter:drop-shadow(0 1px 3px rgba(0,0,0,.25));display:flex;align-items:center;justify-content:center;padding:0;border-radius:99px}
+.fav-btn:active{transform:scale(.92)}
+.sheet .x{width:38px;height:38px;flex:0 0 38px;font-size:14px;display:inline-flex;align-items:center;justify-content:center;padding:0;background:radial-gradient(circle at center,var(--surface2) 16px,transparent 17px)}
+.srch-mic{width:42px;height:42px;flex:0 0 42px;font-size:15px;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.local-ads .la-arrow{width:36px;height:36px;flex:0 0 36px;font-size:14px;display:inline-flex;align-items:center;justify-content:center;padding:0;background:radial-gradient(circle at center,rgba(0,0,0,.45) 16px,transparent 17px)}
+.recent-row .x{min-width:38px;min-height:38px;padding:6px}
+.fchip{min-height:38px;padding:3px 5px 3px 11px}
+.fchip button{min-width:34px;min-height:34px;margin:-5px -4px -5px 0;padding:6px;font-size:13px}
+.star-pick button{width:38px;height:38px;padding:4px;font-size:22px}
+.btn-revive{min-height:46px;padding:11px 16px;font-size:14.5px;border-radius:11px}
+.btn-revive-sm,.dev-card .dev-btn{min-height:40px;height:40px;padding:8px 13px;font-size:13px}
+.sugg-row{min-height:46px}
+.acct-row{min-height:52px;padding:10px 12px}
+.avatar{width:48px;height:48px;font-size:18px}
+.avatar.lg{width:68px;height:68px;font-size:26px}
+.cat{padding:12px 6px 10px}
+.cat .ic{width:44px;height:44px;margin-bottom:6px;border-radius:13px;font-size:20px}
+.cat b{font-size:12.5px}
+.cat span{font-size:11px}
+.card .cover{height:118px}
+.card .body{padding:10px 11px 11px;gap:5px}
+.card h3{font-size:14.5px;line-height:1.4}
+.price{font-size:16px}
+.meta{font-size:11.5px;gap:3px 9px}
+.badge{font-size:10.5px;padding:2px 8px;top:8px;inset-inline-start:8px}
+.grid{gap:10px}
+.req{padding:12px}
+.panel-card{padding:14px}
+.home-ad{padding:16px}
+.slot{padding:14px}
+input,select,textarea{min-height:46px;padding:10px 12px;font-size:14.5px;border-radius:11px}
+textarea{min-height:88px}
+input[type=file]{min-height:42px;padding:8px 10px;font-size:13px}
+label{font-size:13px}
+#bottomNav>button{min-height:56px;padding:7px 2px 6px;font-size:11px;gap:2px}
+#bottomNav>button i{font-size:19px}
+#bottomNav .post-mid .circ{width:46px;height:46px;font-size:19px}
+.local-ads .la-dots{bottom:2px;gap:2px}
+.local-ads .la-dots button{width:22px;height:26px;background:transparent;position:relative}
+.local-ads .la-dots button::after{content:"";position:absolute;top:50%;right:50%;transform:translate(50%,-50%);width:7px;height:7px;border-radius:99px;background:rgba(255,255,255,.45)}
+.local-ads .la-dots button.on{width:28px;background:transparent}
+.local-ads .la-dots button.on::after{width:18px;background:#fbbf24}
+@media(min-width:960px){.card .cover{height:140px}.card .row-btns .btn.grow{font-size:13px;padding:6px 8px}}
 </style>
 </body>
 </html>
