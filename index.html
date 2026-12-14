@@ -844,13 +844,13 @@ function adCard(a){
   +((!a.featured && a.ratingCount===0)?'<span class="badge b-new">جديد</span>':'')
   +'</button>'
   +'<button class="fav-btn'+(fav?' on':'')+'" onclick="toggleFav(\''+a.id+'\')" aria-label="مفضلة"><i class="fa-'+(fav?'solid':'regular')+' fa-heart"></i></button>'
-  +'<div class="body"><h3>'+esc(a.title)+'</h3>'
+  +'<div class="body"><h3 onclick="openAd(\''+a.id+'\')" style="cursor:pointer">'+esc(a.title)+'</h3>'
   + starsHtml(a.rating, a.ratingCount)
   +'<div class="meta"><span><i class="fa-solid fa-location-dot"></i> '+a.center+'</span><span><i class="fa-solid fa-layer-group"></i> '+esc(a.sub)+'</span><span><i class="fa-regular fa-clock"></i> '+a.date+'</span></div>'
   +'<div class="spread"><span class="price">'+fmt(a.price)+' جنيه <small>'+esc(a.priceNote)+'</small></span>'+'</div>'
   +'<div class="small"><button onclick="openProvider(\''+u.id+'\')" style="background:none;border:none;color:var(--ink2);font-weight:700;padding:4px 0;font-size:12.5px">'+esc(u.name)+verifiedBadge(u)+'</button></div>'
   +'<div class="row-btns">'+contactBtnsFor(u, 'سلام عليكم، شفت إعلانك «'+a.title+'» على خدمات المنيا وعايز أستفسر.')
-  +'<button class="btn btn-ghost" onclick="openAd(\''+a.id+'\')" aria-label="التفاصيل"><i class="fa-solid fa-arrow-left"></i></button></div>'
+  +'</div>'
   +'</div></article>';
 }
 function sortAds(list){
@@ -1727,7 +1727,7 @@ function sponsorBannerHtml(catId){
   var u=userOf(sp.userId); if(!u || !u.name) return '';
   sponsorCountView(sp);
   var logo=safeImgUrl(u.logo||'');
-  var tel=telHrefFor(u.phone)? '<a class="btn btn-dark grow" href="'+telHrefFor(u.phone)+'" onclick="sponsorCountClickById(\''+esc(sp.id)+'\')"><i class="fa-solid fa-phone"></i> اتصال</a>' : '';
+  var tel=telHrefFor(u.phone)? '<a class="btn btn-call grow" href="'+telHrefFor(u.phone)+'" onclick="sponsorCountClickById(\''+esc(sp.id)+'\')"><i class="fa-solid fa-phone"></i> اتصال</a>' : '';
   var waN=phoneToWhats(u.whats||u.phone);
   var wa=waN? '<a class="btn btn-wa grow" target="_blank" rel="noopener noreferrer" href="https://wa.me/'+waN+'" onclick="sponsorCountClickById(\''+sp.id+'\')"><i class="fa-brands fa-whatsapp"></i> واتساب</a>' : '';
   return '<div class="panel-card" style="border-color:var(--gold); background:var(--gold-soft)">'
@@ -4594,7 +4594,7 @@ function telHrefFor(p){
 }
 function contactBtnsFor(u, waText){
   var tel=telHrefFor(u.phone), wa=waLinkFor(u.whats||u.phone, waText);
-  return (tel? '<a class="btn btn-dark grow" href="'+tel+'"><i class="fa-solid fa-phone"></i> اتصال</a>' : '')
+  return (tel? '<a class="btn btn-call grow" href="'+tel+'"><i class="fa-solid fa-phone"></i> اتصال</a>' : '')
     + (wa? '<a class="btn btn-wa grow" target="_blank" rel="noopener noreferrer" href="'+wa+'"><i class="fa-brands fa-whatsapp"></i> واتساب</a>' : '');
 }
 function inviteCode(){ return String(S.user||'').toUpperCase()+'2026'; }
@@ -10171,6 +10171,37 @@ label{font-size:13px}
 .local-ads .la-dots button.on{width:28px;background:transparent}
 .local-ads .la-dots button.on::after{width:18px;background:#fbbf24}
 @media(min-width:960px){.card .cover{height:140px}.card .row-btns .btn.grow{font-size:13px;padding:6px 8px}}
+</style>
+<style id="contactBtnCss">
+/* Call/WhatsApp redesign 2026-12-14 — Abdullah: buttons still not right.
+   Root cause: 2-col card row held call+WhatsApp+36px arrow in ~154px,
+   so each contact button was 52x40, text edge-to-edge, live icon overflowed.
+   Fix: arrow removed (cover/title open details), buttons split full width. */
+.btn-call{background:var(--surface);border:1.5px solid var(--green);color:var(--green)}
+.btn-wa{background:#128c4a;border:1.5px solid #128c4a;color:#fff}
+.row-btns .btn-call,.row-btns .btn-wa,.fixed-contact .btn-call,.fixed-contact .btn-wa{
+  height:44px;min-height:44px;flex:1 1 0;min-width:0;padding:0 6px;gap:6px;
+  font-size:14px;font-weight:800;line-height:1;border-radius:12px;white-space:nowrap;
+  display:inline-flex;align-items:center;justify-content:center;transition:transform .12s}
+.row-btns .btn-call i,.row-btns .btn-wa i,.fixed-contact .btn-call i,.fixed-contact .btn-wa i{
+  font-size:18px;width:18px;flex:0 0 18px;text-align:center;line-height:1}
+.btn-call:active,.btn-wa:active{transform:scale(.97)}
+.card .body{padding:10px}
+.card .row-btns{gap:8px;padding-top:8px}
+.card .row-btns .btn.grow{height:44px;min-height:44px}
+.card .row-btns .btn-call.grow,.card .row-btns .btn-wa.grow{font-size:14px;padding:0 2px;gap:5px}
+.fixed-contact{gap:8px;padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
+.fixed-contact .btn{height:44px;min-height:44px;font-size:14px;gap:6px;border-radius:12px;flex:1 1 0;min-width:0;padding:0 6px;white-space:nowrap}
+.fixed-contact .btn i{font-size:18px;width:18px;flex:0 0 18px;text-align:center;line-height:1}
+#view-ad .row-btns .btn.grow{height:44px;min-height:44px;font-size:14px;gap:6px;border-radius:12px}
+#view-ad .row-btns .btn.grow i{font-size:18px;width:18px;flex:0 0 18px;text-align:center;line-height:1}
+#view-provider .row-btns{flex-wrap:wrap;gap:8px}
+#view-provider .row-btns .btn.grow{flex:1 1 30%;height:44px;min-height:44px;font-size:14px;gap:6px;border-radius:12px}
+#view-provider .row-btns .btn.grow i{font-size:18px;width:18px;flex:0 0 18px;text-align:center;line-height:1}
+#view-provider .row-btns .btn:not(.grow){flex:0 0 44px;width:44px;height:44px;min-height:44px;padding:0;border-radius:12px}
+#view-request .row-btns{flex-wrap:wrap;gap:8px}
+#view-request .row-btns .btn.grow{flex:1 1 45%;height:44px;min-height:44px}
+@media(prefers-color-scheme:dark){.btn-call{color:#4ade80;border-color:#22c55e}}
 </style>
 </body>
 </html>
