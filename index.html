@@ -10203,5 +10203,25 @@ label{font-size:13px}
 #view-request .row-btns .btn.grow{flex:1 1 45%;height:44px;min-height:44px}
 @media(prefers-color-scheme:dark){.btn-call{color:#4ade80;border-color:#22c55e}}
 </style>
+<style id="contactAlignCss">
+/* Icon+text optical alignment 2026-12-14 — Abdullah: «اتصال»/«واتساب» not
+   aligned on the button. Flex centres the line boxes, but Arabic glyphs
+   (Tajawal, line-height:1) sit low while the FA glyph sits high, so the
+   pair looked split. Fix: lift the whole group with bottom padding,
+   drop the icon back down 2px, icon as centred inline-flex box. */
+.row-btns .btn-call,.row-btns .btn-wa,.fixed-contact .btn,
+#view-provider .row-btns .btn.grow,#view-request .row-btns .btn.grow,
+#view-ad .row-btns .btn.grow{
+  display:inline-flex;align-items:center;justify-content:center;
+  line-height:1;padding-top:0;padding-bottom:3px;gap:6px;text-align:center}
+.row-btns .btn-call i,.row-btns .btn-wa i,.fixed-contact .btn i,
+#view-provider .row-btns .btn.grow i,#view-request .row-btns .btn.grow i,
+#view-ad .row-btns .btn.grow i{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:18px;height:18px;flex:0 0 18px;font-size:17px;line-height:1;
+  transform:translateY(2px)}
+#view-provider .row-btns .btn:not(.grow){padding-bottom:0}
+#view-provider .row-btns .btn:not(.grow) i{transform:none}
+</style>
 </body>
 </html>
