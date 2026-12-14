@@ -10004,5 +10004,29 @@ img.appImgIn{opacity:1}
   theme(); if(mq.addEventListener)mq.addEventListener('change',theme);
 })();
 </script>
+<!-- Ticker sticky fix 2026-12-14: bar stays fixed under phone status bar while scrolling; content/control unchanged -->
+<style id="tickerStickyCss">
+#tickerBar{position:sticky;top:0;z-index:65;min-height:44px;padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 10px;border-bottom:2px solid rgba(252,211,77,.55);box-shadow:0 3px 12px rgba(0,0,0,.28)}
+#tickerTrack{font-size:13.5px;line-height:1.6}
+header.site{top:var(--ticker-h,0px)}
+</style>
+<script>
+(function(){
+  var bar=document.getElementById('tickerBar');
+  if(!bar)return;
+  function syncTickerH(){
+    var h=(getComputedStyle(bar).display==='none')?0:bar.offsetHeight;
+    document.documentElement.style.setProperty('--ticker-h',h+'px');
+  }
+  syncTickerH();
+  if(window.ResizeObserver)new ResizeObserver(syncTickerH).observe(bar);
+  if(window.MutationObserver)new MutationObserver(syncTickerH).observe(bar,{attributes:true,attributeFilter:['style','class']});
+  addEventListener('resize',syncTickerH);
+  addEventListener('orientationchange',function(){setTimeout(syncTickerH,250);});
+  document.addEventListener('DOMContentLoaded',syncTickerH);
+  addEventListener('load',syncTickerH);
+  setTimeout(syncTickerH,500);setTimeout(syncTickerH,2000);
+})();
+</script>
 </body>
 </html>
