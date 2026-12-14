@@ -1436,11 +1436,45 @@ function orderPackage(pid){
   var p=S.packages.filter(function(x){return x.id===pid;})[0]; if(!p) return;
   openPaidOrder('باقة '+p.name+' ('+p.days+' يوم)', p.price);
 }
-/* دعوة ومشاركة */
-function copyInvite(){
-  var txt=inviteText();
-  if(navigator.clipboard) navigator.clipboard.writeText(txt);
-  toast('اتنسخ نص الدعوة — ابعته لأصحابك على واتساب');
+/* دعوة ومشاركة حقيقية: مشاركة نظام الجهاز (navigator.share) وبديل بأزرار
+   واتساب/فيسبوك/تيليجرام/X/نسخ الرابط. رابط التحميل ثابت دائماً ويشير
+   لأحدث نسخة APK لأن ملف minya-services.apk يُستبدل مع كل إصدار. */
+var APP_WEB_URL='https://abduallhalmahde7-art.github.io/minya-services/';
+var APP_DOWNLOAD_URL='https://abduallhalmahde7-art.github.io/minya-services/minya-services.apk';
+function shareAppText(){
+  return 'جرّب تطبيق خدمات المنيا — Minya Service: كل خدمات محافظة المنيا في مكان واحد، إعلانات وطلبات بعروض أسعار ومقدمي خدمة في المراكز التسعة.\nافتح التطبيق: '+APP_WEB_URL+'\nحمّل التطبيق مباشرة (أحدث نسخة دائماً): '+APP_DOWNLOAD_URL;
+}
+function copyTextReal(txt, okMsg){
+  function done(){ toast(okMsg); }
+  function fallback(){
+    var ta=document.createElement('textarea'); ta.value=txt; ta.style.position='fixed'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.select();
+    try{ document.execCommand('copy'); done(); }catch(e){ toast('انسخ الرابط يدوياً: '+APP_WEB_URL); }
+    document.body.removeChild(ta);
+  }
+  if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(done, fallback); }
+  else fallback();
+}
+function copyInvite(){ copyTextReal(inviteText(), 'اتنسخ نص الدعوة — ابعته لأصحابك'); }
+function copyShareLink(){ copyTextReal(shareAppText(), 'اتنسخ رابط التطبيق ورابط التحميل المباشر'); }
+function shareApp(){
+  var data={title:'خدمات المنيا — Minya Service', text:shareAppText(), url:APP_WEB_URL};
+  if(navigator.share){
+    navigator.share(data).catch(function(e){ if(!e || e.name!=='AbortError') openShareSheet(); });
+  } else openShareSheet();
+}
+function openShareSheet(){
+  var t=encodeURIComponent(shareAppText()), u=encodeURIComponent(APP_WEB_URL);
+  openModal('<h3 style="margin:0 0 4px">مشاركة التطبيق</h3>'
+  +'<p class="small">شارك خدمات المنيا — Minya Service مع أصحابك، ورابط التحميل دايماً بيجيب أحدث نسخة.</p>'
+  +'<div class="row-btns" style="flex-wrap:wrap">'
+  +'<a class="btn btn-wa grow" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+t+'"><i class="fa-brands fa-whatsapp"></i> واتساب</a>'
+  +'<a class="btn btn-line grow" target="_blank" rel="noopener noreferrer" href="https://www.facebook.com/sharer/sharer.php?u='+u+'&quote='+t+'"><i class="fa-brands fa-facebook"></i> فيسبوك</a>'
+  +'<a class="btn btn-line grow" target="_blank" rel="noopener noreferrer" href="https://t.me/share/url?url='+u+'&text='+t+'"><i class="fa-brands fa-telegram"></i> تيليجرام</a>'
+  +'<a class="btn btn-line grow" target="_blank" rel="noopener noreferrer" href="https://twitter.com/intent/tweet?text='+t+'"><i class="fa-brands fa-x-twitter"></i> X</a>'
+  +'<button class="btn btn-line grow" onclick="copyShareLink()"><i class="fa-solid fa-link"></i> نسخ الرابط</button>'
+  +'<a class="btn btn-amber grow" href="'+APP_DOWNLOAD_URL+'" download><i class="fa-solid fa-download"></i> تحميل التطبيق</a>'
+  +'</div>');
 }
 /* شاشة التعريف */
 var ONB=[{icon:'fa-magnifying-glass', t:'ابحث عن أي خدمة في المنيا', d:'11 قسم و9 مراكز — من السباك والمطعم لحد الشقق والقاعات، ببحث وفلترة سريعة.'},
@@ -3552,7 +3586,7 @@ function suServiceOptionsHtml(){
 function memberAuthPanelHtml(){
   var s=memberSession();
   if(s){ S.memberAuthEmail=(s.user&&s.user.email)||S.memberAuthEmail;
-    return '<div class="panel-card" style="border-color:var(--green)"><b><i class="fa-solid fa-circle-check" style="color:var(--green)"></i> حسابي</b><p class="small">مسجّل دخولك بـ: <span class="mono" dir="ltr">'+esc(S.memberAuthEmail||'')+'</span> — إعلاناتك وطلباتك وإشعاراتك مربوطة بالحساب ده.</p><button class="btn btn-ghost" onclick="memberSignOut()"><i class="fa-solid fa-right-from-bracket"></i> تسجيل خروج</button></div>';
+    return '<div class="panel-card" style="border-color:var(--green)"><b><i class="fa-solid fa-circle-check" style="color:var(--green)"></i> حسابي</b><p class="small">مسجّل دخولك بـ: <span class="mono" dir="ltr">'+esc(S.memberAuthEmail||'')+'</span> — إعلاناتك وطلباتك وإشعاراتك مربوطة بالحساب ده.</p></div>';
   }
   var emailVal=authVals.email || S.memberAuthEmail || '';
   if(authMode==='login'){
@@ -3629,10 +3663,11 @@ function renderAccount(){
     +acctRow('fa-comments','محادثاتي',Object.keys(S.convos||{}).length? Object.keys(S.convos||{}).length+' محادثة خاصة':'لسه مفيش محادثات',"acctGo('chats')")
     +acctRow('fa-money-bill-wave','طلباتي المدفوعة',myPaid.length? myPaid.length+' طلب مدفوع':'لا توجد طلبات مدفوعة بعد',"acctGo('paid')")
     +acctRow('fa-user-pen','تعديل بياناتي وكلمة السر','الاسم، الهاتف، الصورة، كلمة السر',"acctGo('settings')")
-    +acctRow('fa-user-plus','دعوة الأصدقاء','انسخ نص الدعوة أو ادعُ من واتساب',"acctGo('invite')")
+    +acctRow('fa-share-nodes','مشاركة التطبيق ودعوة الأصدقاء','شارك التطبيق أو حمّله مباشرة بأحدث نسخة',"acctGo('invite')")
     +(adm? acctRow('fa-gears','لوحة تحكم الإدارة','إدارة التطبيق',"acctGo('admin')")
        : '')
-    +'</div></section>';
+    +'</div></section>'
+    +((S.user!=='guest' && me && me.id)? '<div class="row-btns" style="margin-top:10px"><button class="btn btn-line grow" onclick="signOutEverywhere()"><i class="fa-solid fa-right-from-bracket"></i> تسجيل الخروج</button></div>' : '');
     return;
   }
   if(acctSub==='ads'){
@@ -3672,7 +3707,21 @@ function renderAccount(){
   }
   if(acctSub==='invite'){
     $('view-account').innerHTML= back
-    +'<section class="blk"><div class="sec-head"><h2>دعوة الأصدقاء</h2></div><div class="panel-card"><button class="btn btn-amber" onclick="copyInvite()"><i class="fa-solid fa-user-plus"></i> نسخ نص الدعوة</button> <a class="btn btn-wa" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent(inviteText())+'"><i class="fa-brands fa-whatsapp"></i> دعوة واتساب</a></div></section>';
+    +'<section class="blk"><div class="sec-head"><h2>مشاركة التطبيق</h2></div><div class="panel-card">'
+    +'<p class="small" style="margin-top:0">شارك خدمات المنيا — Minya Service مع أصحابك. رابط التحميل المباشر دايماً بيجيب أحدث نسخة من التطبيق.</p>'
+    +'<div class="row-btns" style="flex-wrap:wrap">'
+    +'<button class="btn btn-amber grow" onclick="shareApp()"><i class="fa-solid fa-share-nodes"></i> مشاركة التطبيق</button>'
+    +'<a class="btn btn-dark grow" href="'+APP_DOWNLOAD_URL+'" download><i class="fa-solid fa-download"></i> تحميل التطبيق</a>'
+    +'</div><div class="row-btns" style="flex-wrap:wrap">'
+    +'<a class="btn btn-wa grow" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent(shareAppText())+'"><i class="fa-brands fa-whatsapp"></i> واتساب</a>'
+    +'<a class="btn btn-line grow" target="_blank" rel="noopener noreferrer" href="https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(APP_WEB_URL)+'&quote='+encodeURIComponent(shareAppText())+'"><i class="fa-brands fa-facebook"></i> فيسبوك</a>'
+    +'<a class="btn btn-line grow" target="_blank" rel="noopener noreferrer" href="https://t.me/share/url?url='+encodeURIComponent(APP_WEB_URL)+'&text='+encodeURIComponent(shareAppText())+'"><i class="fa-brands fa-telegram"></i> تيليجرام</a>'
+    +'<a class="btn btn-line grow" target="_blank" rel="noopener noreferrer" href="https://twitter.com/intent/tweet?text='+encodeURIComponent(shareAppText())+'"><i class="fa-brands fa-x-twitter"></i> X</a>'
+    +'<button class="btn btn-line grow" onclick="copyShareLink()"><i class="fa-solid fa-link"></i> نسخ الرابط</button>'
+    +'</div><div class="row-btns" style="flex-wrap:wrap">'
+    +'<button class="btn btn-line grow" onclick="copyInvite()"><i class="fa-solid fa-user-plus"></i> نسخ نص الدعوة بكودي</button>'
+    +'<a class="btn btn-wa grow" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent(inviteText())+'"><i class="fa-brands fa-whatsapp"></i> دعوة واتساب بكودي</a>'
+    +'</div></div></section>';
     return;
   }
   if(acctSub==='admin'){
@@ -4535,7 +4584,7 @@ function contactBtnsFor(u, waText){
 }
 function inviteCode(){ return String(S.user||'').toUpperCase()+'2026'; }
 function inviteText(){
-  return 'حمّل تطبيق خدمات المنيا — كل خدمات المحافظة في مكان واحد: إعلانات، طلبات بعروض أسعار، ومقدمي خدمة موثّقين. كود دعوتي: '+inviteCode()+' — حمّل التطبيق من هنا: '+AUTH_LIVE_URL;
+  return 'حمّل تطبيق خدمات المنيا — Minya Service: كل خدمات المحافظة في مكان واحد، إعلانات وطلبات بعروض أسعار ومقدمي خدمة. كود دعوتي: '+inviteCode()+'\nافتح التطبيق: '+APP_WEB_URL+'\nحمّل التطبيق مباشرة (أحدث نسخة دائماً): '+APP_DOWNLOAD_URL;
 }
 /* homeAdLinkNorm: يقبل رابط https:// أو tel:… أو رقم هاتف خام (010… / +20…)
    فيحوّله لـ tel:+20… — ويرجع null لو القيمة غير صالحة (فتظهر رسالة خطأ بدل الحفظ). */
@@ -4696,7 +4745,7 @@ function profileEditorHtml(me){
   /* إجراءات الحساب */
   +'<div style="border-top:1px solid var(--line); margin-top:16px; padding-top:14px"><b><i class="fa-solid fa-gear" style="color:var(--brand2)"></i> إجراءات الحساب</b>'
   
-  +'<div class="row-btns"><button class="btn btn-line grow" onclick="signOutEverywhere()"><i class="fa-solid fa-right-from-bracket"></i> تسجيل الخروج</button>'
+  +'<div class="row-btns">'
   +(isOwnerUser(me)
     ? '<span class="small grow" style="align-self:center">حساب صاحب التطبيق ما بيتحذفش من هنا حمايةً للتطبيق وإدارته.</span>'
     : '<button class="btn btn-red grow" onclick="openDeleteAccount()"><i class="fa-solid fa-trash"></i> حذف حسابي نهائياً</button>')
