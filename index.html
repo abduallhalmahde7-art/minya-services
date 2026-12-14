@@ -18,7 +18,8 @@
 <meta property="og:title" content="خدمات المنيا — Minya Service | حمّل التطبيق مجانًا">
 <meta property="og:description" content="كل خدمات محافظة المنيا في تطبيق واحد: إعلانات وطلبات بعروض أسعار ومقدمو خدمة في المراكز التسعة. حمّل التطبيق مجانًا.">
 <meta property="og:url" content="https://minya-service.netlify.app/">
-<meta property="og:image" content="https://minya-service.netlify.app/share-banner.png">
+<meta property="og:image" content="https://minya-service.netlify.app/share-banner.png?v=2">
+<meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="خدمات المنيا — Minya Service">
@@ -26,7 +27,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="خدمات المنيا — Minya Service | حمّل التطبيق مجانًا">
 <meta name="twitter:description" content="كل خدمات محافظة المنيا في تطبيق واحد. حمّل التطبيق مجانًا.">
-<meta name="twitter:image" content="https://minya-service.netlify.app/share-banner.png">
+<meta name="twitter:image" content="https://minya-service.netlify.app/share-banner.png?v=2">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -844,7 +845,7 @@ function adCard(a){
   +((!a.featured && a.ratingCount===0)?'<span class="badge b-new">جديد</span>':'')
   +'</button>'
   +'<button class="fav-btn'+(fav?' on':'')+'" onclick="toggleFav(\''+a.id+'\')" aria-label="مفضلة"><i class="fa-'+(fav?'solid':'regular')+' fa-heart"></i></button>'
-  +'<div class="body"><h3 onclick="openAd(\''+a.id+'\')" style="cursor:pointer">'+esc(a.title)+'</h3>'
+  +'<div class="body"><div class="spread" style="align-items:flex-start"><h3 onclick="openAd(\''+a.id+'\')" style="cursor:pointer;flex:1">'+esc(a.title)+'</h3>'+ownDots('ad',a.id,'',a.userId===S.user)+'</div>'
   + starsHtml(a.rating, a.ratingCount)
   +'<div class="meta"><span><i class="fa-solid fa-location-dot"></i> '+a.center+'</span><span><i class="fa-solid fa-layer-group"></i> '+esc(a.sub)+'</span><span><i class="fa-regular fa-clock"></i> '+a.date+'</span></div>'
   +'<div class="spread"><span class="price">'+fmt(a.price)+' جنيه <small>'+esc(a.priceNote)+'</small></span>'+'</div>'
@@ -1000,6 +1001,103 @@ function setSub(s){ currentSub=(s==='الكل')? null: s; renderCat(); }
 </script>
 
 <script>
+/* عرض أول عنصرين + «عرض المزيد/أقل» للقوائم الطويلة في التفاصيل */
+function moreWrap(key, items, emptyHtml){
+  if(!items.length) return emptyHtml;
+  if(items.length<=2) return items.join('');
+  var rest=items.length-2;
+  return items.slice(0,2).join('')
+    +'<div id="more-'+key+'" style="display:none">'+items.slice(2).join('')+'</div>'
+    +'<button class="btn btn-line" style="width:100%;margin-top:8px" onclick="toggleMore(\''+key+'\',this,'+rest+')">عرض المزيد ('+rest+' باقي)</button>';
+}
+function toggleMore(key, btn, rest){
+  var box=document.getElementById('more-'+key); if(!box) return;
+  var open=box.style.display!=='none';
+  box.style.display=open?'none':'';
+  btn.textContent=open? ('عرض المزيد ('+rest+' باقي)') : 'عرض أقل';
+}
+function toggleFormBox(id,btn){ var b=document.getElementById(id); if(!b)return; var open=b.style.display!=='none'; b.style.display=open?'none':''; btn.style.display=open?'':'none'; if(!open){ var t=b.querySelector('textarea,select,input'); if(t)t.focus(); } }
+/* قائمة ⋮ لصاحب المحتوى: تعديل/حذف */
+function isMineReview(r){ var me=userOf(S.user)||{}; return !!(r && ((r.byId&&r.byId===S.user)||(r.by&&me.name&&r.by===me.name))); }
+function ownDots(kind,id,sub,mine){
+  if(!mine) return '';
+  return '<button aria-label="خيارات" style="background:none;border:none;font-size:18px;line-height:1;padding:6px 8px;cursor:pointer;color:var(--ink2)" onclick="openOwnMenu(event,\''+kind+'\',\''+id+'\',\''+(sub||'')+'\')">⋮</button>';
+}
+function closeOwnMenu(){ var m=document.getElementById('ownMenu'); if(m)m.remove(); }
+function openOwnMenu(ev,kind,id,sub){
+  ev.stopPropagation(); closeOwnMenu();
+  var r=ev.currentTarget.getBoundingClientRect();
+  var m=document.createElement('div'); m.id='ownMenu';
+  m.style.cssText='position:fixed;z-index:9999;background:#fff;border:1px solid #e3e3e3;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:6px;min-width:150px';
+  m.style.top=(r.bottom+4)+'px'; m.style.left=Math.max(8,Math.min(r.left,window.innerWidth-170))+'px';
+  m.innerHTML='<button style="display:block;width:100%;text-align:right;background:none;border:none;padding:11px 12px;font-size:14px;font-weight:700;cursor:pointer" onclick="closeOwnMenu();ownEdit(\''+kind+'\',\''+id+'\',\''+sub+'\')">✏️ تعديل</button>'
+    +'<button style="display:block;width:100%;text-align:right;background:none;border:none;padding:11px 12px;font-size:14px;font-weight:700;color:#c62828;cursor:pointer" onclick="closeOwnMenu();ownDelete(\''+kind+'\',\''+id+'\',\''+sub+'\')">🗑️ حذف</button>';
+  document.body.appendChild(m);
+  setTimeout(function(){ document.addEventListener('click',closeOwnMenu,{once:true}); },0);
+}
+function findReview(targetId,revId){
+  var lists=[(S.reviews&&S.reviews[targetId])||[],(S.reqComments&&S.reqComments[targetId])||[]];
+  for(var i=0;i<lists.length;i++){ var f=lists[i].filter(function(x){return x.id===revId;})[0]; if(f)return f; }
+  return null;
+}
+function rerenderDetail(kind,targetId){
+  if(kind==='rev-request'||kind==='offer') openRequest(targetId);
+  else if(kind==='rev-provider') openProvider(targetId);
+  else if(currentAd) openAd(currentAd,true);
+}
+function ownEdit(kind,id,sub){
+  if(kind==='ad') return editMyAd(id);
+  if(kind==='request') return editMyRequest(id);
+  if(kind==='offer'){
+    var r=reqOf(id); if(!r)return; var o=r.offers.filter(function(x){return x.id===sub;})[0]; if(!o)return;
+    openModal('<h3>تعديل عرضك</h3><div class="f-row"><div><label>السعر (جنيه)</label><input id="eoPrice" type="number" value="'+o.price+'"></div><div><label>مدة التنفيذ</label><input id="eoDays" value="'+esc(o.days)+'"></div><div><label>رسالتك</label><textarea id="eoMsg" rows="3">'+esc(o.msg)+'</textarea></div><button class="btn btn-amber" onclick="saveMyOffer(\''+id+'\',\''+sub+'\')">حفظ التعديل</button></div>');
+    return;
+  }
+  var rev=findReview(id,sub); if(!rev)return;
+  var starsHtml2=(rev.stars>0)? '<div><label>النجوم</label><select id="erStars">'+[5,4,3,2,1].map(function(n){return '<option value="'+n+'"'+(rev.stars===n?' selected':'')+'>'+n+' نجوم</option>';}).join('')+'</select></div>':'';
+  openModal('<h3>تعديل '+(rev.stars>0?'تقييمك':'تعليقك')+'</h3><div class="f-row">'+starsHtml2+'<div><label>النص</label><textarea id="erText" rows="3">'+esc(rev.text)+'</textarea></div><button class="btn btn-amber" onclick="saveMyReview(\''+kind+'\',\''+id+'\',\''+sub+'\')">حفظ التعديل</button></div>');
+}
+function saveMyOffer(rid,oid){
+  var r=reqOf(rid); if(!r)return; var o=r.offers.filter(function(x){return x.id===oid;})[0]; if(!o)return;
+  o.price=Number(document.getElementById('eoPrice').value)||o.price;
+  o.days=document.getElementById('eoDays').value.trim()||o.days;
+  o.msg=document.getElementById('eoMsg').value.trim()||o.msg;
+  if(typeof sbPushOffer==='function') sbPushOffer(o,r);
+  if(typeof persistStateNow==='function') persistStateNow();
+  closeModal(); toast('اتعدّل عرضك'); openRequest(rid);
+}
+function saveMyReview(kind,targetId,revId){
+  var rev=findReview(targetId,revId); if(!rev)return;
+  var txt=document.getElementById('erText').value.trim(); if(!txt){toast('اكتب النص أولاً');return;}
+  rev.text=txt; rev.body=txt;
+  var sel=document.getElementById('erStars'); if(sel) rev.stars=Number(sel.value);
+  if(rev._sbId && typeof sbPatchById==='function') sbPatchById('reviews',rev._sbId,{body:txt,stars:rev.stars>0?rev.stars:null},'member');
+  else if(rev.stars>0 && typeof sbPushReview==='function') sbPushReview(targetId,rev.stars,txt,rev.id,kind==='rev-provider'?'provider':'ad');
+  else if(typeof sbPushComment==='function') sbPushComment(kind==='rev-request'?'request':'ad',targetId,txt,rev.id);
+  if(typeof persistStateNow==='function') persistStateNow();
+  closeModal(); toast('اتعدّل بنجاح'); rerenderDetail(kind,targetId);
+}
+function ownDelete(kind,id,sub){
+  if(kind==='ad') return deleteMyAd(id);
+  if(kind==='request') return deleteMyRequest(id);
+  var what=kind==='offer'?'عرضك':(findReview(id,sub)&&findReview(id,sub).stars>0?'تقييمك':'تعليقك');
+  openModal('<h3>حذف '+what+'؟</h3><p class="small">هيتحذف نهائياً ومش هيظهر تاني. الخطوة دي مش بتتراجع.</p><div class="row-btns"><button class="btn btn-red grow" onclick="confirmOwnDelete(\''+kind+'\',\''+id+'\',\''+sub+'\')">أيوه، احذف</button><button class="btn btn-line grow" onclick="closeModal()">تراجع</button></div>');
+}
+function confirmOwnDelete(kind,id,sub){
+  if(kind==='offer'){
+    var r=reqOf(id); if(!r)return; var o=r.offers.filter(function(x){return x.id===sub;})[0];
+    r.offers=r.offers.filter(function(x){return x.id!==sub;});
+    if(o&&o._sbId&&typeof sbDeleteRow==='function') sbDeleteRow('offers','id',o._sbId,'member');
+    if(typeof persistStateNow==='function') persistStateNow();
+    closeModal(); toast('اتحذف عرضك'); openRequest(id); return;
+  }
+  var rev=findReview(id,sub);
+  if(S.reviews&&S.reviews[id]) S.reviews[id]=S.reviews[id].filter(function(x){return x.id!==sub;});
+  if(S.reqComments&&S.reqComments[id]) S.reqComments[id]=S.reqComments[id].filter(function(x){return x.id!==sub;});
+  if(rev&&rev._sbId&&typeof sbDeleteRow==='function') sbDeleteRow('reviews','id',rev._sbId,'member');
+  if(typeof persistStateNow==='function') persistStateNow();
+  closeModal(); toast('اتحذف بنجاح'); rerenderDetail(kind,id);
+}
 /* ================= تفاصيل الإعلان ================= */
 function openAd(id, keep){
   var a=adOf(id); if(!a) return;
@@ -1012,7 +1110,7 @@ function openAd(id, keep){
   var similar=S.ads.filter(function(x){ return x.id!==id && x.cat===a.cat && x.status==='approved' && !isDemoAd(x) && !userOf(x.userId).banned; }).slice(0,3);
   var sellerAds=S.ads.filter(function(x){ return x.userId===u.id && x.id!==id && x.status==='approved' && !isDemoAd(x); });
   var waText=encodeURIComponent('سلام عليكم، شفت إعلانك «'+a.title+'» على خدمات المنيا وعايز أستفسر.');
-  var shareText=encodeURIComponent('شوف الإعلان ده على خدمات المنيا: '+a.title+' — '+fmt(a.price)+' جنيه في '+a.center+'\nحمّل التطبيق: '+APP_DOWNLOAD_URL);
+  var shareText=encodeURIComponent('شوف الإعلان ده على خدمات المنيا: '+a.title+' — '+fmt(a.price)+' جنيه في '+a.center+'\nحمّل التطبيق:\n'+APP_DOWNLOAD_URL);
   /* تعديل S14 — زر «مراسلة» مخفي تماماً على إعلانك أنت (بدل توست «ما تقدرش تراسل نفسك») */
   var msgBtnAd=(a.userId!==S.user)? '<button class="btn btn-amber grow" onclick="openChatPage(\'ad\',\''+a.id+'\',\''+a.userId+'\')"><i class="fa-regular fa-comments"></i> مراسلة</button>' : '';
   $('view-ad').innerHTML=
@@ -1020,7 +1118,7 @@ function openAd(id, keep){
   +'<div class="detail-cover mt"><div style="height:100%">'+coverHtml(a)+'</div>'
   +(a.featured?'<span class="badge b-feat"><i class="fa-solid fa-bolt"></i> إعلان مميز</span>':'')+'</div>'
   +'<div class="spread mt" style="align-items:flex-start"><h2 style="margin:0; font-size:20px; line-height:1.5">'+esc(a.title)+'</h2>'
-  +'<button class="fav-btn'+(fav?' on':'')+'" style="position:static" onclick="toggleFav(\''+a.id+'\')" aria-label="مفضلة"><i class="fa-'+(fav?'solid':'regular')+' fa-heart"></i></button></div>'
+  +ownDots('ad',a.id,'',a.userId===S.user)+'<button class="fav-btn'+(fav?' on':'')+'" style="position:static" onclick="toggleFav(\''+a.id+'\')" aria-label="مفضلة"><i class="fa-'+(fav?'solid':'regular')+' fa-heart"></i></button></div>'
   +'<div class="mt">'+starsHtml(a.rating, a.ratingCount)+'</div>'
   +'<div class="meta mt"><span><i class="fa-solid fa-location-dot"></i> '+a.center+'</span><span><i class="fa-solid fa-layer-group"></i> '+c.name+' — '+esc(a.sub)+'</span><span><i class="fa-solid fa-eye"></i> '+fmt(a.views)+' مشاهدة</span><span><i class="fa-regular fa-clock"></i> '+a.date+'</span>'+(a.dist?'<span><i class="fa-solid fa-route"></i> على بُعد '+a.dist+' كم تقريباً</span>':'')+'</div>'
   +'<div class="price mt" style="font-size:23px">'+fmt(a.price)+' جنيه <small>'+esc(a.priceNote)+'</small></div>'
@@ -1038,16 +1136,16 @@ function openAd(id, keep){
    +'<div class="small">'+(u.role==='provider'?'مقدم خدمة':'عميل')+' — '+esc(u.center)+' — أتمّ '+(Number(u.done)||0)+' عملية — عضو منذ '+esc(u.joined)+(u.online?' — <span style="color:var(--green); font-weight:800">نشط الآن</span>':'')+'</div></div>'
   +'<button class="btn btn-ghost" onclick="openProvider(\''+u.id+'\')">صفحة البائع</button></div></div>'
   /* التقييمات بالنجوم — منفصلة عن التعليقات العامة */
-  +'<section class="blk"><div class="sec-head"><h2>التقييمات</h2></div><div class="panel-card">'
-  +(ratedRevs.length? ratedRevs.map(function(r){ return '<div class="review"><div class="spread"><b>'+esc(r.by)+'</b><span class="small">'+r.date+'</span></div><span class="stars">'+starIcons(r.stars)+'</span><p style="margin:4px 0 0">'+esc(r.text)+'</p></div>'; }).join('') : '<p class="small">لا توجد تقييمات بالنجوم بعد — كن أول من يقيّم بعد التعامل.</p>')
-  +'<div class="f-row"><div><label>تقييمك بالنجوم</label><select id="revStars"><option value="5">٥ نجوم — ممتاز</option><option value="4">٤ نجوم — جيد جداً</option><option value="3">٣ نجوم — مقبول</option><option value="2">نجمتان — ضعيف</option><option value="1">نجمة — سيئ</option></select></div>'
+  +'<section class="blk"><div class="sec-head"><h2>تقييمات العملاء</h2><span class="small">'+ratedRevs.length+' تقييم</span></div><div class="panel-card">'
+  +moreWrap('ad-ratings', ratedRevs.map(function(r){ return '<div class="review"><div class="spread"><b>'+esc(r.by)+'</b><span class="small">'+r.date+'</span>'+ownDots('rev-ad',a.id,r.id,isMineReview(r))+'</div><span class="stars">'+starIcons(r.stars)+'</span><p style="margin:4px 0 0">'+esc(r.text)+'</p></div>'; }), '<p class="small">لا توجد تقييمات بالنجوم بعد — كن أول من يقيّم بعد التعامل.</p>')
+  +'<button class="btn btn-line" style="width:100%;margin-top:8px" onclick="toggleFormBox(\'revFormBox\',this)">اكتب تقييمك</button><div id="revFormBox" style="display:none"><div class="f-row"><div><label>تقييمك بالنجوم</label><select id="revStars"><option value="5">٥ نجوم — ممتاز</option><option value="4">٤ نجوم — جيد جداً</option><option value="3">٣ نجوم — مقبول</option><option value="2">نجمتان — ضعيف</option><option value="1">نجمة — سيئ</option></select></div>'
   +'<div><label>تعليقك</label><textarea id="revText" rows="2" placeholder="احكي تجربتك باختصار…"></textarea></div>'
-  +'<button class="btn btn-amber" onclick="addReview(\''+a.id+'\')">نشر التقييم</button></div></div></section>'
+  +'<button class="btn btn-amber" onclick="addReview(\''+a.id+'\')">نشر التقييم</button></div></div></div></section>'
   /* التعليقات العامة — من غير نجوم، وما بتأثرش على تقييم الإعلان */
-  +'<section class="blk"><div class="sec-head"><h2>تعليقات</h2></div><div class="panel-card">'
-  +(adComments.length? adComments.map(function(r){ return '<div class="review"><div class="spread"><b>'+esc(r.by)+'</b><span class="small">'+r.date+'</span></div><p style="margin:4px 0 0">'+esc(r.text)+'</p></div>'; }).join('') : '<p class="small">لا توجد تعليقات بعد — كن أول من يعلّق على الإعلان ده.</p>')
-  +'<div class="f-row"><div><label>اكتب تعليقك</label><textarea id="cmtText" rows="2" placeholder="سؤال أو تعليق عام على الإعلان…"></textarea></div>'
-  +'<button class="btn btn-line" onclick="addComment(\''+a.id+'\')">نشر تعليق</button></div></div></section>'
+  +'<section class="blk"><div class="sec-head"><h2>أسئلة وتعليقات</h2><span class="small">'+adComments.length+' تعليق</span></div><div class="panel-card">'
+  +moreWrap('ad-comments', adComments.map(function(r){ return '<div class="review"><div class="spread"><b>'+esc(r.by)+'</b><span class="small">'+r.date+'</span>'+ownDots('rev-ad',a.id,r.id,isMineReview(r))+'</div><p style="margin:4px 0 0">'+esc(r.text)+'</p></div>'; }), '<p class="small">لا توجد تعليقات بعد — كن أول من يعلّق على الإعلان ده.</p>')
+  +'<button class="btn btn-line" style="width:100%;margin-top:8px" onclick="toggleFormBox(\'cmtFormBox\',this)">اكتب تعليق أو سؤال</button><div id="cmtFormBox" style="display:none"><div class="f-row"><div><label>اكتب تعليقك</label><textarea id="cmtText" rows="2" placeholder="سؤال أو تعليق عام على الإعلان…"></textarea></div>'
+  +'<button class="btn btn-line" onclick="addComment(\''+a.id+'\')">نشر تعليق</button></div></div></div></section>'
   +(sellerAds.length? '<section class="blk"><div class="sec-head"><h2>إعلانات أخرى من نفس البائع</h2></div><div class="grid">'+sellerAds.map(adCard).join('')+'</div></section>':'')
   +(similar.length? '<section class="blk"><div class="sec-head"><h2>إعلانات مشابهة</h2></div><div class="grid">'+similar.map(adCard).join('')+'</div></section>':'');
   go('ad');
@@ -1075,7 +1173,7 @@ function openProvider(uid){
   +'<button class="btn btn-line" onclick="openReportUser(\''+uid+'\')" aria-label="إبلاغ"><i class="fa-regular fa-flag"></i></button></div></div>'
   +'<section class="blk"><div class="sec-head"><h2>إعلانات '+esc(u.name)+'</h2><span class="small">'+ads.length+' إعلان</span></div>'
   +(ads.length? '<div class="grid">'+ads.map(adCard).join('')+'</div>' : '<div class="empty"><i class="fa-solid fa-box-open"></i>لا توجد إعلانات منشورة حالياً.</div>')+'</section>'
-  +(revs.length? '<section class="blk"><div class="sec-head"><h2>آراء العملاء</h2></div><div class="panel-card">'+revs.map(function(r){ return '<div class="review"><div class="spread"><b>'+esc(r.by)+'</b><span class="small">'+r.date+'</span></div><span class="stars">'+starIcons(r.stars)+'</span><p style="margin:4px 0 0">'+esc(r.text)+'</p></div>'; }).join('')+'</div></section>':'');
+  +(revs.length? '<section class="blk"><div class="sec-head"><h2>تقييمات العملاء</h2><span class="small">'+revs.length+' تقييم</span></div><div class="panel-card">'+moreWrap('provider-ratings', revs.map(function(r){ return '<div class="review"><div class="spread"><b>'+esc(r.by)+'</b><span class="small">'+r.date+'</span>'+ownDots('rev-provider',uid,r.id,isMineReview(r))+'</div><span class="stars">'+starIcons(r.stars)+'</span><p style="margin:4px 0 0">'+esc(r.text)+'</p></div>'; }), '')+'</div></section>':'');
   go('provider');
 }
 /* ================= الطلبات ================= */
@@ -1093,7 +1191,7 @@ function stepsHtml(r){
 }
 function reqCard(r){
   var u=userOf(r.userId), si=statusInfo(r);
-  return '<article class="req"'+(isReqFeatured(r)?' style="border-color:var(--gold); box-shadow:0 0 0 1px var(--gold)"':'')+'><div class="spread"><h3>'+esc(r.title)+(isReqFeatured(r)?' <span class="pill gold"><i class="fa-solid fa-bolt"></i> مميز</span>':'')+'</h3><span class="status '+si.cls+'">'+si.label+'</span></div>'
+  return '<article class="req"'+(isReqFeatured(r)?' style="border-color:var(--gold); box-shadow:0 0 0 1px var(--gold)"':'')+'><div class="spread"><h3 style="flex:1">'+esc(r.title)+(isReqFeatured(r)?' <span class="pill gold"><i class="fa-solid fa-bolt"></i> مميز</span>':'')+'</h3><span class="status '+si.cls+'">'+si.label+'</span>'+ownDots('request',r.id,'',r.userId===S.user)+'</div>'
   +'<div class="meta"><span><i class="fa-solid fa-user"></i> '+esc(u.name)+verifiedBadge(u)+'</span><span><i class="fa-solid fa-location-dot"></i> '+r.center+'</span><span><i class="fa-solid fa-layer-group"></i> '+catOf(r.cat).name+'</span><span><i class="fa-regular fa-clock"></i> '+r.date+'</span></div>'
   +'<p class="small" style="margin:6px 0">'+esc(r.desc)+'</p>'
   +'<div class="spread"><span class="price" style="font-size:15px">ميزانية تقريبية: '+fmt(r.budget)+' جنيه</span><span class="pill blue"><i class="fa-solid fa-handshake"></i> '+r.offers.length+' عرض</span></div>'
@@ -1192,7 +1290,7 @@ function openRequest(id){
   if(isDemoReq(r) && r.userId!==S.user){ toast('الطلب ده مش متاح حالياً'); go('requests'); return; }
   currentReq=id;
   var owner=userOf(r.userId), si=statusInfo(r), mine=r.userId===S.user;
-  var offersHtml=r.offers.map(function(o){
+  var offersArr=r.offers.map(function(o){
     var p=userOf(o.userId);
     var acts='';
     if(mine && r.status!=='done' && r.status!=='closed'){
@@ -1203,10 +1301,11 @@ function openRequest(id){
     if(mine && o.userId!==S.user) msgBtn='<div class="row-btns"><button class="btn btn-line grow" onclick="openChatPage(\'request\',\''+r.id+'\',\''+o.userId+'\')"><i class="fa-regular fa-comments"></i> مراسلة مقدم العرض</button></div>';
     else if(!mine && o.userId===S.user) msgBtn='<div class="row-btns"><button class="btn btn-line grow" onclick="openChatPage(\'request\',\''+r.id+'\',\''+r.userId+'\')"><i class="fa-regular fa-comments"></i> مراسلة صاحب الطلب</button></div>';
     var badge= o.status==='accepted'? '<span class="pill green"><i class="fa-solid fa-circle-check"></i> العرض المقبول</span>' : o.status==='rejected'? '<span class="pill red">مرفوض</span>' : o.status==='negotiating'? '<span class="pill gold">جارٍ التفاوض</span>' : '<span class="pill blue">في الانتظار</span>';
-    return '<div class="offer'+(o.status==='accepted'?' acc':'')+'"><div class="spread"><button style="background:none;border:none;font-weight:800;padding:4px 0" onclick="openProvider(\''+p.id+'\')">'+esc(p.name)+verifiedBadge(p)+goldBadge(p)+'</button>'+badge+'</div>'
+    return '<div class="offer'+(o.status==='accepted'?' acc':'')+'"><div class="spread"><button style="background:none;border:none;font-weight:800;padding:4px 0" onclick="openProvider(\''+p.id+'\')">'+esc(p.name)+verifiedBadge(p)+goldBadge(p)+'</button>'+badge+ownDots('offer',r.id,o.id,o.userId===S.user)+'</div>'
     +'<div class="spread"><span class="price">'+fmt(o.price)+' جنيه</span><span class="small"><i class="fa-regular fa-clock"></i> التنفيذ: '+esc(o.days)+' — '+o.date+'</span></div>'
     +'<p class="small" style="margin:5px 0 0">'+esc(o.msg)+'</p>'+acts+msgBtn+'<div class="row-btns"><button class="btn btn-line grow" onclick="openReportOffer(\''+r.id+'\',\''+o.id+'\')"><i class="fa-regular fa-flag"></i> إبلاغ عن العرض</button></div></div>';
-  }).join('');
+  });
+  var offersHtml=moreWrap('req-offers', offersArr, '');
   var flowBtns='';
   if(mine && r.status==='progress') flowBtns='<button class="btn btn-green grow" onclick="reqFlow(\''+r.id+'\',\'done\')"><i class="fa-solid fa-circle-check"></i> الشغل خلص — تأكيد الإتمام والتقييم</button>';
   if(!mine && (r.status==='new'||r.status==='offers')){
@@ -1218,7 +1317,7 @@ function openRequest(id){
   var waReq=waLinkFor(owner.whats||owner.phone, 'سلام عليكم، بخصوص طلبك «'+r.title+'» على خدمات المنيا');
   $('view-request').innerHTML=
    '<button class="btn btn-ghost mt" onclick="go(\'requests\')"><i class="fa-solid fa-arrow-right"></i> كل الطلبات</button>'
-  +'<div class="panel-card mt"><div class="spread"><h2 style="margin:0; font-size:19px">'+esc(r.title)+'</h2><span class="status '+si.cls+'">'+si.label+'</span></div>'
+  +'<div class="panel-card mt"><div class="spread"><h2 style="margin:0; font-size:19px;flex:1">'+esc(r.title)+'</h2><span class="status '+si.cls+'">'+si.label+'</span>'+ownDots('request',r.id,'',mine)+'</div>'
   +'<div class="meta mt"><span><i class="fa-solid fa-user"></i> '+esc(owner.name)+verifiedBadge(owner)+'</span><span><i class="fa-solid fa-location-dot"></i> '+r.center+'</span><span><i class="fa-solid fa-layer-group"></i> '+catOf(r.cat).name+'</span><span><i class="fa-regular fa-clock"></i> '+r.date+'</span></div>'
   +'<p class="mt">'+esc(r.desc)+'</p>'
   +'<div class="price">الميزانية التقريبية: '+fmt(r.budget)+' جنيه</div>'
@@ -1229,7 +1328,7 @@ function openRequest(id){
   +'</div>'
   +'<section class="blk"><div class="sec-head"><h2>عروض الأسعار ('+r.offers.length+')</h2></div>'
   +(offersHtml || '<div class="empty panel-card"><i class="fa-solid fa-handshake"></i>لا توجد عروض بعد — أول عرض بيظهر هنا فوراً مع إشعار لصاحب الطلب.</div>')+'</section>'
-  +'<section class="blk"><div class="sec-head"><h2>تعليقات</h2></div><div class="panel-card">'
+  +'<section class="blk"><div class="sec-head"><h2>أسئلة وتعليقات</h2><span class="small">'+(((S.reqComments&&S.reqComments[r.id])||[]).length)+' تعليق</span></div><div class="panel-card">'
   + reqCommentsHtml(r.id)
   +'<div class="f-row"><div><label>اكتب تعليقك</label><textarea id="reqCmtText" rows="2" placeholder="سؤال أو تعليق عام على الطلب…"></textarea></div>'
   +'<button class="btn btn-line" onclick="addReqComment(\''+r.id+'\')">نشر تعليق</button></div></div></section>';
@@ -1457,7 +1556,7 @@ function orderPackage(pid){
 var APP_BUILD='2026-12-14-share-netlify-v2';
 var APP_DOWNLOAD_URL='https://minya-service.netlify.app/download.html';
 function shareAppText(){
-  return 'جرّب تطبيق خدمات المنيا — Minya Service: كل خدمات محافظة المنيا في مكان واحد، إعلانات وطلبات بعروض أسعار ومقدمي خدمة في المراكز التسعة.\nحمّل التطبيق من هنا (أحدث نسخة دائماً): '+APP_DOWNLOAD_URL;
+  return 'جرّب تطبيق خدمات المنيا — Minya Service: كل خدمات محافظة المنيا في مكان واحد، إعلانات وطلبات بعروض أسعار ومقدمي خدمة في المراكز التسعة.\nحمّل التطبيق من هنا (أحدث نسخة دائماً):\n'+APP_DOWNLOAD_URL;
 }
 function copyTextReal(txt, okMsg){
   function done(){ toast(okMsg); }
@@ -1473,7 +1572,7 @@ function copyTextReal(txt, okMsg){
 function copyInvite(){ copyTextReal(inviteText(), 'اتنسخ نص الدعوة — ابعته لأصحابك'); }
 function copyShareLink(){ copyTextReal(APP_DOWNLOAD_URL, 'اتنسخ رابط تحميل التطبيق'); }
 function shareApp(){
-  var data={title:'خدمات المنيا — Minya Service', text:shareAppText(), url:APP_DOWNLOAD_URL};
+  var data={title:'خدمات المنيا — Minya Service', text:'جرّب تطبيق خدمات المنيا — Minya Service: كل خدمات محافظة المنيا في مكان واحد، إعلانات وطلبات بعروض أسعار ومقدمي خدمة في المراكز التسعة. حمّل التطبيق من هنا (أحدث نسخة دائماً):', url:APP_DOWNLOAD_URL};
   if(navigator.share){
     navigator.share(data).catch(function(e){ if(!e || e.name!=='AbortError') openShareSheet(); });
   } else openShareSheet();
@@ -1482,13 +1581,13 @@ function openShareSheet(){
   var t=encodeURIComponent(shareAppText()), u=encodeURIComponent(APP_DOWNLOAD_URL);
   openModal('<h3 style="margin:0 0 4px">مشاركة التطبيق</h3>'
   +'<p class="small">شارك خدمات المنيا — Minya Service مع أصحابك، ورابط التحميل دايماً بيجيب أحدث نسخة.</p>'
-  +'<div class="row-btns" style="flex-wrap:wrap">'
-  +'<a class="btn btn-wa grow" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+t+'"><i class="fa-brands fa-whatsapp"></i> واتساب</a>'
-  +'<a class="btn btn-line grow" target="_blank" rel="noopener noreferrer" href="https://www.facebook.com/sharer/sharer.php?u='+u+'&quote='+t+'"><i class="fa-brands fa-facebook"></i> فيسبوك</a>'
-  +'<a class="btn btn-line grow" target="_blank" rel="noopener noreferrer" href="https://t.me/share/url?url='+u+'&text='+t+'"><i class="fa-brands fa-telegram"></i> تيليجرام</a>'
-  +'<a class="btn btn-line grow" target="_blank" rel="noopener noreferrer" href="https://twitter.com/intent/tweet?text='+t+'"><i class="fa-brands fa-x-twitter"></i> X</a>'
-  +'<button class="btn btn-line grow" onclick="copyShareLink()"><i class="fa-solid fa-link"></i> نسخ الرابط</button>'
-  +'<a class="btn btn-amber grow" href="'+APP_DOWNLOAD_URL+'"><i class="fa-solid fa-download"></i> تحميل التطبيق</a>'
+  +'<div class="share-grid">'
+  +'<a class="btn btn-wa share-btn" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+t+'"><i class="fa-brands fa-whatsapp"></i> واتساب</a>'
+  +'<a class="btn share-btn share-fb" target="_blank" rel="noopener noreferrer" href="https://www.facebook.com/sharer/sharer.php?u='+u+'&quote='+t+'"><i class="fa-brands fa-facebook"></i> فيسبوك</a>'
+  +'<a class="btn share-btn share-tg" target="_blank" rel="noopener noreferrer" href="https://t.me/share/url?url='+u+'&text='+t+'"><i class="fa-brands fa-telegram"></i> تيليجرام</a>'
+  +'<a class="btn share-btn share-x" target="_blank" rel="noopener noreferrer" href="https://twitter.com/intent/tweet?text='+t+'"><i class="fa-brands fa-x-twitter"></i> X</a>'
+  +'<button class="btn btn-line share-btn" onclick="copyShareLink()"><i class="fa-solid fa-link"></i> نسخ الرابط</button>'
+  +'<a class="btn btn-amber share-btn" href="'+APP_DOWNLOAD_URL+'"><i class="fa-solid fa-download"></i> تحميل التطبيق</a>'
   +'</div>');
 }
 /* شاشة التعريف */
@@ -3667,7 +3766,7 @@ function renderAccount(){
   var head= memberAuthPanelHtml()
   +'<div class="panel-card mt"><div class="flex"><span class="avatar lg">'+esc(me.name.charAt(0))+'</span><div class="grow"><h2 style="margin:0; font-size:20px">'+esc(me.name)+verifiedBadge(me)+'</h2>'
   +'<div class="flex" style="flex-wrap:wrap">'+goldBadge(me)+'<span class="pill blue">'+(me.role==='provider'?'حساب مقدم خدمة':'حساب عميل')+'</span>'+(isOwnerUser(me)?'<span class="pill gold"><i class="fa-solid fa-crown"></i> صاحب التطبيق</span>':'')+(isStaffUser(me)?'<span class="pill green"><i class="fa-solid fa-user-tie"></i> موظف إدارة</span>':'')+(me.verified?'<span class="pill green"><i class="fa-solid fa-shield-halved"></i> رقم موثّق</span>':'<span class="pill gold">رقم غير موثّق</span>')+'</div>'
-  +'<div class="small" style="margin-top:6px">للتوثيق: ابعت «توثيق» على واتساب الإدارة — مجاناً.</div>'
+  +(typeof verifyBoxHtml==='function'?verifyBoxHtml(me):'')
   +'<div class="meta mt"><span><i class="fa-solid fa-phone"></i> '+me.phone+'</span>'+(me.email?'<span><i class="fa-solid fa-envelope"></i> '+esc(me.email)+'</span>':'')+'<span><i class="fa-solid fa-location-dot"></i> '+me.center+'</span><span><i class="fa-solid fa-circle-check"></i> أتمّ '+me.done+' عملية</span></div></div></div>';
   var back='<button class="btn btn-ghost mt" onclick="acctBack()"><i class="fa-solid fa-arrow-right"></i> رجوع لحسابي</button>';
   if(!acctSub){
@@ -3724,18 +3823,16 @@ function renderAccount(){
     $('view-account').innerHTML= back
     +'<section class="blk"><div class="sec-head"><h2>مشاركة التطبيق</h2></div><div class="panel-card">'
     +'<p class="small" style="margin-top:0">شارك خدمات المنيا — Minya Service مع أصحابك. رابط صفحة التحميل دايماً بيجيب أحدث نسخة من التطبيق.</p>'
-    +'<div class="row-btns" style="flex-wrap:wrap">'
-    +'<button class="btn btn-amber grow" onclick="shareApp()"><i class="fa-solid fa-share-nodes"></i> مشاركة التطبيق</button>'
-    +'<a class="btn btn-dark grow" href="'+APP_DOWNLOAD_URL+'"><i class="fa-solid fa-download"></i> تحميل التطبيق</a>'
-    +'</div><div class="row-btns" style="flex-wrap:wrap">'
-    +'<a class="btn btn-wa grow" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent(shareAppText())+'"><i class="fa-brands fa-whatsapp"></i> واتساب</a>'
-    +'<a class="btn btn-line grow" target="_blank" rel="noopener noreferrer" href="https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(APP_DOWNLOAD_URL)+'&quote='+encodeURIComponent(shareAppText())+'"><i class="fa-brands fa-facebook"></i> فيسبوك</a>'
-    +'<a class="btn btn-line grow" target="_blank" rel="noopener noreferrer" href="https://t.me/share/url?url='+encodeURIComponent(APP_DOWNLOAD_URL)+'&text='+encodeURIComponent(shareAppText())+'"><i class="fa-brands fa-telegram"></i> تيليجرام</a>'
-    +'<a class="btn btn-line grow" target="_blank" rel="noopener noreferrer" href="https://twitter.com/intent/tweet?text='+encodeURIComponent(shareAppText())+'"><i class="fa-brands fa-x-twitter"></i> X</a>'
-    +'<button class="btn btn-line grow" onclick="copyShareLink()"><i class="fa-solid fa-link"></i> نسخ الرابط</button>'
-    +'</div><div class="row-btns" style="flex-wrap:wrap">'
-    +'<button class="btn btn-line grow" onclick="copyInvite()"><i class="fa-solid fa-user-plus"></i> نسخ نص الدعوة بكودي</button>'
-    +'<a class="btn btn-wa grow" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent(inviteText())+'"><i class="fa-brands fa-whatsapp"></i> دعوة واتساب بكودي</a>'
+    +'<div class="share-grid">'
+    +'<button class="btn btn-amber share-main" onclick="shareApp()"><i class="fa-solid fa-share-nodes"></i> مشاركة التطبيق</button>'
+    +'<a class="btn btn-wa share-btn" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent(shareAppText())+'"><i class="fa-brands fa-whatsapp"></i> واتساب</a>'
+    +'<a class="btn share-btn share-fb" target="_blank" rel="noopener noreferrer" href="https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(APP_DOWNLOAD_URL)+'&quote='+encodeURIComponent(shareAppText())+'"><i class="fa-brands fa-facebook"></i> فيسبوك</a>'
+    +'<a class="btn share-btn share-tg" target="_blank" rel="noopener noreferrer" href="https://t.me/share/url?url='+encodeURIComponent(APP_DOWNLOAD_URL)+'&text='+encodeURIComponent(shareAppText())+'"><i class="fa-brands fa-telegram"></i> تيليجرام</a>'
+    +'<a class="btn share-btn share-x" target="_blank" rel="noopener noreferrer" href="https://twitter.com/intent/tweet?text='+encodeURIComponent(shareAppText())+'"><i class="fa-brands fa-x-twitter"></i> X</a>'
+    +'<button class="btn btn-line share-btn" onclick="copyShareLink()"><i class="fa-solid fa-link"></i> نسخ الرابط</button>'
+    +'<a class="btn btn-dark share-btn" href="'+APP_DOWNLOAD_URL+'"><i class="fa-solid fa-download"></i> تحميل التطبيق</a>'
+    +'<a class="btn btn-wa share-main" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent(inviteText())+'"><i class="fa-brands fa-whatsapp"></i> دعوة واتساب بكودي</a>'
+    +'<button class="btn btn-line share-main share-copy" onclick="copyInvite()"><i class="fa-solid fa-user-plus"></i> نسخ نص الدعوة بكودي</button>'
     +'</div></div></section>';
     return;
   }
@@ -4599,7 +4696,7 @@ function contactBtnsFor(u, waText){
 }
 function inviteCode(){ return String(S.user||'').toUpperCase()+'2026'; }
 function inviteText(){
-  return 'حمّل تطبيق خدمات المنيا — Minya Service: كل خدمات المحافظة في مكان واحد، إعلانات وطلبات بعروض أسعار ومقدمي خدمة. كود دعوتي: '+inviteCode()+'\nحمّل التطبيق من هنا (أحدث نسخة دائماً): '+APP_DOWNLOAD_URL;
+  return 'حمّل تطبيق خدمات المنيا — Minya Service: كل خدمات المحافظة في مكان واحد، إعلانات وطلبات بعروض أسعار ومقدمي خدمة. كود دعوتي: '+inviteCode()+'\nحمّل التطبيق من هنا (أحدث نسخة دائماً):\n'+APP_DOWNLOAD_URL;
 }
 /* homeAdLinkNorm: يقبل رابط https:// أو tel:… أو رقم هاتف خام (010… / +20…)
    فيحوّله لـ tel:+20… — ويرجع null لو القيمة غير صالحة (فتظهر رسالة خطأ بدل الحفظ). */
@@ -4799,7 +4896,7 @@ function saveMyProfile(){
   if(phone && phoneKey(phone)!==phoneKey(me.phone) && accountsWithPhone(phone, me.id)>=3){ toast(PHONE_LIMIT_MSG); return; }
   var oldName=me.name;
   me.name=name;
-  me.phone=phone; me.whats=phoneToWhats(phone);
+  if(me.phone&&phone&&me.phone!==phone){me.verified=false;me.verifyStatus='';me.verifyCode='';} me.phone=phone; me.whats=phoneToWhats(phone);
   me.center=$('peCenter').value;
   /* تعديل S7 — تغيير المركز من الملف الشخصي: اشتق الإحداثيات من CENTRE_LATLNG
      (نفس إصلاح المركز اليدوي في التسجيل) عشان الإعلانات والمسافات ما تفضلش على المركز القديم */
@@ -7527,8 +7624,7 @@ function addComment(adId){
 /* تعليقات عامة على الطلبات — من غير نجوم أصلاً */
 function reqCommentsHtml(rid){
   var list=(S.reqComments&&S.reqComments[rid])||[];
-  if(!list.length) return '<p class="small">لا توجد تعليقات بعد — كن أول من يعلّق على الطلب ده.</p>';
-  return list.map(function(c){ return '<div class="review"><div class="spread"><b>'+esc(c.by)+'</b><span class="small">'+esc(c.date)+'</span></div><p style="margin:4px 0 0">'+esc(c.text)+'</p></div>'; }).join('');
+  return moreWrap('req-comments', list.map(function(c){ return '<div class="review"><div class="spread"><b>'+esc(c.by)+'</b><span class="small">'+esc(c.date)+'</span>'+ownDots('rev-request',rid,c.id,isMineReview(c))+'</div><p style="margin:4px 0 0">'+esc(c.text)+'</p></div>'; }), '<p class="small">لا توجد تعليقات بعد — كن أول من يعلّق على الطلب ده.</p>');
 }
 function addReqComment(rid){
   var el=$('reqCmtText'); var txt=el? el.value.trim():''; if(!txt){ toast('اكتب تعليقك أولاً'); return; }
@@ -7960,7 +8056,7 @@ function sbPushProfile(u){
   var av=''; try{ av=avatarUrl(u)||''; }catch(e){}
   var full={name:u.name,role:(u.role==='provider'||u.role==='admin')?u.role:'client',phone:u.phone||null,whatsapp:u.whats||u.whatsapp||null,
     center:u.center||null,category:u.cat||u.category||null,about:u.about||null,local_user_id:u.id,
-    verified:!!u.verified,gold:!!u.gold,gold_expires_at:u.goldExpiresAt?new Date(u.goldExpiresAt).toISOString():null,banned:!!u.banned};
+    verified:!!u.verified,verify_status:u.verifyStatus||null,verify_code:u.verifyCode||null,gold:!!u.gold,gold_expires_at:u.goldExpiresAt?new Date(u.goldExpiresAt).toISOString():null,banned:!!u.banned};
   if(av&&/^https:\/\//.test(av)) full.avatar_url=av;
   if(u._sbId) return sbPatchVerified('profiles','id=eq.'+encodeURIComponent(u._sbId),full,'admin').then(function(){ u._sbPushed=true; return true; }).catch(function(e){ dbLogAdd('دفع ملف عضو فشل: '+e.message); return null; });
   if(sbIsUuid(u.id)) return sbPatchVerified('profiles','id=eq.'+encodeURIComponent(u.id),full,'admin').then(function(){ u._sbId=u.id; u._sbPushed=true; return true; }).catch(function(e){ dbLogAdd('دفع ملف عضو فشل: '+e.message); return null; });
@@ -8330,7 +8426,7 @@ function sbMergeProfileRow(r,full){
     if(r.category){ u.cat=r.category; u.category=r.category; }
     if(r.about) u.about=r.about;
     if(r.avatar_url) u.avatar=r.avatar_url;
-    u.verified=!!r.verified; u.gold=goldLive; u.goldExpiresAt=r.gold_expires_at?Date.parse(r.gold_expires_at):null;
+    u.verified=!!r.verified; if(r.verify_status!==undefined){u.verifyStatus=r.verify_status||'';u.verifyCode=r.verify_code||'';} u.gold=goldLive; u.goldExpiresAt=r.gold_expires_at?Date.parse(r.gold_expires_at):null;
     if(full) u.banned=!!r.banned;
     return 1;
   }
@@ -8348,7 +8444,7 @@ function sbPullProfiles(){
   if(!sbEnabled()) return Promise.resolve(null);
   var pub=sbReq('public_profiles','GET',null,'select=id,local_user_id,name,role,center,category,about,avatar_url,verified,gold,gold_expires_at,created_at,phone,whatsapp&limit=200','public')
     .then(function(rows){ var n=0; if(Array.isArray(rows)) rows.forEach(function(r){ n+=sbMergeProfileRow(r,false); }); return n; }).catch(function(){ return 0; });
-  var full=S.adminAuthed?sbReq('profiles','GET',null,'select=id,local_user_id,name,role,phone,whatsapp,center,category,about,avatar_url,verified,gold,gold_expires_at,banned,created_at&limit=200','admin')
+  var full=S.adminAuthed?sbReq('profiles','GET',null,'select=id,local_user_id,name,role,phone,whatsapp,center,category,about,avatar_url,verified,gold,gold_expires_at,banned,verify_status,verify_code,verify_requested_at,created_at&limit=200','admin')
     .then(function(rows){ var n=0; if(Array.isArray(rows)) rows.forEach(function(r){ n+=sbMergeProfileRow(r,true); }); return n; }).catch(function(){ return 0; }):Promise.resolve(0);
   return Promise.all([pub,full]).then(function(res){ var n=res[0]+res[1]; if(n) try{persistStateNow();}catch(e){} return n; });
 }
@@ -10223,5 +10319,102 @@ label{font-size:13px}
 #view-provider .row-btns .btn:not(.grow){padding-bottom:0}
 #view-provider .row-btns .btn:not(.grow) i{transform:none}
 </style>
+<style id="contactSmallCss">
+/* Smaller contact words 2026-12-14 — Abdullah: «صغر كلمة واتساب وكلمة اتصال».
+   Font 14→12.5, icon 18→16, height stays 44, optical alignment kept
+   (group lifted 3px, icon dropped 2px onto the word's line). */
+.row-btns .btn-call,.row-btns .btn-wa,.fixed-contact .btn,
+#view-provider .row-btns .btn.grow,#view-request .row-btns .btn.grow,
+#view-ad .row-btns .btn.grow,
+.card .row-btns .btn-call.grow,.card .row-btns .btn-wa.grow{
+  font-size:12.5px;height:44px;min-height:44px;gap:5px}
+.row-btns .btn-call i,.row-btns .btn-wa i,.fixed-contact .btn i,
+#view-provider .row-btns .btn.grow i,#view-request .row-btns .btn.grow i,
+#view-ad .row-btns .btn.grow i{
+  width:16px;height:16px;flex:0 0 16px;font-size:15px}
+</style>
+<style id="shareFitCss">
+/* Share/invite prominent grid + app-wide word-to-button fit 2026-12-15.
+   Abdullah standing rule: always fit word size to button size, ALL buttons.
+   Root cause: share row flex-wrap squeezed WhatsApp to 51px, text clipped,
+   siblings uneven 59-332px. Fix: equal 2-col grid, brand colours. */
+.share-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}
+.share-grid .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  height:50px;min-height:50px;padding:0 10px;font-size:14.5px;font-weight:800;
+  line-height:1.15;border-radius:14px;white-space:nowrap;text-align:center;
+  box-shadow:0 2px 8px rgba(0,0,0,.10)}
+.share-grid .btn i{display:inline-flex;align-items:center;justify-content:center;
+  width:20px;height:20px;flex:0 0 20px;font-size:19px;line-height:1;transform:translateY(1px)}
+.share-grid .share-main{grid-column:1/-1;height:54px;min-height:54px;font-size:15.5px;border-radius:15px}
+.share-grid .share-main i{width:22px;height:22px;flex-basis:22px;font-size:21px}
+.share-grid .share-copy{height:50px;min-height:50px;font-size:14.5px;box-shadow:none}
+.share-fb{background:#1877f2;border:1.5px solid #1877f2;color:#fff}
+.share-tg{background:#229ed9;border:1.5px solid #229ed9;color:#fff}
+.share-x{background:#111;border:1.5px solid #111;color:#fff}
+.share-grid .btn:active{transform:scale(.97)}
+/* word-to-button fit, app-wide: font scales with button height/width,
+   long labels wrap inside taller button instead of clipping */
+.btn{font-weight:800;line-height:1.2;text-align:center}
+.row-btns .btn{min-height:44px;font-size:13.5px;padding:8px 10px}
+.mini,.btn-compact{font-size:12.5px;padding:7px 11px}
+.chip,.srch-tab,.admin-tabs button{font-size:12.5px;padding:7px 13px}
+.more{font-size:12.5px}
+.acct-row b{font-size:14.5px}
+#bottomNav>button{font-size:11px}
+</style>
+
+<script>
+/* ===== توثيق الرقم داخل التطبيق ===== */
+function verifyBoxHtml(me){
+  if(!me||S.user==='guest') return '';
+  if(me.verified) return '<div class="small" style="margin-top:8px;color:var(--green,#128c4a);font-weight:700"><i class="fa-solid fa-shield-halved"></i> رقمك موثّق — علامة التوثيق ظاهرة على حسابك وإعلاناتك.</div>';
+  if(me.verifyStatus==='pending') return '<div class="panel-card" style="margin-top:10px;padding:12px;background:#fff8e6"><b>طلب التوثيق قيد المراجعة</b><div class="small" style="margin:6px 0">ابعت رسالة الواتساب الجاهزة من رقمك المسجل عشان الإدارة تتأكد إن الرقم في إيدك.</div><button class="btn btn-green" style="min-height:44px" onclick="sendVerifyWhats()"><i class="fa-brands fa-whatsapp"></i> ابعت تأكيد الواتساب</button></div>';
+  return '<div class="panel-card" style="margin-top:10px;padding:12px"><b>وثّق رقمك مجاناً</b><div class="small" style="margin:6px 0">علامة توثيق على حسابك وإعلاناتك تزود ثقة العملاء. هنفتح واتساب الإدارة برسالة جاهزة من رقمك المسجل.</div><button class="btn btn-amber" style="min-height:44px" onclick="requestPhoneVerify()"><i class="fa-solid fa-shield-halved"></i> وثّق رقمي</button></div>';
+}
+function verifyWaLink(me){
+  var msg='توثيق رقم — خدمات المنيا\nالاسم: '+me.name+'\nالرقم: '+me.phone+'\nكود التوثيق: '+me.verifyCode;
+  return 'https://wa.me/201031323687?text='+encodeURIComponent(msg);
+}
+function sendVerifyWhats(){ var me=userOf(S.user); if(me) window.open(verifyWaLink(me),'_blank'); }
+function requestPhoneVerify(){
+  var me=userOf(S.user); if(!me||S.user==='guest'){ toast('سجّل دخولك الأول'); return; }
+  if(!me.phone){ toast('ضيف رقم هاتفك في بيانات حسابك الأول'); return; }
+  me.verifyCode='V'+Math.floor(100000+Math.random()*900000);
+  me.verifyStatus='pending';
+  persistStateNow(); renderAccount();
+  var id=me._sbId||(sbIsUuid(me.id)?me.id:null);
+  if(id&&sbEnabled()) sbPatchById('profiles',id,{verify_status:'pending',verify_code:me.verifyCode,verify_requested_at:new Date().toISOString()},'member');
+  window.open(verifyWaLink(me),'_blank');
+  toast('اتسجل طلب التوثيق — ابعت رسالة الواتساب من رقمك المسجل');
+}
+function adminVerifyRequestsHtml(){
+  var pend=S.users.filter(function(u){return u.verifyStatus==='pending'&&!u.verified;});
+  if(!pend.length) return '';
+  return '<div class="panel-card" style="padding:12px;margin-bottom:12px;background:#fff8e6"><h3 style="margin:0 0 8px">طلبات توثيق الرقم ('+pend.length+')</h3>'
+   +pend.map(function(u){ return '<div class="tbl-row"><b>'+esc(u.name)+'</b><div class="small">'+esc(safePhoneDisplay(u.phone))+' — كود: '+esc(u.verifyCode||'')+'</div>'
+    +'<div class="acts"><button class="mini btn-green" onclick="decideVerify(\''+u.id+'\',true)">موافقة وتوثيق</button>'
+    +'<button class="mini btn-red" onclick="decideVerify(\''+u.id+'\',false)">رفض</button></div></div>'; }).join('')+'</div>';
+}
+function decideVerify(id,ok){
+  var u=userOf(id); if(!u) return;
+  var snap={verified:u.verified,verifyStatus:u.verifyStatus,verifyCode:u.verifyCode};
+  u.verified=!!ok; u.verifyStatus=ok?'approved':'rejected'; if(ok) u.verifyCode='';
+  sbPushProfile(u).then(function(r){
+    if(r===null){ u.verified=snap.verified; u.verifyStatus=snap.verifyStatus; u.verifyCode=snap.verifyCode; toast('الحفظ على السيرفر فشل — ما اتغيّرش حاجة'); renderAdmin('members'); return; }
+    adminLog((ok?'توثيق رقم ':'رفض توثيق رقم ')+u.name);
+    notifyFor(u.id,'fa-shield-halved',ok?'رقمك بقى موثّق':'طلب التوثيق اترفض',ok?'مبروك، علامة التوثيق بقت ظاهرة على حسابك وإعلاناتك.':'طلب توثيق رقمك اترفض، كلّم الإدارة واتساب لو محتاج مساعدة.','none','');
+    toast(ok?'بقى موثّق':'اترفض الطلب'); renderAdmin('members');
+  });
+}
+var _renderAdminVerify=renderAdmin;
+renderAdmin=function(tab){
+  _renderAdminVerify(tab);
+  if((tab||adminTab)==='members'){
+    var box=$('adminBody')||document.querySelector('#view-admin .admin-body')||document.querySelector('#view-admin');
+    var html=adminVerifyRequestsHtml();
+    if(box&&html&&box.innerHTML.indexOf('طلبات توثيق الرقم')===-1) box.insertAdjacentHTML('afterbegin',html);
+  }
+};
+</script>
 </body>
 </html>
