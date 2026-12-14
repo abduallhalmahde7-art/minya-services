@@ -10111,5 +10111,38 @@ body{padding-bottom:calc(92px + var(--safe-bottom))}
 .pe-avatar-badge{position:absolute;bottom:0;inset-inline-end:0;width:26px;height:26px;border-radius:99px;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;border:2px solid var(--surface)}
 input[type=file]{min-height:44px;padding:8px 10px;font-size:13px}
 </style>
+
+<style id="btnFitCss">
+/* Button size system 2026-12-14: primary 48 / secondary+compact 44 / icon 44 touch, smaller visual. Style only. */
+.btn{min-height:48px;padding:12px 16px;font-size:15px;line-height:1.2;border-radius:12px}
+.btn i{font-size:16px;width:18px;text-align:center;flex:0 0 18px}
+.row-btns{align-items:stretch}
+.row-btns .btn,.fixed-contact .btn{min-height:44px;height:44px;padding:8px 10px;font-size:13.5px;border-radius:11px;flex:1 1 0;min-width:0;white-space:nowrap}
+.row-btns .btn i,.fixed-contact .btn i{font-size:16px}
+.row-btns .btn:not(.grow),.fixed-contact .btn:not(.grow){flex:0 0 44px;padding:8px 0}
+.btn-compact,.mini{min-height:44px;height:44px;padding:8px 12px;font-size:13px;border-radius:10px}
+.chip,.srch-tab,.admin-tabs button{min-height:44px;height:44px;padding:8px 15px;font-size:13px;display:inline-flex;align-items:center}
+.more{min-height:44px;padding:8px 4px}
+.hd-btn{width:44px;height:44px;font-size:16px}
+.fav-btn{width:44px;height:44px;top:3px;inset-inline-end:3px;font-size:15px;background:radial-gradient(circle at center,rgba(255,255,255,.95) 16px,transparent 17px);box-shadow:none;filter:drop-shadow(0 1px 3px rgba(0,0,0,.25));display:flex;align-items:center;justify-content:center;padding:0}
+.fav-btn:active{transform:scale(.9)}
+.sheet .x,.srch-mic,.local-ads .la-arrow{width:44px;height:44px;flex:0 0 44px;font-size:15px;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.sheet .x{background:radial-gradient(circle at center,var(--surface2) 17px,transparent 18px)}
+.local-ads .la-arrow{background:radial-gradient(circle at center,rgba(0,0,0,.45) 17px,transparent 18px)}
+.recent-row .x{min-width:44px;min-height:44px;padding:8px}
+.fchip{min-height:44px;padding:4px 6px 4px 12px}
+.fchip button{min-width:44px;min-height:44px;margin:-8px -6px -8px 0;padding:8px;font-size:14px}
+.star-pick button{width:44px;height:44px;padding:6px;font-size:24px}
+.btn-revive{min-height:48px;padding:12px 18px;font-size:15px;border-radius:12px}
+.btn-revive-sm,.dev-card .dev-btn{min-height:44px;height:44px;padding:8px 14px;font-size:13.5px}
+.sugg-row{min-height:48px}
+.acct-row{min-height:56px}
+button[style*="min-height:3"],button[style*="min-height:30"],button[style*="min-height:32"],button[style*="min-height:34"],button[style*="min-height:36"]{min-height:44px!important}
+.local-ads .la-dots{bottom:0;gap:0}
+.local-ads .la-dots button{width:24px;height:44px;background:transparent;position:relative}
+.local-ads .la-dots button::after{content:"";position:absolute;top:50%;right:50%;transform:translate(50%,-50%);width:8px;height:8px;border-radius:99px;background:rgba(255,255,255,.45)}
+.local-ads .la-dots button.on{width:32px;background:transparent}
+.local-ads .la-dots button.on::after{width:20px;background:#fbbf24}
+</style>
 </body>
 </html>
