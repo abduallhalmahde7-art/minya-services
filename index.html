@@ -822,7 +822,7 @@ function renderTicker(){
 function renderSettings(){
   $('appName').textContent=S.settings.appName; $('footName').textContent=S.settings.appName;
   document.title=S.settings.appName+' — النسخة الاحترافية الكاملة';
-  $('footWa').textContent=S.settings.adminPhone; var admWa=phoneToWhats(S.settings.adminWhats); $('footWa').href=admWa? 'https://wa.me/'+admWa : '#'; $('footWa').style.display=admWa? '' : 'none';
+  $('footWa').textContent=S.settings.adminPhone; var admWa=(typeof phoneToWhats==='function')? phoneToWhats(S.settings.adminWhats) : String(S.settings.adminWhats||'').replace(/\D/g,''); $('footWa').href=admWa? 'https://wa.me/'+admWa : '#'; $('footWa').style.display=admWa? '' : 'none';
   $('footVoda').textContent=S.settings.vodafone;
   renderTicker();
 }
@@ -3727,7 +3727,6 @@ function memberAuthPanelHtml(){
     +'<div><label>الباسورد</label><input id="memPass" type="password" dir="ltr" style="text-align:left" placeholder="••••••••" autocomplete="current-password" value=""></div></div>'
     +'<div class="row-btns"><button class="btn btn-green grow" id="memInBtn" onclick="memberSignIn()">تسجيل الدخول</button></div>'
     +'<div class="row-btns" style="margin-top:8px"><button class="btn btn-ghost grow" onclick="openForgotPassword()"><i class="fa-solid fa-key"></i> نسيت كلمة السر؟</button></div>'
-    +'<div class="row-btns" style="margin-top:8px"><button class="btn btn-ghost grow" id="memResendBtn" onclick="memberResendConfirm()"><i class="fa-solid fa-envelope"></i> إعادة إرسال رسالة تأكيد الإيميل</button></div>'
     +'<div class="row-btns" style="margin-top:8px"><button class="btn btn-line grow" onclick="authShowSignup()">إنشاء حساب جديد</button></div>'
     +'<p class="small" id="memMsg" style="margin-bottom:0"></p></div>';
   }
@@ -3773,6 +3772,31 @@ function memberBusy(b){ ['memInBtn','memUpBtn'].forEach(function(id){ var x=$(id
 /* ===== حسابي: تحكم كامل + منتهية + مدفوعة (2،3،11) ===== */
 function renderAccount(){
   checkExpiry();
+  /* بوابة الزائر: من غير جلسة دخول صالحة، حسابي = ترحيب + تسجيل دخول/إنشاء حساب بس.
+     ممنوع ظهور أي ملف شخصي أو عناصر حساب (كان بيظهر حساب «أحمد سامي» المحلي
+     المتبقي في حالة الجهاز حتى للزائر). */
+  var _sess=(typeof memberSession==='function')? memberSession(): null;
+  var _admSess=(typeof sbAuthValidSession==='function')? sbAuthValidSession(): null;
+  if(!_sess && !_admSess){
+    var _raw=(typeof memberRawSession==='function')? memberRawSession(): null;
+    if(_raw && _raw.refresh_token && typeof memberEnsureSession==='function'){
+      memberEnsureSession(function(sess){ if(sess && currentView==='account') renderAccount(); });
+    } else if(S.user!=='guest'){
+      /* هوية محلية متبقية من غير جلسة = زائر فعلياً */
+      S.user='guest'; S.memberAuthEmail=''; S.adminAuthed=false;
+      try{ persistStateNow(); }catch(e){}
+      try{ renderNotifDot(); syncAdminLink(); }catch(e){}
+    }
+    acctSub=null;
+    $('view-account').innerHTML=
+      '<section class="blk"><div class="panel-card" style="text-align:center; padding:22px 16px">'
+      +'<span class="avatar lg" style="margin:0 auto 10px"><i class="fa-solid fa-user"></i></span>'
+      +'<h2 style="margin:0 0 6px; font-size:20px">أهلاً بيك في خدمات المنيا</h2>'
+      +'<p class="small" style="margin:0">سجّل دخولك أو اعمل حساب جديد عشان تنشر إعلانك أو طلبك وتتابع رسائلك وطلباتك.</p>'
+      +'</div></section>'
+      + memberAuthPanelHtml();
+    return;
+  }
   var me=userOf(S.user);
   var myAds=S.ads.filter(function(a){ return a.userId===S.user && a.status!=='expired'; });
   var myExpired=S.ads.filter(function(a){ return a.userId===S.user && a.status==='expired'; });
@@ -11322,6 +11346,50 @@ renderAdmin=function(tab){
     });
   }
 };
+})();
+</script>
+
+<script>
+/* ===== فحص شامل 2026-12-15: بوابات الزائر زي التطبيقات الكبيرة =====
+   زائر = من غير جلسة صالحة ولا جلسة قابلة للتجديد. الهوية المحلية المتبقية
+   على الجهاز ما تتحولش لحساب ظاهر في أي شاشة. */
+(function(){
+  function guestNow(){
+    var sess=(typeof memberSession==='function')?memberSession():null;
+    var adm=(typeof sbAuthValidSession==='function')?sbAuthValidSession():null;
+    if(sess||adm) return false;
+    var raw=(typeof memberRawSession==='function')?memberRawSession():null;
+    if(raw&&raw.refresh_token) return false; /* تجديد جارٍ */
+    return true;
+  }
+  window.isGuestNow=guestNow;
+  function normalize(){
+    if(guestNow() && S.user!=='guest'){
+      S.user='guest'; S.memberAuthEmail=''; S.adminAuthed=false;
+      try{persistStateNow();}catch(e){}
+      try{renderNotifDot();syncAdminLink();}catch(e){}
+    }
+    var mine=document.querySelector('#reqFilterChips [data-rf="mine"]');
+    if(mine) mine.style.display=guestNow()?'none':'';
+    if(guestNow() && S.reqFilterVal==='mine') S.reqFilterVal='all';
+  }
+  window.normalizeGuestIdentity=normalize;
+  var _goAudit=go;
+  go=function(v){
+    normalize();
+    if(guestNow() && ['publish','notifs','favs','chat','admin'].indexOf(v)>-1){
+      toast('سجّل دخولك الأول عشان تكمل');
+      return _goAudit('account');
+    }
+    if(v==='admin' && !S.adminAuthed && !(typeof isAdminOrStaff==='function'&&isAdminOrStaff())){
+      toast('لوحة التحكم لصاحب التطبيق والموظفين بس');
+      return _goAudit('account');
+    }
+    var r=_goAudit(v); normalize(); return r;
+  };
+  /* أفعال الزائر: مفضلة/متابعة تفتح الدخول مباشرة */
+  if(typeof toggleFav==='function'){ var _tf=toggleFav; toggleFav=function(id){ normalize(); if(guestNow()){ toast('سجّل دخولك الأول'); go('account'); return; } return _tf(id); }; }
+  normalize();
 })();
 </script>
 </body>
