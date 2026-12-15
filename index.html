@@ -1127,7 +1127,9 @@ function openAd(id, keep){
   var revs=S.reviews[id]||[];
   var ratedRevs=revs.filter(function(r){ return (r.stars||0)>0; });
   var adComments=revs.filter(function(r){ return r.commentOnly || !((r.stars||0)>0); });
-  var similar=S.ads.filter(function(x){ return x.id!==id && x.cat===a.cat && x.status==='approved' && !isDemoAd(x) && !userOf(x.userId).banned; }).slice(0,3);
+  var similar=S.ads.filter(function(x){ return x.id!==id && x.cat===a.cat && x.status==='approved' && !x.soldAt && !isDemoAd(x) && !userOf(x.userId).banned; })
+  .sort(function(x,y){ var sx=(x.sub===a.sub?2:0)+(x.center===a.center?1:0), sy=(y.sub===a.sub?2:0)+(y.center===a.center?1:0);
+    return (sy-sx)||(Math.abs((x.price||0)-(a.price||0))-Math.abs((y.price||0)-(a.price||0)))||((y.createdAt||0)-(x.createdAt||0)); }).slice(0,4);
   var sellerAds=S.ads.filter(function(x){ return x.userId===u.id && x.id!==id && x.status==='approved' && !isDemoAd(x); });
   var waText=encodeURIComponent('سلام عليكم، شفت إعلانك «'+a.title+'» على خدمات المنيا وعايز أستفسر.');
   var shareText=encodeURIComponent('شوف الإعلان ده على خدمات المنيا: '+a.title+' — '+fmt(a.price)+' جنيه في '+a.center+'\nحمّل التطبيق:\n'+APP_DOWNLOAD_URL);
@@ -12008,6 +12010,622 @@ html[data-theme="dark"] footer.site{background:#07120d;color:#b7c8bc}
   if(typeof _ra==='function'&&!_ra._themeWrapped){var wrapped=function(){var r=_ra.apply(this,arguments);inject();return r;};wrapped._themeWrapped=true;window.renderAccount=wrapped;}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',inject);else inject();
   try{var mq=matchMedia('(prefers-color-scheme: dark)');var onCh=function(e){var saved=null;try{saved=localStorage.getItem(KEY);}catch(x){}if(saved!=='light'&&saved!=='dark')apply(e.matches?'dark':'light',false);};if(mq.addEventListener)mq.addEventListener('change',onCh);}catch(e){}
+})();
+</script>
+<!-- Famous-apps 20 (Abdullah approved all, 2026-12-15): upgrade/replace existing, never duplicate.
+     Calm sizing: 44px targets, 13-14px labels, one toolbar/row per screen. -->
+<style id="famous20Css">
+.f20-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0;padding:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.f20-toolbar select,.f20-toolbar input{height:42px;border-radius:10px;padding:0 10px;font-size:13.5px;max-width:100%}
+.f20-toolbar select{flex:1 1 100%}.f20-toolbar input{flex:1 1 120px;min-width:0}.f20-toolbar .chip{min-height:40px;padding:7px 12px;font-size:13px}
+.f20-btn{min-height:44px;padding:9px 14px;border-radius:12px;font-size:13.5px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.f20-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.f20-row .f20-btn{flex:1 1 140px}
+.f20-note{display:flex;gap:9px;align-items:flex-start;padding:11px 12px;border-radius:13px;background:var(--gold-soft);border:1px solid var(--line);font-size:13px;line-height:1.7;margin:10px 0}
+.f20-note i{margin-top:3px;color:var(--gold)}
+.f20-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.f20-stat{background:var(--surface2);border:1px solid var(--line);border-radius:13px;padding:10px 6px;text-align:center}
+.f20-stat b{display:block;font-size:17px}.f20-stat span{font-size:12px;color:var(--ink2)}
+.f20-trust{display:flex;flex-wrap:wrap;gap:5px 10px;font-size:11.5px;color:var(--ink2);margin:5px 0 2px;line-height:1.5}
+.f20-trust i{color:var(--brand)}
+.f20-sold{position:absolute;inset:auto 10px 10px auto;background:#7f1d1d;color:#fff;font-weight:900;font-size:12px;padding:4px 11px;border-radius:999px;z-index:3}
+.card{position:relative}
+.f20-quick{display:flex;gap:7px;overflow-x:auto;padding:8px 2px;scrollbar-width:none}.f20-quick::-webkit-scrollbar{display:none}
+.f20-quick button{flex:0 0 auto;min-height:40px;padding:7px 13px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:13px;font-weight:700}
+.chat-tools{display:flex;gap:6px;align-items:center}.chat-tools .f20-icon{width:44px;height:44px;flex:0 0 44px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--brand);font-size:16px}
+.chat-tools .f20-icon.rec{background:#b91c1c;color:#fff}
+.msg img.chat-photo{max-width:min(240px,100%);border-radius:12px;display:block;margin-bottom:5px}
+.msg audio{width:min(240px,100%);height:38px;display:block}
+.msg .ticks{color:var(--brand);font-weight:900;letter-spacing:-2px}
+.f20-typing{min-height:20px;font-size:12.5px;color:var(--ink2);padding:2px 4px}
+.f20-info{max-height:68vh;overflow:auto;line-height:1.9;font-size:14px}.f20-info h4{margin:16px 0 4px;font-size:15px}.f20-info p,.f20-info li{color:var(--ink2)}
+.f20-faq{border:1px solid var(--line);border-radius:13px;margin:8px 0;background:var(--surface)}
+.f20-faq summary{cursor:pointer;padding:12px 14px;font-weight:800;font-size:14px;min-height:44px}
+.f20-faq p{padding:0 14px 12px;margin:0}
+#f20Map{height:min(44vh,420px);border-radius:14px;overflow:hidden;border:1px solid var(--line);direction:ltr;background:var(--surface2)}
+.f20-map-list{display:grid;gap:8px;margin-top:10px;max-height:180px;overflow:auto}
+.f20-map-list button{text-align:right;min-height:44px;padding:9px 12px;border-radius:11px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:13px}
+.google-btn{background:var(--surface)!important;color:var(--ink)!important;border:1.5px solid var(--line)!important}
+.google-g{font-weight:900;font-size:18px;background:linear-gradient(90deg,#4285f4,#ea4335,#fbbc05,#34a853);-webkit-background-clip:text;background-clip:text;color:transparent}
+html[data-theme="dark"] .f20-quick button,html[data-theme="dark"] .f20-map-list button{background:#16241e;color:#e8f3ec}
+@media(min-width:768px){.f20-toolbar select{flex:0 1 220px}.f20-toolbar input{flex:0 1 150px}}
+@media(max-width:420px){.f20-toolbar input{flex:1 1 120px}.f20-stats{grid-template-columns:repeat(3,1fr)}}
+</style>
+<script>
+(function(){
+'use strict';
+function lsGet(k,f){try{var v=JSON.parse(localStorage.getItem(k)||'null');return v==null?f:v;}catch(e){return f;}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+function me(){return (typeof userOf==='function')?userOf(S.user):{};}
+function guest(){return typeof isGuest==='function'&&isGuest();}
+function needLogin(a){if(guest()){openLoginPrompt(a);return true;}return false;}
+function persist(){try{persistStateNow();}catch(e){}}
+function sbTry(table,payload,conflict){try{if(typeof sbPush==='function')return sbPush(table,payload,conflict||null,'member');}catch(e){}return Promise.resolve(null);}
+function uidUuid(x){return typeof sbIsUuid==='function'&&sbIsUuid(x);}
+
+/* ---------- 1) Push: upgrade existing WebPush entry, honest FCM block ---------- */
+window.f20PushStatus=function(){
+  if(!('Notification' in window))return 'المتصفح ده لا يدعم إشعارات التليفون';
+  if(Notification.permission==='granted')return 'مفعّلة على الجهاز ده';
+  if(Notification.permission==='denied')return 'مرفوضة من إعدادات الجهاز';
+  return 'لسه ما اتفعّلتش على الجهاز ده';
+};
+window.f20EnablePush=function(){
+  if(needLogin('تفعيل إشعارات التليفون'))return;
+  if(!('Notification' in window)){toast('المتصفح ده لا يدعم الإشعارات');return;}
+  Notification.requestPermission().then(function(p){
+    if(p==='granted'){toast('اتفعّلت الإشعارات على الجهاز ده');if(typeof minyaWebPushSubscribe==='function')minyaWebPushSubscribe();}
+    else toast('الإشعارات لسه مش مفعّلة — فعّلها من إعدادات الجهاز');
+    if(currentView==='account')renderAccount();
+  }).catch(function(){toast('تعذّر طلب إذن الإشعارات');});
+};
+
+/* ---------- 2+3) Block/report + safety (report reuses existing openReport) ---------- */
+function blocked(){var b=lsGet('minyaBlockedV1',[]);return Array.isArray(b)?b:[];}
+window.f20IsBlocked=function(uid){return blocked().indexOf(String(uid))>-1;};
+window.f20ToggleBlock=function(uid){
+  if(needLogin('حظر مستخدم'))return;
+  var b=blocked(),i=b.indexOf(String(uid)),u=userOf(uid);
+  if(i>-1){b.splice(i,1);lsSet('minyaBlockedV1',b);toast('اتفك حظر '+u.name);}
+  else{
+    b.push(String(uid));lsSet('minyaBlockedV1',b);toast('اتحظر '+u.name+' — مش هتقدر تراسله ولا يراسلك من هنا');
+    if(uidUuid(S.user)&&uidUuid(uid))sbTry('user_blocks',{blocker_id:S.user,blocked_id:uid,local_blocked_id:String(uid)},'blocker_id,blocked_id');
+  }
+  if(currentView==='chat')renderChat();else if(currentView==='provider')openProvider(uid);
+};
+window.f20ChatMenu=function(peerId){
+  var u=userOf(peerId),isB=f20IsBlocked(peerId);
+  openModal('<h3>'+esc(u.name)+'</h3><p class="small">خيارات الأمان للمحادثة دي.</p><div class="f-row">'
+  +'<button class="btn btn-line f20-btn" onclick="closeModal();openReportUser(\''+esc(peerId)+'\')"><i class="fa-regular fa-flag"></i> إبلاغ عن المستخدم</button>'
+  +'<button class="btn '+(isB?'btn-green':'btn-red')+' f20-btn" onclick="closeModal();f20ToggleBlock(\''+esc(peerId)+'\')"><i class="fa-solid fa-ban"></i> '+(isB?'فك الحظر':'حظر المستخدم')+'</button>'
+  +'<button class="btn btn-ghost f20-btn" onclick="closeModal();openProvider(\''+esc(peerId)+'\')">عرض صفحة مقدم الخدمة</button></div>');
+};
+
+/* ---------- 4+5) Terms/privacy/about/contact/help (one calm info sheet) ---------- */
+var INFO={
+terms:{t:'شروط الاستخدام',h:'<h4>طبيعة الخدمة</h4><p>خدمات المنيا — Minya Service منصة مجانية تربط العملاء بمقدمي الخدمة داخل محافظة المنيا. الاتفاق والدفع والتنفيذ مسؤولية الطرفين، والمنصة ليست طرفًا في التعاقد.</p><h4>حسابك ومحتواك</h4><ul><li>اكتب بيانات صحيحة، ولا تنشر إعلانًا مضللًا أو مخالفًا للقانون.</li><li>أنت مسؤول عن صورك ونصوصك وأسعارك.</li><li>للإدارة مراجعة أو إخفاء أو حذف المحتوى المخالف وحظر الحسابات المسيئة.</li></ul><h4>الدفع والميزات المدفوعة</h4><p>الميزات الاختيارية تُدفع بفودافون كاش على الرقم الرسمي الظاهر داخل التطبيق فقط، وتُفعَّل بعد مراجعة الإدارة للوصل. لا تحوّل لأي رقم آخر يدّعي أنه الإدارة.</p><h4>الأمان</h4><p>قابل الطرف الآخر في مكان آمن، وعاين الخدمة أو السلعة قبل الدفع، ولا ترسل عربونًا لشخص لا تعرفه.</p>'},
+privacy:{t:'سياسة الخصوصية',h:'<h4>البيانات اللي بنستخدمها</h4><p>الاسم ورقم الهاتف والبريد والمركز ونوع الخدمة، والمحتوى اللي بتنشره، ورسائل المحادثات الخاصة بين الطرفين.</p><h4>الموقع</h4><p>بعد إذنك عند أول فتح، الموقع الدقيق بيظهر للعملاء على الخريطة وبيتعرض نصيًا بالمركز والقرية فقط، عشان العميل يعرف مكانك ويوصلك. تقدر توقف إذن الموقع من إعدادات الجهاز في أي وقت.</p><h4>المشاركة</h4><p>لا نبيع بياناتك. رقم هاتفك وواتساب بيظهروا للتواصل كما هو معتاد في تطبيقات الإعلانات. المحادثات الخاصة لا تظهر للعامة، وتُفتح للإدارة عند بلاغ أو نزاع فقط.</p><h4>حقوقك</h4><p>تقدر تعدّل بياناتك أو تحذف حسابك من «حسابي»، وتتواصل معنا واتساب لأي طلب يخص بياناتك.</p>'},
+about:{t:'من نحن',h:'<p><b>خدمات المنيا — Minya Service</b> تطبيق مجاني لكل مراكز محافظة المنيا: إعلانات وطلبات وعروض أسعار ومحادثات خاصة وتقييمات، في مكان واحد هادي وسهل.</p><p>هدفنا إن العميل يوصل لأقرب مقدم خدمة موثوق، وإن كل صنايعي ومحل ونشاط في المنيا يوصل لعملائه من غير تكلفة نشر.</p>'},
+contact:{t:'تواصل معنا',h:'<p>للدعم أو بلاغ عاجل أو استفسار عن ميزة مدفوعة، كلّمنا واتساب على الرقم الرسمي. بنرد في أقرب وقت ممكن.</p>'}
+};
+window.openInfoPage=function(kind){
+  var d=INFO[kind]||INFO.about;
+  var extra=(kind==='contact'||kind==='about')?'<div class="f20-row"><a class="btn btn-wa f20-btn" target="_blank" rel="noopener noreferrer" href="https://wa.me/201031323687?text='+encodeURIComponent('سلام عليكم، محتاج مساعدة في تطبيق خدمات المنيا')+'"><i class="fa-brands fa-whatsapp"></i> دعم واتساب</a><a class="btn btn-line f20-btn" href="mailto:abduallhalmahde7@gmail.com"><i class="fa-solid fa-envelope"></i> البريد</a></div>':'';
+  openModal('<h3>'+d.t+'</h3><div class="f20-info">'+d.h+extra+'</div>');
+};
+window.openHelpCentre=function(){
+  var faqs=[
+   ['إزاي أنشر إعلان؟','اضغط «انشر» تحت، اختار إعلان، اكتب العنوان والقسم والسعر والوصف وصورة لو حابب، وبعدين «نشر الإعلان». لو المراجعة مفعّلة هيوصلك إشعار بالنتيجة.'],
+   ['إزاي أنشر طلب وأستقبل عروض؟','اضغط «انشر» واختار طلب، اوصف الشغل وميزانيتك. مقدمو الخدمة هيبعتوا عروض أسعار، وتقدر تقبل عرض وتتابع التنفيذ خطوة بخطوة.'],
+   ['الدفع للميزات المدفوعة إزاي؟','بفودافون كاش على الرقم الرسمي الظاهر داخل التطبيق فقط، وبعدين ارفع صورة الوصل والإدارة تراجع وتفعّل. لا تحوّل لأي رقم تاني.'],
+   ['إزاي أوثّق رقمي؟','من «حسابي» اضغط «وثّق رقمي»، وهيتفتح واتساب الإدارة بكود جاهز. ابعته، وبعد اعتماد الإدارة تظهر شارة التوثيق.'],
+   ['حد بيضايقني في المحادثة، أعمل إيه؟','افتح قائمة ⋮ فوق المحادثة واختار «إبلاغ» أو «حظر المستخدم». الحظر بيوقف المراسلة بينكم من هنا.'],
+   ['إزاي أفعّل إشعارات التليفون؟','من «حسابي ← إشعارات التليفون» اضغط تفعيل ووافق على إذن الجهاز.'],
+   ['نسيت كلمة السر؟','من شاشة تسجيل الدخول اضغط «نسيت كلمة السر؟» واتبع الخطوات. لو مش لاقي الرسالة في البريد الوارد، افتح تطبيق Gmail ودور في مجلد «الرسائل غير المرغوب فيها» — هتلاقي الرسالة هناك، والرمز بتاعك موجود فيها.']
+  ];
+  openModal('<h3>مركز المساعدة</h3><div class="f20-info">'
+   +faqs.map(function(f){return '<details class="f20-faq"><summary>'+f[0]+'</summary><p>'+f[1]+'</p></details>';}).join('')
+   +'<div class="f20-row"><a class="btn btn-wa f20-btn" target="_blank" rel="noopener noreferrer" href="https://wa.me/201031323687?text='+encodeURIComponent('سلام عليكم، محتاج مساعدة في تطبيق خدمات المنيا')+'"><i class="fa-brands fa-whatsapp"></i> دعم واتساب</a><button class="btn btn-line f20-btn" onclick="openInfoPage(\'terms\')">الشروط والخصوصية</button></div></div>');
+};
+
+/* ---------- 6+7+20) Unified alerts: saved search / price drop / followed provider ---------- */
+function alertSeen(){return lsGet('minyaAlertSeenV1',{});}
+function markSeen(k){var s=alertSeen();s[k]=Date.now();var ks=Object.keys(s);if(ks.length>600)ks.slice(0,ks.length-600).forEach(function(x){delete s[x];});lsSet('minyaAlertSeenV1',s);}
+function adText(a){return ((a.title||'')+' '+(a.desc||'')+' '+(a.sub||'')+' '+catOf(a.cat).name).toLowerCase();}
+window.checkAlerts=function(ad){
+  if(!ad||ad.userId===S.user||ad.status!=='approved'||isDemoAd(ad))return;
+  var seen=alertSeen();
+  (S.alerts||[]).forEach(function(al){
+    var q=String(al.text||'').trim().toLowerCase();if(!q)return;
+    var ok=adText(ad).indexOf(q)>-1&&(!al.cat||al.cat===ad.cat)&&(!al.center||al.center==='كل المراكز'||al.center===ad.center)
+      &&(!al.maxPrice||Number(ad.price)<=Number(al.maxPrice));
+    var k='al:'+al.id+':'+ad.id;
+    if(ok&&!seen[k]){markSeen(k);notify('fa-bell','نزل إعلان مطابق لبحثك','«'+al.text+'»: '+ad.title+' — '+fmt(ad.price)+' جنيه في '+ad.center,'ad',ad.id);}
+  });
+  if((S.following||[]).indexOf(ad.userId)>-1){
+    var k2='fol:'+ad.id;
+    if(!seen[k2]){markSeen(k2);notify('fa-bullhorn','إعلان جديد من مقدم بتتابعه',userOf(ad.userId).name+' نشر: «'+ad.title+'» — '+fmt(ad.price)+' جنيه','ad',ad.id);}
+  }
+};
+window.f20ScanAlerts=function(baseline){
+  var seen=alertSeen(),now=Date.now();
+  (S.ads||[]).forEach(function(a){
+    if(!a||a.status!=='approved'||isDemoAd(a))return;
+    if(baseline){markSeen('al-base:'+a.id);return;}
+    if(a.createdAt&&now-a.createdAt>14*86400000)return;
+    checkAlerts(a);
+  });
+  /* price drop on favourites: compare with price when favourited / last seen */
+  var fp=lsGet('minyaFavPricesV1',{});
+  (S.favs||[]).forEach(function(id){
+    var a=adOf(id);if(!a)return;var p=Number(a.price)||0;
+    if(fp[id]!=null&&p>0&&p<Number(fp[id])){
+      var k='drop:'+id+':'+p;
+      if(!seen[k]){markSeen(k);notify('fa-tag','سعر إعلان في مفضلتك نزل','«'+a.title+'» بقى '+fmt(p)+' جنيه بدل '+fmt(fp[id])+' جنيه','ad',id);}
+    }
+    if(p>0)fp[id]=p;
+  });
+  lsSet('minyaFavPricesV1',fp);
+};
+/* upgrade existing alert form: add optional max price, keep one entry point */
+var _openAlert=openAlert;
+openAlert=function(prefill){
+  if(needLogin('حفظ تنبيه بحث'))return;
+  _openAlert();
+  var t=$('alText');if(t&&prefill)t.value=prefill;
+  var btn=document.querySelector('#modalRoot .btn-amber');
+  if(btn&&!$('alMax')){
+    var d=document.createElement('div');
+    d.innerHTML='<label>أقصى سعر (اختياري)</label><input id="alMax" type="number" min="0" inputmode="numeric" placeholder="مثال: 500">';
+    btn.parentNode.insertBefore(d,btn);
+  }
+};
+var _submitAlert=submitAlert;
+submitAlert=function(){
+  var before=(S.alerts||[]).length,maxEl=$('alMax'),max=maxEl?Number(maxEl.value)||0:0;
+  _submitAlert();
+  if((S.alerts||[]).length>before){
+    var al=S.alerts[S.alerts.length-1];if(max>0)al.maxPrice=max;
+    /* same saved search, not a second list */
+    try{
+      var saved=srchSaved();
+      if(!saved.some(function(x){return x&&x.q===al.text;})){saved.unshift({q:al.text,at:Date.now(),alert:true});srchStoreSet(SRCH_SAVED_KEY,saved.slice(0,30));}
+    }catch(e){}
+    persist();
+    if(uidUuid(S.user))sbTry('search_alerts',{user_id:S.user,query:al.text,category:al.cat||null,center:al.center||null,max_price:max||null,local_alert_id:al.id},'user_id,local_alert_id');
+  }
+};
+var _toggleFav=toggleFav;
+toggleFav=function(id){
+  var was=(S.favs||[]).indexOf(id)>-1;
+  _toggleFav(id);
+  var fp=lsGet('minyaFavPricesV1',{}),a=adOf(id);
+  if(!was&&a)fp[id]=Number(a.price)||0;else delete fp[id];
+  lsSet('minyaFavPricesV1',fp);
+};
+var _toggleFollow=toggleFollow;
+toggleFollow=function(uid){
+  if(needLogin('متابعة مقدم خدمة'))return;
+  var was=(S.following||[]).indexOf(uid)>-1;
+  _toggleFollow(uid);
+  if(uidUuid(S.user)&&uidUuid(uid)){
+    if(was){try{sbReq('provider_follows','DELETE',null,'follower_id=eq.'+encodeURIComponent(S.user)+'&provider_id=eq.'+encodeURIComponent(uid),'member').catch(function(){});}catch(e){}}
+    else sbTry('provider_follows',{follower_id:S.user,provider_id:uid},'follower_id,provider_id');
+  }
+  persist();
+};
+
+/* ---------- 8) Ad draft autosave (text fields; photos stay device-picker only) ---------- */
+var DRAFT_KEY='minyaAdDraftV1';
+function draftFields(){return ['naTitle','naCat','naSub','naCenter','naPrice','naDesc'];}
+function saveDraft(){
+  var d={at:Date.now()},any=false;
+  draftFields().forEach(function(id){var el=$(id);if(el){d[id]=el.value;if(String(el.value||'').trim())any=true;}});
+  var f=$('naFeatured');if(f)d.naFeatured=!!f.checked;
+  if(any)lsSet(DRAFT_KEY,d);
+  var s=$('f20DraftState');if(s)s.textContent=any?'اتحفظت مسودتك تلقائيًا':'';
+}
+window.f20ClearDraft=function(){try{localStorage.removeItem(DRAFT_KEY);}catch(e){}renderPublishPage();toast('اتمسحت المسودة');};
+var _renderPublish=renderPublishPage;
+renderPublishPage=function(){
+  _renderPublish();
+  if((S.publishKind||'ad')!=='ad')return;
+  var title=$('naTitle');if(!title)return;
+  var d=lsGet(DRAFT_KEY,null),has=d&&draftFields().some(function(id){return d[id];});
+  if(has){
+    draftFields().forEach(function(id){var el=$(id);if(el&&d[id]!=null){el.value=d[id];if(id==='naCat'){var sub=$('naSub');if(sub)sub.innerHTML=subOptions(el.value);}}});
+    var f=$('naFeatured');if(f)f.checked=!!d.naFeatured;
+  }
+  var h=document.querySelector('#view-publish h2');
+  if(h&&!$('f20DraftBar')){
+    var bar=document.createElement('div');bar.id='f20DraftBar';bar.className='f20-note';
+    bar.innerHTML='<i class="fa-solid fa-floppy-disk"></i><span class="grow">'+(has?'رجّعنا مسودتك اللي كنت كاتبها. ':'مسودتك بتتحفظ تلقائيًا وانت بتكتب.')+' <span id="f20DraftState"></span></span>'
+      +(has?'<button class="mini btn-line" onclick="f20ClearDraft()">ابدأ من جديد</button>':'');
+    h.parentNode.insertBefore(bar,h.nextSibling);
+  }
+  draftFields().concat(['naFeatured']).forEach(function(id){var el=$(id);if(el){el.addEventListener('input',saveDraft);el.addEventListener('change',saveDraft);}});
+};
+var _submitAd=submitAd;
+submitAd=function(){
+  var before=(S.ads||[]).length;
+  _submitAd();
+  if((S.ads||[]).length>before){
+    try{localStorage.removeItem(DRAFT_KEY);}catch(e){}
+    checkAlerts(S.ads[0]);
+  }
+};
+
+/* ---------- 9+10) Sold / renew reminder / ad stats (extend existing controls) ---------- */
+window.f20ToggleSold=function(id){
+  var a=adOf(id);if(!a||a.userId!==S.user)return;
+  if(a.status==='sold'||a.soldAt){a.soldAt=null;if(a.status==='sold')a.status='approved';toast('رجع الإعلان متاح');}
+  else{a.soldAt=Date.now();a.status='sold';toast('اتعلّم الإعلان «تم البيع / اكتمل» ومش هيظهر في القوائم');}
+  persist();if(typeof sbPushAd==='function')sbPushAd(a);
+  if(a._sbId&&typeof sbPatchById==='function')sbPatchById('ads',a._sbId,{sold_at:a.soldAt?new Date(a.soldAt).toISOString():null},'member');
+  renderAccount();
+};
+window.f20AdStats=function(id){
+  var a=adOf(id);if(!a)return;
+  var chats=0;var cv=S.convos||{};
+  Object.keys(cv).forEach(function(k){if(cv[k]&&cv[k].kind==='ad'&&String(cv[k].refId)===String(id))chats++;});
+  var days=a.createdAt?Math.max(0,Math.floor((Date.now()-a.createdAt)/86400000)):0;
+  openModal('<h3>إحصائيات إعلانك</h3><p class="small">'+esc(a.title)+'</p>'
+   +'<div class="f20-stats"><div class="f20-stat"><b>'+fmt(a.views||0)+'</b><span>مشاهدة</span></div>'
+   +'<div class="f20-stat"><b>'+fmt(a.favCount||0)+'</b><span>في المفضلة</span></div>'
+   +'<div class="f20-stat"><b>'+fmt(chats)+'</b><span>محادثة</span></div></div>'
+   +'<p class="small">منشور من '+days+' يوم'+(a.expiresAt?' — صلاحيته: '+daysLeft(a.expiresAt):'')+(a.soldAt?' — <b>تم البيع / اكتمل</b>':'')+'</p>'
+   +'<div class="f20-row"><button class="btn btn-line f20-btn" onclick="closeModal();editMyAd(\''+esc(id)+'\')">تعديل الإعلان</button>'
+   +'<button class="btn btn-green f20-btn" onclick="closeModal();renewAd(\''+esc(id)+'\')">تجديد الإعلان</button></div>');
+};
+var _myAdControls=myAdControls;
+myAdControls=function(a){
+  var h=_myAdControls(a),sold=(a.status==='sold'||a.soldAt);
+  return h.replace(/<\/div>$/,'')
+   +'<button class="mini '+(sold?'btn-green':'btn-line')+'" onclick="f20ToggleSold(\''+esc(a.id)+'\')"><i class="fa-solid fa-circle-check"></i> '+(sold?'رجّعه متاح':'تم البيع')+'</button>'
+   +'<button class="mini btn-ghost" onclick="f20AdStats(\''+esc(a.id)+'\')"><i class="fa-solid fa-chart-simple"></i> إحصائيات</button></div>';
+};
+window.f20RenewReminders=function(){
+  var seen=alertSeen(),now=Date.now();
+  (S.ads||[]).forEach(function(a){
+    if(!a||a.userId!==S.user||!a.expiresAt||a.soldAt)return;
+    var left=a.expiresAt-now,k='renew:'+a.id+':'+Math.floor(a.expiresAt/86400000);
+    if(left>0&&left<=2*86400000&&!seen[k]){markSeen(k);notify('fa-rotate','إعلانك قرب ينتهي','«'+a.title+'» صلاحيته '+daysLeft(a.expiresAt)+' — جدّده من «إعلاناتي» بضغطة واحدة.','ad',a.id);}
+  });
+};
+
+/* ---------- 11+12+19) Similar/same provider already in details; trust line on cards, recent cap ---------- */
+function replyLabel(u){
+  if(!u)return '';
+  if(u.replyMins!=null&&isFinite(u.replyMins)){var m=Number(u.replyMins);return m<60?'يرد عادة خلال '+Math.max(5,Math.round(m))+' دقيقة':'يرد عادة خلال '+Math.max(1,Math.round(m/60))+' ساعة';}
+  /* derive from local convos where peer replied after my message */
+  var gaps=[],cv=S.convos||{};
+  Object.keys(cv).forEach(function(k){var c=cv[k];if(!c||String(c.peerId)!==String(u.id)||!c.msgs)return;
+    for(var i=1;i<c.msgs.length;i++){var p=c.msgs[i-1],m=c.msgs[i];
+      if(p.from===S.user&&m.from===u.id&&p.ts&&m.ts&&m.ts>p.ts)gaps.push((m.ts-p.ts)/60000);}});
+  if(!gaps.length)return u.online?'نشط الآن':'';
+  gaps.sort(function(a,b){return a-b;});var med=gaps[Math.floor(gaps.length/2)];
+  return med<60?'يرد عادة خلال '+Math.max(5,Math.round(med))+' دقيقة':'يرد عادة خلال '+Math.max(1,Math.round(med/60))+' ساعة';
+}
+window.f20ReplyLabel=replyLabel;
+var _adCard=adCard;
+adCard=function(a){
+  var h=_adCard(a),u=userOf(a.userId),done=(typeof providerDoneCount==='function')?providerDoneCount(u):(u.done||0);
+  var trust='<div class="f20-trust"><span><i class="fa-solid fa-circle-check"></i> أتمّ '+fmt(done)+' عملية</span>'
+    +(replyLabel(u)?'<span><i class="fa-regular fa-clock"></i> '+esc(replyLabel(u))+'</span>':'')
+    +(a.soldAt||a.status==='sold'?'<span><b>تم البيع</b></span>':'')+'</div>';
+  if(h.indexOf('row-btns')>-1)h=h.replace('<div class="row-btns">',trust+'<div class="row-btns">');else h=h.replace('</div></article>',trust+'</div></article>');
+  if(a.soldAt||a.status==='sold')h=h.replace('</article>','<span class="f20-sold">تم البيع</span></article>');
+  return h;
+};
+var _openAd=openAd;
+openAd=function(id,keep){
+  _openAd(id,keep);
+  if(Array.isArray(S.recent))S.recent=S.recent.slice(0,12);
+  var a=adOf(id);
+  if(a&&(a.soldAt||a.status==='sold')){
+    var v=$('view-ad');
+    if(v&&!v.querySelector('.f20-sold-note')){
+      var n=document.createElement('div');n.className='f20-note f20-sold-note';
+      n.innerHTML='<i class="fa-solid fa-circle-check"></i><span>الإعلان ده <b>تم بيعه / اكتمل</b> — شوف الإعلانات المشابهة تحت.</span>';
+      var cover=v.querySelector('.detail-cover');if(cover&&cover.parentNode)cover.parentNode.insertBefore(n,cover.nextSibling);
+    }
+  }
+};
+window.f20ClearRecent=function(){S.recent=[];persist();renderHome();toast('اتمسحت «شوهدت مؤخرًا»');};
+
+/* ---------- 13+14+15) Map pins + category filters + sort/price (one toolbar) ---------- */
+if(!S.filter)S.filter={center:'الكل',query:'',cat:null,sub:null};
+var _adVisible=adVisible;
+adVisible=function(a){
+  if(a&&(a.soldAt||a.status==='sold'))return false;
+  if(!_adVisible(a))return false;
+  var f=S.filter||{},u=userOf(a.userId);
+  if(f.priceMin!=null&&Number(a.price)<Number(f.priceMin))return false;
+  if(f.priceMax!=null&&Number(a.price)>Number(f.priceMax))return false;
+  if(f.onlyVerified&&!u.verified)return false;
+  if(f.onlyGold&&!u.gold)return false;
+  if(f.onlyPhoto&&!(a.img||(a.images&&a.images.length)))return false;
+  return true;
+};
+window.f20SetFilter=function(k,v){
+  if(k==='priceMin'||k==='priceMax')S.filter[k]=(v===''||v==null)?null:Math.max(0,Number(v)||0);
+  else S.filter[k]=v;
+  if(currentView==='cat')renderCat();else if(currentView==='home')renderHome();
+};
+window.f20ClearFilters=function(){
+  S.filter.priceMin=null;S.filter.priceMax=null;S.filter.onlyVerified=false;S.filter.onlyGold=false;S.filter.onlyPhoto=false;
+  if(currentView==='cat')renderCat();else renderHome();
+};
+function toolbarHtml(){
+  var f=S.filter||{};
+  return '<div class="f20-toolbar" id="f20Toolbar">'
+   +'<select aria-label="ترتيب الإعلانات" onchange="setSort(this.value);var t=document.getElementById(\'f20Toolbar\');if(t)t.querySelector(\'select\').value=this.value">'
+   +[['new','الأحدث'],['near','الأقرب لي'],['cheap','الأرخص أولاً'],['exp','الأغلى أولاً'],['rate','الأعلى تقييماً']].map(function(o){return '<option value="'+o[0]+'"'+(((f.sort||'new')===o[0])?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select>'
+   +'<input type="number" min="0" inputmode="numeric" placeholder="السعر من" value="'+(f.priceMin==null?'':f.priceMin)+'" onchange="f20SetFilter(\'priceMin\',this.value)" aria-label="السعر من">'
+   +'<input type="number" min="0" inputmode="numeric" placeholder="إلى" value="'+(f.priceMax==null?'':f.priceMax)+'" onchange="f20SetFilter(\'priceMax\',this.value)" aria-label="السعر إلى">'
+   +'<button class="chip'+(f.onlyVerified?' on':'')+'" onclick="f20SetFilter(\'onlyVerified\',!S.filter.onlyVerified)">موثّق</button>'
+   +'<button class="chip'+(f.onlyGold?' on':'')+'" onclick="f20SetFilter(\'onlyGold\',!S.filter.onlyGold)">ذهبي</button>'
+   +'<button class="chip'+(f.onlyPhoto?' on':'')+'" onclick="f20SetFilter(\'onlyPhoto\',!S.filter.onlyPhoto)">بصورة</button>'
+   +'<button class="chip" onclick="openMapPins()"><i class="fa-solid fa-map-location-dot"></i> الخريطة</button>'
+   +((f.priceMin!=null||f.priceMax!=null||f.onlyVerified||f.onlyGold||f.onlyPhoto)?'<button class="chip" onclick="f20ClearFilters()">مسح الفلاتر</button>':'')
+   +'</div>';
+}
+var _renderCat=renderCat;
+renderCat=function(){
+  _renderCat();
+  var chips=$('subChips');
+  if(chips&&!$('f20Toolbar')){var d=document.createElement('div');d.innerHTML=toolbarHtml();chips.parentNode.insertBefore(d.firstChild,chips.nextSibling);}
+  else if($('f20Toolbar')){$('f20Toolbar').outerHTML=toolbarHtml();}
+  /* apply price/trust filters to the same grid (no second list) */
+  if(catTabVal==='ads'){
+    var ads=(S.ads||[]).filter(function(a){
+      return a.cat===currentCat&&a.status==='approved'&&!a.soldAt&&a.status!=='sold'&&!isDemoAd(a)&&!userOf(a.userId).banned
+        &&(!currentSub||a.sub===currentSub)&&(S.filter.center==='الكل'||a.center===S.filter.center)
+        &&(typeof adMatchesQuery!=='function'||adMatchesQuery(a))&&adVisible(Object.assign({},a,{cat:null}))!==false;
+    });
+    /* adVisible above rechecks centre/query; cat already matched */
+    ads=sortAds(ads);
+    if(typeof sponsorPinFirst==='function')ads=sponsorPinFirst(ads,currentCat);
+    var grid=$('catAds');if(grid)grid.innerHTML=ads.slice(0,window._catShown||40).map(adCard).join('');
+    var empty=$('catEmpty');if(empty)empty.classList.toggle('hide',ads.length>0);
+  }
+};
+function adCoords(a){
+  if(a.lat!=null&&a.lng!=null&&isFinite(a.lat)&&isFinite(a.lng))return [Number(a.lat),Number(a.lng),true];
+  var u=userOf(a.userId);
+  if(u&&u.lat!=null&&u.lng!=null&&isFinite(u.lat)&&isFinite(u.lng))return [Number(u.lat),Number(u.lng),true];
+  var p=(typeof CENTRE_LATLNG!=='undefined')?CENTRE_LATLNG[a.center]:null;
+  if(!p)return null;
+  var h=0,s=String(a.id);for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%997;
+  return [p[0]+((h%21)-10)*0.004,p[1]+(((h/21)|0)%21-10)*0.004,false];
+}
+window.openMapPins=function(){
+  var list=(S.ads||[]).filter(function(a){return a.status==='approved'&&!a.soldAt&&!isDemoAd(a)&&adCoords(a)&&(currentView!=='cat'||a.cat===currentCat);}).slice(0,80);
+  openModal('<h3>الإعلانات على الخريطة</h3><p class="small">اضغط أي دبوس أو إعلان لفتحه. الدبوس التقريبي حوالين المركز لما الموقع الدقيق مش متاح.</p>'
+   +'<div id="f20Map"></div><div class="f20-map-list">'
+   +(list.length?list.map(function(a){return '<button onclick="closeModal();openAd(\''+esc(a.id)+'\')"><b>'+esc(a.title)+'</b> — '+fmt(a.price)+' جنيه — '+esc(a.center)+'</button>';}).join(''):'<p class="small">لا توجد إعلانات بموقع حاليًا.</p>')
+   +'</div>');
+  function draw(){
+    var el=$('f20Map');if(!el||!window.L)return;
+    var map=L.map(el).setView([28.2,30.8],9);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(map);
+    var pts=[];
+    list.forEach(function(a){var c=adCoords(a);pts.push([c[0],c[1]]);
+      var m=L.marker([c[0],c[1]]).addTo(map);
+      m.bindPopup('<b>'+esc(a.title)+'</b><br>'+fmt(a.price)+' جنيه — '+esc(a.center)+(c[2]?'':' (تقريبي)'));
+      m.on('click',function(){setTimeout(function(){closeModal();openAd(a.id);},650);});
+    });
+    if(pts.length)map.fitBounds(pts,{padding:[24,24],maxZoom:13});
+    setTimeout(function(){map.invalidateSize();},250);
+  }
+  if(window.L){draw();return;}
+  if(!document.querySelector('link[data-leaflet]')){
+    var css=document.createElement('link');css.rel='stylesheet';css.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';css.setAttribute('data-leaflet','1');document.head.appendChild(css);
+  }
+  var sc=document.createElement('script');sc.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+  sc.onload=draw;
+  sc.onerror=function(){var el=$('f20Map');if(el)el.innerHTML='<div class="empty" style="height:100%">الخريطة مش متاحة دلوقتي — اختار من القائمة تحت.</div>';};
+  document.head.appendChild(sc);
+};
+
+/* ---------- 16+17) Chat: photo/voice/typing/read receipts/quick replies ---------- */
+var QUICK=['سلام عليكم، الإعلان لسه متاح؟','السعر نهائي ولا فيه تفاوض؟','ممكن تفاصيل أكتر؟','إمتى أقدر أستلم / تبدأ؟','تمام، اتفقنا. شكرًا ليك'];
+function msgHtml(c,m){
+  var me=m.from===S.user,peer=userOf(c.peerId),body='';
+  if(m.kind==='photo'&&safeImgUrl(m.media))body='<img class="chat-photo" src="'+esc(safeImgUrl(m.media))+'" alt="صورة في المحادثة">';
+  else if(m.kind==='voice'&&/^data:audio\/(webm|ogg|mp4|mpeg);base64,[a-zA-Z0-9+/=]+$/.test(String(m.media||'')))body='<audio controls preload="metadata" src="'+m.media+'"></audio>';
+  if(m.text)body+=esc(m.text);
+  var ticks='';
+  if(me)ticks=' <span class="ticks" title="'+(m.readAt?'اتقرت':'اتبعتت')+'">'+(m.readAt?'✓✓':'✓')+'</span>';
+  return '<div class="msg '+(me?'me':'them')+'">'+body+'<small>'+(me?'أنت':esc(peer.name))+' — '+esc(m.date||'')+ticks+'</small></div>';
+}
+chatMsgsHtml=function(c){
+  var peer=userOf(c.peerId);
+  if(!c.msgs.length)return '<p class="small" style="text-align:center">ابدأ المحادثة — دي محادثة خاصة بينك وبين '+esc(peer.name)+' بس.</p>';
+  return c.msgs.map(function(m){return msgHtml(c,m);}).join('');
+};
+function pushChat(c,msg,preview){
+  c.msgs.push(msg);c.updatedAt=Date.now();c.lastReadAt=Date.now();persist();
+  if(typeof sbPushMessage==='function'){
+    var extra={convoId:c.id,adId:(c.kind==='ad'?c.refId:null),peerId:c.peerId};
+    sbPushMessage(c.kind==='request'?c.refId:null,preview||msg.text||'',extra);
+    /* media columns after SQL; graceful before it */
+    if(msg.kind&&msg.kind!=='text'&&typeof sbReq==='function'&&uidUuid(S.user)){
+      sbReq('chat_media','POST',{sender_id:S.user,local_convo_id:c.id,kind:msg.kind,media_url:(/^https:\/\//.test(msg.media||'')?msg.media:null),local_msg_id:msg.id},null,'member').catch(function(){});
+    }
+  }
+  if(c.peerId!==S.user)notifyFor(c.peerId,'fa-comments','رسالة جديدة من '+userOf(S.user).name,'«'+String(preview||msg.text||'').slice(0,120)+'» — بخصوص «'+c.title+'». اضغط لفتح المحادثة والرد.','chat',c.id);
+  var box=$('chatMsgs');if(box){box.innerHTML=chatMsgsHtml(c);box.scrollTop=box.scrollHeight;}
+}
+sendChatMsg=function(convoId){
+  var inp=$('chatMsgInput');if(!inp)return;var t=inp.value.trim();if(!t)return;
+  var c=(S.convos||{})[convoId];if(!c)return;
+  if(f20IsBlocked(c.peerId)){toast('المستخدم ده محظور — فك الحظر الأول عشان تراسله');return;}
+  inp.value='';
+  pushChat(c,{id:'m'+Date.now(),from:S.user,kind:'text',text:t,date:'الآن',ts:Date.now()},t);
+};
+window.f20QuickReply=function(text){
+  var inp=$('chatMsgInput');if(!inp)return;inp.value=text;inp.focus();
+};
+window.f20ChatPhoto=function(inp,convoId){
+  var f=inp.files&&inp.files[0];inp.value='';if(!f)return;
+  var c=(S.convos||{})[convoId];if(!c||f20IsBlocked(c.peerId))return;
+  if(typeof laDownscale==='function')laDownscale(f,function(d){
+    if(!d){toast('الصورة لم تُقرأ — جرّب صورة تانية');return;}
+    pushChat(c,{id:'m'+Date.now(),from:S.user,kind:'photo',media:d,text:'',date:'الآن',ts:Date.now()},'📷 صورة');
+  });
+};
+var _rec=null,_recChunks=[],_recConvo=null;
+window.f20VoiceToggle=function(convoId,btn){
+  var c=(S.convos||{})[convoId];if(!c||f20IsBlocked(c.peerId))return;
+  if(_rec&&_rec.state==='recording'){_rec.stop();return;}
+  if(!navigator.mediaDevices||!window.MediaRecorder){toast('تسجيل الصوت مش مدعوم على الجهاز ده');return;}
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+    _recChunks=[];_recConvo=c;
+    _rec=new MediaRecorder(stream);
+    _rec.ondataavailable=function(e){if(e.data&&e.data.size)_recChunks.push(e.data);};
+    _rec.onstop=function(){
+      stream.getTracks().forEach(function(t){t.stop();});
+      if(btn){btn.classList.remove('rec');btn.innerHTML='<i class="fa-solid fa-microphone"></i>';}
+      var blob=new Blob(_recChunks,{type:_rec.mimeType||'audio/webm'});
+      if(blob.size>900000){toast('الرسالة الصوتية طويلة — سجّل واحدة أقصر');return;}
+      var rd=new FileReader();
+      rd.onload=function(){pushChat(_recConvo,{id:'m'+Date.now(),from:S.user,kind:'voice',media:String(rd.result||''),text:'',date:'الآن',ts:Date.now()},'🎤 رسالة صوتية');};
+      rd.readAsDataURL(blob);
+    };
+    _rec.start();
+    if(btn){btn.classList.add('rec');btn.innerHTML='<i class="fa-solid fa-stop"></i>';}
+    toast('بيسجّل… اضغط تاني للإرسال');
+    setTimeout(function(){if(_rec&&_rec.state==='recording')_rec.stop();},60000);
+  }).catch(function(){toast('محتاج إذن الميكروفون عشان تسجّل صوت');});
+};
+function typingKey(c){return 'minyaTyping:'+c.id+':'+S.user;}
+window.f20Typing=function(convoId){
+  var c=(S.convos||{})[convoId];if(!c)return;
+  try{localStorage.setItem(typingKey(c),String(Date.now()));}catch(e){}
+  if(uidUuid(S.user)&&typeof sbReq==='function'&&!window._f20TypingBusy){
+    window._f20TypingBusy=true;
+    sbReq('chat_typing','POST',{user_id:S.user,local_convo_id:c.id,updated_at:new Date().toISOString()},'on_conflict=user_id,local_convo_id','member')
+      .catch(function(){}).then(function(){setTimeout(function(){window._f20TypingBusy=false;},2500);});
+  }
+};
+function peerTyping(c){
+  try{
+    var keys=Object.keys(localStorage);
+    for(var i=0;i<keys.length;i++){
+      if(keys[i].indexOf('minyaTyping:'+c.id+':')===0&&keys[i]!==typingKey(c)){
+        if(Date.now()-Number(localStorage.getItem(keys[i])||0)<4000)return true;
+      }
+    }
+  }catch(e){}
+  return false;
+}
+renderChat=function(){
+  var c=currentConvo?(S.convos||{})[currentConvo]:null,v=$('view-chat');if(!v)return;
+  if(!c){v.innerHTML='<button class="btn btn-ghost mt" onclick="chatGoBack()"><i class="fa-solid fa-arrow-right"></i> رجوع</button><div class="empty panel-card mt"><i class="fa-regular fa-comments"></i>المحادثة دي مش موجودة.</div>';return;}
+  var peer=userOf(c.peerId),peerWa=(typeof waLinkFor==='function')?waLinkFor(peer.whats||peer.phone):'',isB=f20IsBlocked(c.peerId);
+  /* read receipts: opening marks peer messages read; my ticks show when peer read marker exists */
+  c.msgs.forEach(function(m){if(m.from!==S.user&&!m.readAt)m.readAt=Date.now();});
+  if(c.peerReadAt)c.msgs.forEach(function(m){if(m.from===S.user&&m.ts&&m.ts<=c.peerReadAt)m.readAt=c.peerReadAt;});
+  v.innerHTML=
+   '<button class="btn btn-ghost mt" onclick="chatGoBack()"><i class="fa-solid fa-arrow-right"></i> رجوع</button>'
+  +'<div class="panel-card mt"><div class="flex"><span class="avatar">'+esc(peer.name.charAt(0))+'</span><div class="grow"><b>'+esc(peer.name)+'</b>'+verifiedBadge(peer)
+  +'<div class="small">محادثة خاصة — بخصوص: '+esc(c.title)+(replyLabel(peer)?' — '+esc(replyLabel(peer)):'')+'</div></div>'
+  +'<button class="btn btn-ghost" style="min-width:44px;min-height:44px" onclick="f20ChatMenu(\''+esc(c.peerId)+'\')" aria-label="خيارات الأمان">⋮</button></div>'
+  +'<div class="f20-note"><i class="fa-solid fa-shield-halved"></i><span>خليك في أمان: قابل في مكان عام، عاين قبل ما تدفع، ومتحوّلش عربون لحد ما تعرفوش. الدفع للميزات المدفوعة على رقم فودافون كاش الرسمي داخل التطبيق بس.</span></div>'
+  +(isB?'<div class="f20-note"><i class="fa-solid fa-ban"></i><span class="grow">المستخدم ده محظور عندك.</span><button class="mini btn-green" onclick="f20ToggleBlock(\''+esc(c.peerId)+'\')">فك الحظر</button></div>':'')
+  +'<div class="chatbox mt"><div class="msgs" id="chatMsgs" style="height:340px">'+chatMsgsHtml(c)+'</div>'
+  +'<div class="f20-typing" id="f20Typing">'+(peerTyping(c)?esc(peer.name)+' بيكتب الآن…':'')+'</div>'
+  +'<div class="f20-quick">'+QUICK.map(function(q){return '<button onclick="f20QuickReply(\''+esc(q).replace(/'/g,"\\'")+'\')">'+esc(q)+'</button>';}).join('')+'</div>'
+  +'<div class="chat-send chat-tools">'
+  +'<label class="f20-icon" style="display:flex;align-items:center;justify-content:center;cursor:pointer" aria-label="إرسال صورة"><i class="fa-regular fa-image"></i><input type="file" accept="image/*" style="display:none" onchange="f20ChatPhoto(this,\''+esc(c.id)+'\')" '+(isB?'disabled':'')+'></label>'
+  +'<button class="f20-icon" onclick="f20VoiceToggle(\''+esc(c.id)+'\',this)" aria-label="رسالة صوتية" '+(isB?'disabled':'')+'><i class="fa-solid fa-microphone"></i></button>'
+  +'<input id="chatMsgInput" placeholder="اكتب رسالتك…" oninput="f20Typing(\''+esc(c.id)+'\')" onkeydown="if(event.key===\'Enter\')sendChatMsg(\''+esc(c.id)+'\')" '+(isB?'disabled':'')+'>'
+  +'<button class="btn btn-amber" style="min-width:48px;min-height:44px" onclick="sendChatMsg(\''+esc(c.id)+'\')" aria-label="إرسال" '+(isB?'disabled':'')+'><i class="fa-solid fa-paper-plane"></i></button></div></div>'
+  +(peerWa?'<a class="btn btn-wa grow mt" style="width:100%" target="_blank" rel="noopener noreferrer" href="'+peerWa+'"><i class="fa-brands fa-whatsapp"></i> أو كمّل على واتساب</a>':'')
+  +'</div>';
+  var box=$('chatMsgs');if(box)box.scrollTop=box.scrollHeight;
+  clearInterval(window._f20TypingIv);
+  window._f20TypingIv=setInterval(function(){
+    var el=$('f20Typing');if(!el){clearInterval(window._f20TypingIv);return;}
+    el.textContent=peerTyping(c)?(peer.name+' بيكتب الآن…'):'';
+  },1500);
+};
+
+/* ---------- 18) Google sign-in (Supabase OAuth; provider must be enabled in dashboard) ---------- */
+window.signInWithGoogle=function(){
+  try{
+    var redirect=location.origin+location.pathname;
+    location.href=sbBase()+'/auth/v1/authorize?provider=google&redirect_to='+encodeURIComponent(redirect);
+  }catch(e){toast('تعذّر فتح دخول جوجل');}
+};
+function injectGoogle(){
+  var btn=$('memInBtn');
+  if(btn&&!$('googleSignInBtn')){
+    var row=document.createElement('div');row.className='row-btns';row.style.marginTop='8px';
+    row.innerHTML='<button class="btn google-btn grow f20-btn" id="googleSignInBtn" onclick="signInWithGoogle()"><span class="google-g">G</span> الدخول بجوجل</button>';
+    btn.parentNode.parentNode.insertBefore(row,btn.parentNode.nextSibling);
+  }
+}
+
+/* ---------- Account/help/footer entry points: one row each, logout stays last ---------- */
+function acctInject(){
+  injectGoogle();
+  var v=$('view-account');if(!v||$('f20AcctRows'))return;
+  var logout=null;
+  v.querySelectorAll('button').forEach(function(b){if(/تسجيل الخروج/.test(b.textContent))logout=b;});
+  var panel=v.querySelector('.panel-card');
+  if(!panel||guest())return;
+  var rows=document.createElement('section');rows.className='blk';rows.id='f20AcctRows';
+  rows.innerHTML='<div class="panel-card" style="padding:8px">'
+   +acctRow('fa-bell','إشعارات التليفون',f20PushStatus(),"f20EnablePush()")
+   +acctRow('fa-circle-question','مركز المساعدة','أسئلة شائعة ودعم واتساب',"openHelpCentre()")
+   +acctRow('fa-file-lines','الشروط والخصوصية','شروط الاستخدام وسياسة الخصوصية',"openInfoPage('terms')")
+   +acctRow('fa-ban','المحظورون',blocked().length?blocked().length+' مستخدم محظور':'لا يوجد محظورون',"f20BlockedList()")
+   +'</div>';
+  if(logout&&logout.parentNode)logout.parentNode.parentNode.insertBefore(rows,logout.parentNode);
+  else v.appendChild(rows);
+}
+window.f20BlockedList=function(){
+  var b=blocked();
+  openModal('<h3>المحظورون</h3>'+(b.length?b.map(function(id){var u=userOf(id);
+    return '<div class="tbl-row"><div class="spread"><b>'+esc(u.name)+'</b><button class="mini btn-green" onclick="closeModal();f20ToggleBlock(\''+esc(id)+'\')">فك الحظر</button></div></div>';}).join('')
+    :'<p class="small">لا يوجد مستخدمون محظورون.</p>'));
+};
+var _renderAccount=renderAccount;
+renderAccount=function(){var r=_renderAccount.apply(this,arguments);acctInject();return r;};
+function footerInject(){
+  var f=document.querySelector('footer.site .wrap');
+  if(!f||$('f20FooterLinks'))return;
+  var d=document.createElement('div');d.id='f20FooterLinks';
+  d.innerHTML='<b>روابط مهمة</b><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">'
+   +'<button class="mini btn-line" onclick="openHelpCentre()">مركز المساعدة</button>'
+   +'<button class="mini btn-line" onclick="openInfoPage(\'terms\')">شروط الاستخدام</button>'
+   +'<button class="mini btn-line" onclick="openInfoPage(\'privacy\')">سياسة الخصوصية</button>'
+   +'<button class="mini btn-line" onclick="openInfoPage(\'about\')">من نحن</button>'
+   +'<button class="mini btn-line" onclick="openInfoPage(\'contact\')">تواصل معنا</button></div>';
+  f.appendChild(d);
+}
+var _renderHome=renderHome;
+renderHome=function(){
+  _renderHome();footerInject();
+  var sec=$('recentSec'),head=sec?sec.querySelector('.sec-head'):null;
+  if(head&&!head.querySelector('.f20-clear-recent')){
+    var b=document.createElement('button');b.className='more f20-clear-recent';b.textContent='مسح الكل';b.onclick=f20ClearRecent;head.appendChild(b);
+  }
+};
+
+/* sold/stats fields from server when SQL has run; absent columns degrade gracefully */
+if(typeof sbMapAd==='function'){var _sbMapAd20=sbMapAd;sbMapAd=function(r){var m=_sbMapAd20(r);m.soldAt=r.sold_at?Date.parse(r.sold_at):null;if(m.soldAt)m.status='sold';if(r.fav_count!=null)m.favCount=Number(r.fav_count)||0;if(r.chat_count!=null)m.chatCount=Number(r.chat_count)||0;return m;};}
+/* boot scans: baseline first run so old/demo ads never flood notifications */
+setTimeout(function(){
+  try{
+    if(!lsGet('minyaAlertBaseV1',false)){f20ScanAlerts(true);lsSet('minyaAlertBaseV1',true);}
+    else f20ScanAlerts(false);
+    f20RenewReminders();footerInject();injectGoogle();
+  }catch(e){}
+},3500);
+setInterval(function(){try{f20ScanAlerts(false);f20RenewReminders();}catch(e){}},120000);
+window.F20={version:'20261215',items:20};
 })();
 </script>
 </body>
