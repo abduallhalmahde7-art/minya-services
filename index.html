@@ -1191,6 +1191,7 @@ var REQ_STEPS=['جديد','عروض','قبول عرض','جارٍ التنفيذ'
 function statusInfo(r){
   if(r.status==='new') return {label:'جديد — في انتظار عروض', cls:'st-new', step:0};
   if(r.status==='offers') return {label:'وصلته عروض — في انتظار اختيارك', cls:'st-offers', step:1};
+  if(r.status==='negotiating') return {label:'جارٍ التفاوض على عرض', cls:'st-offers', step:2};
   if(r.status==='progress') return {label:'جارٍ التنفيذ', cls:'st-progress', step:3};
   if(r.status==='done') return {label:'مكتمل', cls:'st-done', step:4};
   return {label:'مغلق', cls:'st-closed', step:4};
@@ -1304,11 +1305,11 @@ function openRequest(id){
     var p=userOf(o.userId);
     var acts='';
     if(mine && r.status!=='done' && r.status!=='closed'){
-      if(o.status==='pending') acts='<div class="row-btns"><button class="btn btn-green grow" onclick="offerAction(\''+r.id+'\',\''+o.id+'\',\'accept\')">قبول العرض</button><button class="btn btn-line grow" onclick="offerAction(\''+r.id+'\',\''+o.id+'\',\'negotiate\')">تفاوض</button><button class="btn btn-ghost grow" onclick="offerAction(\''+r.id+'\',\''+o.id+'\',\'reject\')">رفض</button></div>';
+      if(o.status==='pending') acts='<div class="row-btns"><button class="btn btn-green grow" onclick="offerAction(\''+r.id+'\',\''+o.id+'\',\'accept\')">قبول العرض</button><button class="btn btn-line grow" onclick="openChatPage(\'request\',\''+r.id+'\',\''+o.userId+'\')"><i class="fa-regular fa-comments"></i> مراسلة خاصة</button><button class="btn btn-ghost grow" onclick="offerAction(\''+r.id+'\',\''+o.id+'\',\'reject\')">رفض</button></div>';
       if(o.status==='negotiating') acts='<p class="small" style="color:var(--brand); font-weight:800">جارٍ التفاوض — كمّل التفاوض في محادثة خاصة من زر «مراسلة» لاتفاق نهائي، وبعدها اقبل العرض.</p><div class="row-btns"><button class="btn btn-green grow" onclick="offerAction(\''+r.id+'\',\''+o.id+'\',\'accept\')">قبول بالسعر الحالي</button><button class="btn btn-ghost grow" onclick="offerAction(\''+r.id+'\',\''+o.id+'\',\'reject\')">رفض</button></div>';
     }
     var msgBtn='';
-    if(mine && o.userId!==S.user) msgBtn='<div class="row-btns"><button class="btn btn-line grow" onclick="openChatPage(\'request\',\''+r.id+'\',\''+o.userId+'\')"><i class="fa-regular fa-comments"></i> مراسلة مقدم العرض</button></div>';
+    if(mine && o.userId!==S.user && o.status!=='pending' && o.status!=='negotiating') msgBtn='<div class="row-btns"><button class="btn btn-line grow" onclick="openChatPage(\'request\',\''+r.id+'\',\''+o.userId+'\')"><i class="fa-regular fa-comments"></i> مراسلة مقدم العرض</button></div>';
     else if(!mine && o.userId===S.user) msgBtn='<div class="row-btns"><button class="btn btn-line grow" onclick="openChatPage(\'request\',\''+r.id+'\',\''+r.userId+'\')"><i class="fa-regular fa-comments"></i> مراسلة صاحب الطلب</button></div>';
     var badge= o.status==='accepted'? '<span class="pill green"><i class="fa-solid fa-circle-check"></i> العرض المقبول</span>' : o.status==='rejected'? '<span class="pill red">مرفوض</span>' : o.status==='negotiating'? '<span class="pill gold">جارٍ التفاوض</span>' : '<span class="pill blue">في الانتظار</span>';
     return '<div class="offer'+(o.status==='accepted'?' acc':'')+'"><div class="spread"><button style="background:none;border:none;font-weight:800;padding:4px 0" onclick="openProvider(\''+p.id+'\')">'+esc(p.name)+verifiedBadge(p)+goldBadge(p)+'</button>'+badge+ownDots('offer',r.id,o.id,o.userId===S.user)+'</div>'
@@ -1355,9 +1356,10 @@ function openRequest(id){
   var box=$('reqMsgs'); if(box) box.scrollTop=box.scrollHeight;
 }
 function reqFlow(rid, to){
-  var r=reqOf(rid);
-  if(to==='closed'){ r.status='closed'; if(r && typeof sbPushRequest==='function') sbPushRequest(r); toast('اتقفل الطلب'); go('requests'); return; }
-  if(to==='done'){ openRateRequest(rid); }
+  var r=reqOf(rid); if(!r) return;
+  if(r.userId!==S.user){ toast('الطلب ده مش بتاعك'); return; }
+  if(to==='closed'){ if(r.status==='done'||r.status==='closed'){ toast('الطلب مقفول أصلاً'); return; } r.status='closed'; if(r && typeof sbPushRequest==='function') sbPushRequest(r); toast('اتقفل الطلب'); go('requests'); return; }
+  if(to==='done'){ if(r.status!=='progress'){ toast('الإتمام بعد قبول عرض وبدء التنفيذ بس'); return; } openRateRequest(rid); }
 }
 </script>
 
@@ -1479,7 +1481,7 @@ function openOfferForm(rid){
   if(!_r0){ toast('الطلب ده مش موجود — ممكن يكون اتحذف'); return; }
   if(_r0.status==='progress'||_r0.status==='done'||_r0.status==='closed'){ toast('الطلب ده خلص استقبال العروض — حالته الحالية لا تسمح بعروض جديدة'); return; }
   if((userOf(S.user)||{}).role!=='provider'){ toast('العروض للمقدمين بس — بدّل لحساب مقدم خدمة عشان تقدّم عرض سعر'); return; }
-  openModal('<h3>قدّم عرض سعر</h3><p class="small">عرضك هيوصل لصاحب الطلب بإشعار فوري، ويقدر يقبله أو يرفضه أو يتفاوض معاك في محادثة الطلب.</p><div class="f-row">'
+  openModal('<h3>قدّم عرض سعر</h3><p class="small">عرضك هيوصل لصاحب الطلب بإشعار فوري، ويقدر يقبله أو يرفضه أو يراسلك في محادثة خاصة بينك وبينه بس.</p><div class="f-row">'
   +'<div class="f2"><div><label>سعرك (جنيه)</label><input id="ofPrice" type="number" min="0" inputmode="decimal" placeholder="اكتب سعرك بالجنيه"></div>'
   +'<div><label>ميعاد التنفيذ</label><input id="ofDays" placeholder="مثال: بكرة الصبح / خلال يومين"></div></div>'
   +'<div><label>رسالتك لصاحب الطلب</label><textarea id="ofMsg" rows="3" placeholder="اشرح السعر شامل إيه وضمانك وخبرتك في الشغلانة دي…"></textarea></div>'
@@ -3923,6 +3925,7 @@ function submitProviderReview(uid){
 }
 function submitRate(rid){
   var r=reqOf(rid); if(!r){ toast('الطلب ده مش موجود — ممكن يكون اتحذف'); return; }
+  if(r.userId!==S.user||r.status!=='progress'){ toast('تأكيد الإتمام لصاحب الطلب بعد بدء التنفيذ بس'); return; }
   var _st=pickVal('reqrate');
   if(!_st){ toast('اختار عدد النجوم الأول — اضغط على النجوم قبل تأكيد الإتمام'); return; }
   r.status='done';
@@ -6641,7 +6644,7 @@ renderRequests = function(){
   var list=S.requests.filter(function(r){
     if(isDemoReq(r)) return false;
     if(f==='mine' && r.userId!==S.user) return false;
-    if(f==='new' && !(r.status==='new'||r.status==='offers')) return false;
+    if(f==='new' && !(r.status==='new'||r.status==='offers'||r.status==='negotiating')) return false;
     if(f==='progress' && r.status!=='progress') return false;
     if(f==='done' && r.status!=='done') return false;
     try{ return reqMatchesSearch(r); }catch(e){ return true; }
@@ -9005,7 +9008,7 @@ function offerAction(rid,oid,act){
   var action=act==='accept'?'accept':(act==='reject'?'reject':'negotiate');
   sbRpc('transition_offer',{p_offer_id:o._sbId||(sbIsUuid(o.id)?o.id:null),p_local_offer_id:o._sbId?null:String(o.id),p_action:action},'member').then(function(){
     if(action==='accept'){
-      r.offers.forEach(function(x){ x.status=(x.id===oid?'accepted':(x.status==='pending'?'rejected':x.status)); });
+      r.offers.forEach(function(x){ x.status=(x.id===oid?'accepted':((x.status==='pending'||x.status==='negotiating')?'rejected':x.status)); });
       r.status='progress';
       notifyFor(o.userId,'fa-handshake','اتقبل عرضك ✓','صاحب طلب «'+r.title+'» قبل عرضك — تواصل معاه وكمّلوا الاتفاق.','request',r.id);
       r.offers.forEach(function(x){ if(x.id!==oid) notifyFor(x.userId,'fa-circle-info','اتختار مقدم خدمة تاني','صاحب طلب «'+r.title+'» اختار عرض تاني — شكراً لمشاركتك، وفي طلبات جديدة جاية.','request',r.id); });
