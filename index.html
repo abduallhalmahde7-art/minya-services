@@ -1421,9 +1421,9 @@ function submitAd(){
     if(adMan) return; /* تعديل E: المركز اليدوي لا يُعاد كتابته بعد النشر */
     var nc=nearestCenter(Number(lat), Number(lng)); if(!nc) return;
     var cp=CENTRE_LATLNG[nc]; if(!cp) return;
-    var changed=(newAd.center!==nc || newAd.lat!==cp[0] || newAd.lng!==cp[1]);
-    newAd.lat=cp[0]; newAd.lng=cp[1]; newAd.center=nc;
-    var mu=userOf(S.user); if(mu){ mu.lat=cp[0]; mu.lng=cp[1]; mu.center=nc; }
+    var changed=(newAd.center!==nc || (!newAd.exactLoc && (newAd.lat!==cp[0] || newAd.lng!==cp[1])));
+    if(!newAd.exactLoc){ newAd.lat=cp[0]; newAd.lng=cp[1]; } newAd.center=nc;
+    var mu=userOf(S.user); if(mu){ if(!mu.exactLoc){ mu.lat=cp[0]; mu.lng=cp[1]; } mu.center=nc; }
     persistStateNow();
     if(changed && typeof sbPushAd==='function') sbPushAd(newAd);
   });
@@ -1464,9 +1464,9 @@ function submitRequest(){
     if(rqMan) return; /* تعديل E: المركز اليدوي لا يُعاد كتابته بعد النشر */
     var rnc=nearestCenter(Number(lat), Number(lng)); if(!rnc) return;
     var rcp=CENTRE_LATLNG[rnc]; if(!rcp) return;
-    var rchanged=(newReq.center!==rnc || newReq.lat!==rcp[0] || newReq.lng!==rcp[1]);
-    newReq.lat=rcp[0]; newReq.lng=rcp[1]; newReq.center=rnc;
-    var mu2=userOf(S.user); if(mu2){ mu2.lat=rcp[0]; mu2.lng=rcp[1]; mu2.center=rnc; }
+    var rchanged=(newReq.center!==rnc || (!newReq.exactLoc && (newReq.lat!==rcp[0] || newReq.lng!==rcp[1])));
+    if(!newReq.exactLoc){ newReq.lat=rcp[0]; newReq.lng=rcp[1]; } newReq.center=rnc;
+    var mu2=userOf(S.user); if(mu2){ if(!mu2.exactLoc){ mu2.lat=rcp[0]; mu2.lng=rcp[1]; } mu2.center=rnc; }
     persistStateNow();
     if(rchanged && typeof sbPushRequest==='function') sbPushRequest(newReq);
   });
@@ -6492,6 +6492,18 @@ function requestMyLocation(cb){
   try{
     var secure=(location.protocol==='https:') || location.hostname==='localhost' || location.hostname==='127.0.0.1';
     if(!secure || !navigator.geolocation){ fin(false); return; }
+    /* زي التطبيقات المشهورة: إذن الموقع بيُطلب مرة واحدة عند أول فتح بس.
+       بعد كده التحديد تلقائي صامت لو الإذن ممنوح، ولو مرفوض مفيش طلب
+       تاني في التسجيل ولا النشر ولا أي مكان — المركز التقريبي بديل. */
+    var _locOk=!!window._locPromptAllowed;
+    if(!_locOk){ try{ var _pj=JSON.parse(localStorage.getItem('minyaPermsV1')||'{}'); _locOk=(_pj.loc==='granted'); }catch(e){} }
+    if(!_locOk && navigator.permissions && navigator.permissions.query){
+      navigator.permissions.query({name:'geolocation'}).then(function(st){
+        if(st.state==='granted') requestMyLocation(cb); else fin(false);
+      }).catch(function(){ fin(false); });
+      return;
+    }
+    if(!_locOk){ fin(false); return; }
     navigator.geolocation.getCurrentPosition(
       function(pos){ fin(true, pos.coords.latitude, pos.coords.longitude); },
       function(){ fin(false); },
@@ -10496,16 +10508,7 @@ renderAdmin=function(tab){
    الافتراضي مقفول: من غير موافقة يظهر المركز تقريبياً بس. لو صاحب
    الإعلان/الطلب/الحساب فعّل «مشاركة موقعي الدقيق» بيتحفظ GPS الحالي
    في lat/lng مع exactLoc، وزر الخريطة يفتح المكان بالضبط والاتجاهات. */
-function exactLocToggleHtml(id,checked){
-  return '<div class="offer" style="background:var(--gold-soft,#fff8e6);border-color:var(--gold,#d9a441)">'
-  +'<input type="checkbox" id="'+id+'" checked style="display:none">'
-  +'<b><i class="fa-solid fa-location-dot"></i> موقعك الدقيق على الخريطة — خطوة أساسية</b><br>'
-  +'<span class="small">بنحدد موقعك تلقائياً من تليفونك أو كمبيوترك، وبيظهر على خرائط جوجل للناس عشان يوصلوا لك بالضبط — خصوصاً أهل القرى والطوارئ. كمّل واسمح بالموقع لما يطلبه الجهاز.</span>'
-  +'<div class="small" id="'+id+'Status" style="margin-top:6px;font-weight:800"></div>'
-  +'<div class="row-btns" style="margin-top:6px"><button type="button" class="btn btn-line grow" onclick="retryExactLoc(\''+id+'\')">تحديد موقعي الآن</button></div>'
-  +'<div style="margin-top:6px"><label class="small">لو الموقع اترفض: الصق إحداثيات مكانك من خرائط جوجل (مثال: 28.5027, 30.7981)</label>'
-  +'<input id="'+id+'Manual" placeholder="28.5027, 30.7981" dir="ltr" style="text-align:left"></div></div>';
-}
+function exactLocToggleHtml(id,checked){ return ''; } /* الموقع تلقائي من أول فتح — مفيش صندوق موقع في أي نموذج */
 function parseManualCoords(id){
   var el=document.getElementById(id+'Manual'); if(!el) return null;
   var m=String(el.value||'').match(/(-?\d+\.\d+)\s*[, ]\s*(-?\d+\.\d+)/);
@@ -10514,13 +10517,7 @@ function parseManualCoords(id){
   if(lat<22||lat>32||lng<24||lng>37) return null;
   return {lat:lat,lng:lng};
 }
-function retryExactLoc(id){
-  var st=document.getElementById(id+'Status'); if(st) st.textContent='جاري تحديد موقعك… اسمح بالموقع لما يظهر الطلب';
-  captureExact(function(ok,lat,lng){
-    if(st) st.textContent=ok?'تم تحديد موقعك الدقيق ✓':'الموقع مطلوب عشان الناس توصلك — اسمح بالموقع من إعدادات الجهاز واضغط «تحديد موقعي الآن»، أو الصق إحداثيات مكانك من خرائط جوجل تحت';
-    if(ok){ window._exactSignupCoords={lat:lat,lng:lng}; window._exactProfileCoords={lat:lat,lng:lng}; }
-  });
-}
+function retryExactLoc(id){ silentAutoLoc(null); }
 function mapsUrlFor(o){
   if(!o) return '';
   var lat=null,lng=null,exact=!!o.exactLoc;
@@ -10550,6 +10547,27 @@ function captureExact(cb){
     else cb(false);
   });
 }
+/* تحديد صامت تلقائي: بيستخدم آخر موقع محفوظ فوراً وبيحدّثه في الخلفية
+   لو الإذن ممنوح — من غير أي نافذة أو حظر لأي خطوة. */
+function silentAutoLoc(cb){
+  var cached=(typeof S!=='undefined' && S.myLoc && isFinite(S.myLoc.lat) && isFinite(S.myLoc.lng))
+    ? {lat:Number(S.myLoc.lat),lng:Number(S.myLoc.lng)} : null;
+  captureExact(function(ok,lat,lng){
+    if(ok&&lat!=null&&lng!=null){ applyAutoLocToProfile(lat,lng); if(cb) cb({lat:Number(lat),lng:Number(lng)}); }
+    else if(cb) cb(cached);
+  });
+  return cached;
+}
+function applyAutoLocToProfile(lat,lng){
+  try{
+    var me=(typeof userOf==='function')?userOf(S.user):null;
+    if(!me||S.user==='guest'||!me.id) return;
+    var nc=(typeof nearestCenter==='function')?nearestCenter(lat,lng):null;
+    var changed=(me.lat!==lat||me.lng!==lng||!me.exactLoc||(nc&&me.center!==nc));
+    me.lat=lat; me.lng=lng; me.exactLoc=true; if(nc) me.center=nc;
+    if(changed){ persistStateNow(); if(typeof sbSyncProfile==='function') sbSyncProfile(me); }
+  }catch(e){}
+}
 /* حقن زر الخريطة في التفاصيل بعد الرسم */
 function injectMapBtn(viewId,o,label){
   var v=document.getElementById(viewId); if(!v||v.querySelector('.exact-map-btn')) return;
@@ -10563,136 +10581,56 @@ var _openReqExact=openRequest;
 openRequest=function(id){ _openReqExact(id); var r=reqOf(id); if(r) injectMapBtn('view-request',(r.exactLoc?r:userOf(r.userId)),'الموقع على خرائط جوجل'); };
 var _openProvExact=openProvider;
 openProvider=function(uid){ _openProvExact(uid); injectMapBtn('view-provider',userOf(uid),'الموقع على خرائط جوجل'); };
-/* مفاتيح الموافقة في النماذج */
-var _renderPublishExact=renderPublishPage;
-renderPublishPage=function(){
-  _renderPublishExact();
-  var kind=S.publishKind||'ad', me=userOf(S.user);
-  var btn=document.querySelector('#view-publish .btn-amber[onclick^="submit"]');
-  if(btn&&!document.getElementById(kind==='ad'?'naExact':'nrExact')){
-    var d=document.createElement('div'); d.innerHTML=exactLocToggleHtml(kind==='ad'?'naExact':'nrExact',!!(me&&me.exactLoc));
-    btn.parentNode.insertBefore(d.firstChild,btn);
-  }
-};
-var _profileEditorExact=profileEditorHtml;
-profileEditorHtml=function(me){
-  var h=_profileEditorExact(me);
-  return h.replace('<button class="btn btn-green" onclick="saveMyProfile()">',
-    exactLocToggleHtml('peExact',!!me.exactLoc)+'<button class="btn btn-green" onclick="saveMyProfile()">');
-};
-var _memberAuthExact=memberAuthPanelHtml;
-memberAuthPanelHtml=function(){
-  var h=_memberAuthExact();
-  if(authMode==='signup'&&authStep===2&&h.indexOf('suExact')===-1){
-    h=h.replace('<div class="row-btns"><button class="btn btn-green grow" id="memUpBtn"',
-      exactLocToggleHtml('suExact',true)+'<div class="row-btns"><button class="btn btn-green grow" id="memUpBtn"');
-    setTimeout(function(){ if(!window._exactSignupCoords) retryExactLoc('suExact'); },600);
-  }
-  return h;
-};
-/* النشر: لو الموافقة مفعّلة نلتقط GPS الأول وبعدين ننشر بالمكان الدقيق */
+/* مفيش صناديق موقع في النماذج — التحديد تلقائي صامت بعد إذن أول فتح */
 var _submitAdExact=submitAd;
 submitAd=function(){
-  var box=document.getElementById('naExact');
-  var _manAd=parseManualCoords('naExact'); if(_manAd) window._exactAdCoords=_manAd;
-  if(box&&box.checked&&!window._exactAdCoords){
-    toast('جاري تحديد موقعك الدقيق…');
-    captureExact(function(ok,lat,lng){
-      if(!ok){ toast('تعذّر تحديد موقعك الدقيق — اسمح بالموقع أو اقفل المفتاح وانشر بالمركز التقريبي'); return; }
-      window._exactAdCoords={lat:lat,lng:lng}; adCenterManual=true; submitAd();
-    });
-    return;
-  }
+  var cached=silentAutoLoc(function(c){
+    if(c&&S.ads[0]&&S.ads[0].userId===S.user){
+      var a=S.ads[0]; a.lat=c.lat; a.lng=c.lng; a.exactLoc=true;
+      var nc=nearestCenter(c.lat,c.lng); if(nc&&!adCenterManual) a.center=nc;
+      persistStateNow(); if(typeof sbPushAd==='function') sbPushAd(a);
+      if(typeof villageForCoords==='function') villageForCoords(c.lat,c.lng);
+    }
+  });
+  if(cached) window._exactAdCoords=cached;
   _submitAdExact();
   if(window._exactAdCoords&&S.ads[0]){ var a=S.ads[0]; a.lat=window._exactAdCoords.lat; a.lng=window._exactAdCoords.lng; a.exactLoc=true; window._exactAdCoords=null; persistStateNow(); if(typeof sbPushAd==='function') sbPushAd(a); }
 };
 var _submitReqExact=submitRequest;
 submitRequest=function(){
-  var box=document.getElementById('nrExact');
-  var _manReq=parseManualCoords('nrExact'); if(_manReq) window._exactReqCoords=_manReq;
-  if(box&&box.checked&&!window._exactReqCoords){
-    toast('جاري تحديد موقعك الدقيق…');
-    captureExact(function(ok,lat,lng){
-      if(!ok){ toast('تعذّر تحديد موقعك الدقيق — اسمح بالموقع أو اقفل المفتاح وانشر بالمركز التقريبي'); return; }
-      window._exactReqCoords={lat:lat,lng:lng}; reqCenterManual=true; submitRequest();
-    });
-    return;
-  }
+  var cached=silentAutoLoc(function(c){
+    if(c&&S.requests[0]&&S.requests[0].userId===S.user){
+      var r=S.requests[0]; r.lat=c.lat; r.lng=c.lng; r.exactLoc=true;
+      var nc=nearestCenter(c.lat,c.lng); if(nc&&!reqCenterManual) r.center=nc;
+      persistStateNow(); if(typeof sbPushRequest==='function') sbPushRequest(r);
+      if(typeof villageForCoords==='function') villageForCoords(c.lat,c.lng);
+    }
+  });
+  if(cached) window._exactReqCoords=cached;
   _submitReqExact();
   if(window._exactReqCoords&&S.requests[0]){ var r=S.requests[0]; r.lat=window._exactReqCoords.lat; r.lng=window._exactReqCoords.lng; r.exactLoc=true; window._exactReqCoords=null; persistStateNow(); if(typeof sbPushRequest==='function') sbPushRequest(r); }
 };
 /* حفظ الحساب: الموافقة + الالتقاط، والإلغاء يرجّع إحداثيات المركز */
 var _saveProfileExact=saveMyProfile;
 saveMyProfile=function(){
-  var box=document.getElementById('peExact'), me=userOf(S.user);
-  var _manPe=parseManualCoords('peExact'); if(_manPe) window._exactProfileCoords=_manPe;
-  if(box&&box.checked&&me&&!window._exactProfileCoords){
-    toast('جاري تحديد موقعك الدقيق…');
-    captureExact(function(ok,lat,lng){
-      if(!ok){ toast('تعذّر تحديد موقعك الدقيق — اسمح بالموقع أو اقفل المفتاح'); return; }
-      window._exactProfileCoords={lat:lat,lng:lng}; saveMyProfile();
-    });
-    return;
-  }
   _saveProfileExact();
-  if(me&&box){
-    if(box.checked&&(window._exactProfileCoords||me.exactLoc)){
-      if(window._exactProfileCoords){ me.lat=window._exactProfileCoords.lat; me.lng=window._exactProfileCoords.lng; window._exactProfileCoords=null; }
-      me.exactLoc=true;
-    } else if(!box.checked){ me.exactLoc=false; var cp=CENTRE_LATLNG[me.center]; if(cp){ me.lat=cp[0]; me.lng=cp[1]; } }
-    persistStateNow(); if(typeof sbSyncProfile==='function') sbSyncProfile(me);
-  }
+  silentAutoLoc(null);
 };
 /* التسجيل: الموافقة تنقل الإحداثيات الدقيقة للحساب الجديد */
 var _memberSignUpExact=memberSignUp;
 memberSignUp=function(){
-  var manual=parseManualCoords('suExact');
-  if(manual){ window._exactSignupCoords=manual; _memberSignUpExact(); return; }
-  if(window._exactSignupCoords){ _memberSignUpExact(); return; }
-  toast('خطوة الموقع أساسية — جاري تحديد موقعك، اسمح بالموقع');
-  captureExact(function(ok,lat,lng){
-    if(ok){ window._exactSignupCoords={lat:lat,lng:lng}; _memberSignUpExact(); }
-    else { var st=document.getElementById('suExactStatus'); if(st) st.textContent='الموقع مطلوب لإنشاء الحساب عشان الناس توصلك بالضبط — اسمح بالموقع واضغط «تحديد موقعي الآن»، أو الصق إحداثيات مكانك من خرائط جوجل'; toast('اسمح بالموقع أو الصق إحداثيات مكانك عشان نكمل التسجيل'); }
-  });
+  var cached=silentAutoLoc(function(c){ if(c) window._exactSignupCoords=c; });
+  if(cached) window._exactSignupCoords=cached;
+  _memberSignUpExact();
 };
 var _applyAuthExact=applyAuthIdentity;
 applyAuthIdentity=function(email){
   _applyAuthExact(email);
-  if(window._exactSignupCoords){ var u=userOf(S.user); if(u&&u.id){ u.lat=window._exactSignupCoords.lat; u.lng=window._exactSignupCoords.lng; u.exactLoc=true; persistStateNow(); if(typeof sbSyncProfile==='function') sbSyncProfile(u); } window._exactSignupCoords=null; }
+  if(window._exactSignupCoords){ var u=userOf(S.user); if(u&&u.id){ u.lat=window._exactSignupCoords.lat; u.lng=window._exactSignupCoords.lng; u.exactLoc=true; var _nc=nearestCenter(u.lat,u.lng); if(_nc) u.center=_nc; persistStateNow(); if(typeof sbSyncProfile==='function') sbSyncProfile(u); } window._exactSignupCoords=null; }
+  silentAutoLoc(null);
 };
 
-/* أعضاء حاليون: طلب تحديث الموقع الدقيق مرة في الجلسة */
-setTimeout(function(){
-  try{
-    var me=userOf(S.user);
-    if(!me||S.user==='guest'||me.exactLoc||sessionStorage.getItem('exactLocPrompted')) return;
-    sessionStorage.setItem('exactLocPrompted','1');
-    openModal('<h3><i class="fa-solid fa-location-dot"></i> حدّد موقعك الدقيق على الخريطة</h3>'
-    +'<p class="small">عشان العملاء يوصلوا لك بالضبط على خرائط جوجل — خصوصاً أهل القرى والطوارئ — اسمح بتحديد موقعك من تليفونك أو كمبيوترك. موقعك هيظهر على الخريطة للناس.</p>'
-    +'<div class="f-row"><button class="btn btn-green" onclick="allowExactLocNow()">السماح بتحديد موقعي الآن</button>'
-    +'<div><label class="small">أو الصق إحداثيات مكانك من خرائط جوجل</label><input id="promptManual" placeholder="28.5027, 30.7981" dir="ltr" style="text-align:left"></div>'
-    +'<button class="btn btn-line" onclick="saveManualExactLoc()">حفظ الإحداثيات دي</button>'
-    +'<button class="btn btn-ghost" onclick="closeModal()">بعدين</button></div>');
-  }catch(e){}
-},2500);
-function allowExactLocNow(){
-  captureExact(function(ok,lat,lng){
-    if(!ok){ toast('الموقع مطلوب — اسمح بيه من إعدادات الجهاز أو الصق إحداثيات مكانك'); return; }
-    var me=userOf(S.user); me.lat=lat; me.lng=lng; me.exactLoc=true;
-    var nc=nearestCenter(lat,lng); if(nc) me.center=nc;
-    persistStateNow(); if(typeof sbSyncProfile==='function') sbSyncProfile(me);
-    closeModal(); toast('تم حفظ موقعك الدقيق على الخريطة ✓'); renderAccount();
-  });
-}
-function saveManualExactLoc(){
-  var el=document.getElementById('promptManual');
-  var m=el?String(el.value||'').match(/(-?\d+\.\d+)\s*[, ]\s*(-?\d+\.\d+)/):null;
-  if(!m){ toast('الصق إحداثيات صحيحة من خرائط جوجل'); return; }
-  var me=userOf(S.user); me.lat=parseFloat(m[1]); me.lng=parseFloat(m[2]); me.exactLoc=true;
-  var nc=nearestCenter(me.lat,me.lng); if(nc) me.center=nc;
-  persistStateNow(); if(typeof sbSyncProfile==='function') sbSyncProfile(me);
-  closeModal(); toast('تم حفظ موقعك الدقيق على الخريطة ✓'); renderAccount();
-}
+/* الأعضاء الحاليون: الموقع بيتحدّث تلقائياً بصمت عند الفتح/الدخول — مفيش نوافذ طلب موقع. */
 </script>
 
 <style id="firstPermsCss">
@@ -10710,12 +10648,12 @@ function saveManualExactLoc(){
 <script>
 /* ===== أذونات أول فتح (زي التطبيقات الكبيرة) — مرة واحدة بس =====
    1) إشعارات: اختيارية، فيها تخطي. 2) موقع دقيق: بيتلقط ويتحفظ
-   للزائر محلياً وللعضو على حسابه، ولسه إجباري عند التسجيل زي ما هو.
+   للزائر محلياً وللعضو على حسابه، وبعدها التحديد تلقائي صامت دايماً.
    الاختيار بيتحفظ في minyaPermsV1 فمفيش إزعاج كل فتح. */
 (function(){
   var KEY='minyaPermsV1', state={done:false,notif:'',loc:''};
   try{ var raw=localStorage.getItem(KEY); if(raw){ var j=JSON.parse(raw); if(j) state=j; } }catch(e){}
-  if(state.done) return;
+  if(state.done){ if(state.loc==='granted') setTimeout(function(){ try{ silentAutoLoc(null); }catch(e){} },1800); return; }
   function save(){ try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){} }
   function status(t){ var el=document.getElementById('permStatus'); if(el) el.textContent=t||''; }
   function finish(msg){
@@ -10734,11 +10672,12 @@ function saveManualExactLoc(){
     }catch(e){ state.notif='unsupported'; save(); showLoc(); }
   };
   window.permAllowLoc=function(){
+    window._locPromptAllowed=true;
     status('بنحدد موقعك دلوقتي… اسمح بالموقع لو الجهاز سألك');
     captureExact(function(ok,lat,lng){
       if(!ok){
         state.loc='denied'; save();
-        status('ما قدرناش نحدد موقعك. الموقع مطلوب عند إنشاء الحساب — تقدر تحاول تاني أو تكمل دلوقتي.');
+        status('ما قدرناش نحدد موقعك. تقدر تحاول تاني أو تكمل عادي — هنعرض أقرب مركز تقريبي.');
         var b=document.getElementById('permLocLater'); if(b) b.style.display='';
         return;
       }
@@ -10753,7 +10692,7 @@ function saveManualExactLoc(){
       finish('تم تحديد موقعك الدقيق ✓ أهلاً بيك في خدمات المنيا');
     });
   };
-  window.permLocLater=function(){ if(!state.loc) state.loc='later'; finish('تقدر تحدد موقعك بعدين — وهو مطلوب عند إنشاء الحساب'); };
+  window.permLocLater=function(){ if(!state.loc) state.loc='later'; finish('تمام — تقدر تفعّل الموقع بعدين من إعدادات الجهاز'); };
   function showLoc(){
     openModal('<div class="perm-sheet"><div class="perm-step">الخطوة 2 من 2</div>'
       +'<div class="perm-ic"><i class="fa-solid fa-location-dot"></i></div>'
@@ -10761,7 +10700,7 @@ function saveManualExactLoc(){
       +'<p>عشان نوريك أقرب الخدمات ليك، والناس توصلك بالضبط على خرائط جوجل — خصوصاً في القرى وحالات الطوارئ. موقعك الدقيق بيظهر على الخريطة لما تنشر إعلان أو طلب.</p>'
       +'<div class="perm-status" id="permStatus"></div>'
       +'<div class="perm-btns"><button type="button" class="btn btn-green" onclick="permAllowLoc()"><i class="fa-solid fa-location-crosshairs"></i> السماح بتحديد موقعي</button>'
-      +'<button type="button" class="btn btn-ghost" id="permLocLater" onclick="permLocLater()">إكمال الآن — أحدده عند التسجيل</button></div></div>');
+      +'<button type="button" class="btn btn-ghost" id="permLocLater" onclick="permLocLater()">إكمال الآن</button></div></div>');
   }
   function showNotif(){
     /* امنع نافذة الموقع القديمة للأعضاء من الظهور فوق دي في نفس الجلسة */
@@ -10874,7 +10813,7 @@ html[data-theme="dark"] .verify-ic,body.dark .verify-ic{background:#1d3329;color
 </style>
 <script>
 /* ===== المركز + القرية من الموقع الدقيق (2026-12-15) =====
-   كل عضو موقعه الدقيق إجباري من التسجيل؛ بنحوّل الإحداثيات لاسم
+   الموقع الدقيق بيتحدد تلقائياً بعد إذن أول فتح؛ بنحوّل الإحداثيات لاسم
    القرية/البلد بخدمة Nominatim المجانية (طلب واحد عند الالتقاط،
    مع كاش محلي) ونعرض «المركز — القرية» بس في معلومات صاحب
    الإعلان/الطلب والصفحة الشخصية. لو القرية ما اتعرفتش: المركز بس. */
