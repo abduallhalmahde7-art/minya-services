@@ -8454,7 +8454,7 @@ function sbMapAd(r){
   if(!rating&&revs.length){ var rated=revs.filter(function(x){return x.stars>0;}); if(rated.length){ rating=Math.round(rated.reduce(function(s,x){return s+x.stars;},0)/rated.length*10)/10; rc=rated.length; } }
   return {_sbId:r.id,_sbLocalId:r.local_ad_id||null,_sbPushed:true,id:r.local_ad_id||r.id,userId:r.user_id||(ex?ex.userId:''),
     title:r.title||'',cat:r.category||'artisans',sub:r.sub_category||'',center:r.center||'المنيا',price:Number(r.price||0),
-    priceNote:r.price_note||'يبدأ من',desc:r.description||'',img:safeImgUrl(r.image_url||'')||(ex?ex.img:''),
+    priceNote:r.price_note||'يبدأ من',desc:r.description||'',img:safeImgUrl(r.image_url||'')||(Array.isArray(r.images)&&r.images[0]?safeImgUrl(r.images[0]):'')||(ex?ex.img:''),images:(Array.isArray(r.images)?r.images.map(function(u){return safeImgUrl(u);}).filter(Boolean).slice(0,4):(ex&&ex.images?ex.images:[])),
     featured:!!r.featured,featuredExpiresAt:r.featured_expires_at?Date.parse(r.featured_expires_at):null,
     status:r.status||'approved',views:Number(r.views||0),date:r.created_at?String(r.created_at).slice(0,10):'الآن',
     rating:rating,ratingCount:rc,dist:ex?(ex.dist||5):5,
@@ -8663,7 +8663,7 @@ function sbSyncNow(silent){
   if(hasMember){ try{sbPullFavs();}catch(e){} try{sbPullSearches();}catch(e){} try{sbPullPaidOrders();}catch(e){} }
   try{ sbPullLocalAds(); }catch(e){}
   if(S.adminAuthed){ try{sbLoadStaff();}catch(e){} try{sbPullAdminLog();}catch(e){} }
-  var adsQ=sbReq('ads','GET',null,'select=id,local_ad_id,user_id,title,category,sub_category,center,price,price_note,description,image_url,featured,featured_expires_at,status,views,expires_at,lat,lng,exact_loc,village,created_at&order=created_at.desc&limit=100',contentCtx)
+  var adsQ=sbReq('ads','GET',null,'select=id,local_ad_id,user_id,title,category,sub_category,center,price,price_note,description,image_url,images,featured,featured_expires_at,status,views,expires_at,lat,lng,exact_loc,village,created_at&order=created_at.desc&limit=100',contentCtx)
     .catch(function(e){ syncErrs.push('ads: '+e.message); return null; });
   var reqsQ=sbReq('requests','GET',null,'select=id,local_request_id,user_id,title,category,center,budget,description,status,featured,featured_expires_at,broadcasted_at,lat,lng,exact_loc,village,created_at&order=created_at.desc&limit=100',contentCtx)
     .catch(function(e){ syncErrs.push('requests: '+e.message); return null; });
@@ -11329,6 +11329,174 @@ renderAdmin=function(tab){
   /* أفعال الزائر: مفضلة/متابعة تفتح الدخول مباشرة */
   if(typeof toggleFav==='function'){ var _tf=toggleFav; toggleFav=function(id){ normalize(); if(guestNow()){ toast('سجّل دخولك الأول'); go('account'); return; } return _tf(id); }; }
   normalize();
+})();
+</script>
+<!-- ===== معرض صور الإعلان (حتى ٤ صور) — 2026-12-15 ===== -->
+<style>
+.ad-gallery{position:relative;height:100%}
+.ad-gallery-track{direction:ltr;display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.ad-gallery-track::-webkit-scrollbar{display:none}
+.ad-gallery-slide{flex:0 0 100%;scroll-snap-align:start;height:100%;border:none;padding:0;background:var(--surface2);cursor:zoom-in}
+.ad-gallery-slide img{width:100%;height:100%;object-fit:cover;display:block}
+.ad-gallery-count{position:absolute;bottom:12px;inset-inline-end:12px;background:rgba(0,0,0,.62);color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;direction:ltr}
+.ad-gallery-dots{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:6px}
+.ad-gallery-dots button{width:8px;height:8px;border-radius:50%;border:none;padding:0;background:rgba(255,255,255,.55);cursor:pointer}
+.ad-gallery-dots button.on{background:#fff;width:20px;border-radius:999px}
+.ad-gallery-nav{position:absolute;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;border:none;background:rgba(255,255,255,.9);color:#123;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.25);z-index:2}
+.ad-gallery-prev{inset-inline-start:10px}.ad-gallery-next{inset-inline-end:10px}
+.ad-gallery-thumbs{display:flex;gap:8px;margin-top:8px}
+.ad-gallery-thumbs button{width:58px;height:58px;border-radius:10px;overflow:hidden;border:2px solid transparent;padding:0;cursor:pointer;background:var(--surface2)}
+.ad-gallery-thumbs button.on{border-color:var(--green,#006b45)}
+.ad-gallery-thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+.cover .img-count{position:absolute;bottom:8px;inset-inline-end:8px;background:rgba(0,0,0,.62);color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;z-index:2}
+.na-thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.na-thumb{position:relative;width:72px;height:72px;border-radius:10px;overflow:hidden}
+.na-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.na-thumb button{position:absolute;top:3px;inset-inline-end:3px;width:22px;height:22px;border-radius:50%;border:none;background:rgba(0,0,0,.65);color:#fff;cursor:pointer;line-height:1}
+.na-thumb .first-tag{position:absolute;bottom:3px;inset-inline-start:3px;background:var(--green,#006b45);color:#fff;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px}
+</style>
+<script>
+(function(){
+  function adImages(a){
+    var out=[];
+    if(a&&Array.isArray(a.images)) a.images.forEach(function(u){ var s=safeImgUrl(u); if(s&&out.indexOf(s)<0&&out.length<4) out.push(s); });
+    if(!out.length&&a){ var f=safeImgUrl(a.img); if(f) out.push(f); }
+    return out;
+  }
+  window.adImages=adImages;
+
+  /* البطاقة: أول صورة + عدّاد صور */
+  var _coverBase=coverHtml;
+  coverHtml=function(ad,cls){
+    var imgs=adImages(ad);
+    if(!imgs.length) return _coverBase(ad,cls);
+    return '<img src="'+esc(imgs[0])+'" alt="'+esc(ad.title)+'" loading="lazy" decoding="async">'
+      +(imgs.length>1?'<span class="img-count"><i class="fa-regular fa-images"></i> '+imgs.length+'</span>':'');
+  };
+
+  /* تفاصيل الإعلان: معرض قابل للسحب + نقاط + مصغرات + تكبير */
+  window.galleryGo=function(i){
+    var tr=document.getElementById('adGalleryTrack'); if(!tr) return;
+    var w=tr.clientWidth; tr.scrollTo({left:i*w,behavior:'smooth'});
+  };
+  window.gallerySync=function(){
+    var tr=document.getElementById('adGalleryTrack'); if(!tr) return;
+    var n=tr.children.length, w=tr.clientWidth||1;
+    var i=Math.min(n-1,Math.max(0,Math.round(Math.abs(tr.scrollLeft)/w)));
+    var c=document.getElementById('adGalleryCount'); if(c) c.textContent=(i+1)+' / '+n;
+    document.querySelectorAll('#adGalleryDots button').forEach(function(d,j){ d.classList.toggle('on',j===i); });
+    document.querySelectorAll('#adGalleryThumbs button').forEach(function(d,j){ d.classList.toggle('on',j===i); });
+  };
+  window.galleryZoom=function(src){
+    openModal('<img src="'+esc(src)+'" alt="صورة الإعلان" style="width:100%;border-radius:12px;display:block">');
+  };
+  var _openAdGallery=openAd;
+  openAd=function(id,keep){
+    _openAdGallery(id,keep);
+    var a=adOf(id); if(!a) return;
+    var imgs=adImages(a); if(imgs.length<2) return;
+    var cover=document.querySelector('#view-ad .detail-cover'); if(!cover) return;
+    var badge=cover.querySelector('.badge');
+    cover.innerHTML='<div class="ad-gallery"><div class="ad-gallery-track" id="adGalleryTrack" onscroll="gallerySync()">'
+      +imgs.map(function(u){ return '<button class="ad-gallery-slide" onclick="galleryZoom(\''+esc(u).replace(/'/g,'%27')+'\')" aria-label="تكبير الصورة"><img src="'+esc(u)+'" alt="'+esc(a.title)+'" loading="lazy" decoding="async"></button>'; }).join('')
+      +'</div>'
+      +'<button class="ad-gallery-nav ad-gallery-prev" onclick="galleryStep(-1)" aria-label="الصورة السابقة"><i class="fa-solid fa-chevron-right"></i></button>'
+      +'<button class="ad-gallery-nav ad-gallery-next" onclick="galleryStep(1)" aria-label="الصورة التالية"><i class="fa-solid fa-chevron-left"></i></button>'
+      +'<span class="ad-gallery-count" id="adGalleryCount">1 / '+imgs.length+'</span>'
+      +'<div class="ad-gallery-dots" id="adGalleryDots">'+imgs.map(function(u,j){ return '<button class="'+(j===0?'on':'')+'" onclick="galleryGo('+j+')" aria-label="صورة '+(j+1)+'"></button>'; }).join('')+'</div>'
+      +'</div>'+(badge?badge.outerHTML:'');
+    var thumbs=document.createElement('div');
+    thumbs.className='ad-gallery-thumbs'; thumbs.id='adGalleryThumbs';
+    thumbs.innerHTML=imgs.map(function(u,j){ return '<button class="'+(j===0?'on':'')+'" onclick="galleryGo('+j+')" aria-label="عرض الصورة '+(j+1)+'"><img src="'+esc(u)+'" alt="" loading="lazy"></button>'; }).join('');
+    cover.parentNode.insertBefore(thumbs,cover.nextSibling);
+  };
+  window.galleryStep=function(d){
+    var tr=document.getElementById('adGalleryTrack'); if(!tr) return;
+    var n=tr.children.length,w=tr.clientWidth||1;
+    var i=Math.min(n-1,Math.max(0,Math.round(Math.abs(tr.scrollLeft)/w)));
+    galleryGo(Math.min(n-1,Math.max(0,i+d)));
+  };
+
+  /* النشر: حتى ٤ صور */
+  window.naDraftImgs=[];
+  function naRenderThumbs(){
+    var box=document.getElementById('naThumbs'); if(!box) return;
+    box.innerHTML=naDraftImgs.map(function(u,j){
+      return '<span class="na-thumb"><img src="'+esc(u)+'" alt="صورة '+(j+1)+'">'
+        +(j===0?'<span class="first-tag">الرئيسية</span>':'')
+        +'<button type="button" onclick="naRemoveImg('+j+')" aria-label="حذف الصورة">×</button></span>';
+    }).join('');
+    var lbl=$('naImgName');
+    if(lbl) lbl.textContent=naDraftImgs.length? (naDraftImgs.length+' صورة جاهزة ✓'+(naDraftImgs.length<4?' — تقدر تضيف لحد ٤':' — ده الحد الأقصى')) : '';
+    naDraftImg=naDraftImgs[0]||'';
+  }
+  window.naRemoveImg=function(j){ naDraftImgs.splice(j,1); naRenderThumbs(); };
+  naImgPick=function(inp){
+    var files=Array.prototype.slice.call(inp.files||[]);
+    if(!files.length) return;
+    var room=4-naDraftImgs.length;
+    if(room<=0){ toast('الحد الأقصى ٤ صور للإعلان'); inp.value=''; return; }
+    if(files.length>room){ toast('هناخد أول '+room+' بس — الحد الأقصى ٤ صور'); files=files.slice(0,room); }
+    naImgBusy=true;
+    var lbl=$('naImgName'); if(lbl) lbl.textContent='جاري تجهيز الصور…';
+    var i=0;
+    (function next(){
+      if(i>=files.length){ naImgBusy=false; naRenderThumbs(); inp.value=''; return; }
+      laDownscale(files[i++],function(d){ if(d) naDraftImgs.push(d); next(); });
+    })();
+  };
+  var _renderPublishGallery=renderPublishPage;
+  renderPublishPage=function(){
+    _renderPublishGallery();
+    if((S.publishKind||'ad')!=='ad') return;
+    naDraftImgs=[];
+    var inp=document.getElementById('naImg'); if(!inp) return;
+    inp.setAttribute('multiple','');
+    var wrap=inp.parentNode;
+    var lab=wrap.querySelector('label'); if(lab) lab.textContent='صور الإعلان (اختياري — حتى ٤ صور، الأولى هي الرئيسية)';
+    var pv=document.getElementById('naImgPreview'); if(pv) pv.remove();
+    var box=document.createElement('div'); box.className='na-thumbs'; box.id='naThumbs';
+    wrap.appendChild(box);
+  };
+  var _submitAdGallery=submitAd;
+  submitAd=function(){
+    var imgs=naDraftImgs.slice(0,4);
+    var before=S.ads.length;
+    _submitAdGallery();
+    if(S.ads.length>before&&imgs.length){
+      var a=S.ads[0]; a.images=imgs; a.img=imgs[0];
+      naDraftImgs=[];
+      try{persistStateNow();}catch(e){}
+      if(typeof sbPushAd==='function') sbPushAd(a);
+    }
+  };
+
+  /* المزامنة: رفع كل الصور وحفظها في ads.images */
+  var _sbPushAdGallery=sbPushAd;
+  sbPushAd=function(a,opts){
+    if(!a) return _sbPushAdGallery(a,opts);
+    var imgs=adImages(a);
+    var ctx=(opts&&opts.admin)?'admin':'member';
+    var up=Promise.resolve();
+    if(imgs.some(function(u){ return u.indexOf('data:image')===0; })&&typeof sbUploadPublicImage==='function'&&sbEnabled()){
+      up=Promise.all(imgs.map(function(u){
+        return u.indexOf('data:image')===0 ? sbUploadPublicImage(u,'ad',ctx).then(function(url){ return url||u; }) : Promise.resolve(u);
+      })).then(function(urls){
+        a.images=urls.filter(function(u){ return /^https:\/\//.test(u); }).slice(0,4);
+        if(a.images.length) a.img=a.images[0];
+        try{persistStateNow();}catch(e){}
+      });
+    }
+    return up.then(function(){ return _sbPushAdGallery(a,opts); }).then(function(r){
+      var urls=adImages(a).filter(function(u){ return /^https:\/\//.test(u); });
+      if(a._sbId&&urls.length&&typeof sbPatchVerified==='function'){
+        return sbPatchVerified('ads','id=eq.'+encodeURIComponent(a._sbId),{images:urls,image_url:urls[0]},ctx)
+          .then(function(){ return r; })
+          .catch(function(e){ try{dbLogAdd('حفظ صور الإعلان (images) فشل — شغّل SQL الصور: '+e.message);}catch(x){} return r; });
+      }
+      return r;
+    });
+  };
 })();
 </script>
 </body>
