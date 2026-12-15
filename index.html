@@ -216,6 +216,12 @@ section.blk{margin-top:22px}
 .pill.blue{background:var(--blue-soft); color:var(--blue)}
 .notif{display:flex; gap:11px; background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:12px; margin-top:9px}
 .notif.unread{border-inline-start:4px solid var(--brand2)}
+.notif{width:100%;text-align:right;cursor:pointer;align-items:flex-start;box-shadow:0 1px 4px rgba(0,0,0,.05);border-radius:16px;padding:14px}
+.notif .avatar{background:var(--brand-soft,#e6f4ec);color:var(--brand);flex:0 0 auto}
+.notif.unread{background:linear-gradient(0deg,rgba(0,107,69,.05),rgba(0,107,69,.05)),var(--surface)}
+.notif b{font-size:15px}
+.notif-actions{display:flex;gap:8px;margin-top:10px}
+.notif-actions .btn{min-height:44px;flex:1}
 footer.site{margin-top:38px; background:var(--dark); color:#c7cdd6; padding:26px 0 30px; font-size:13px}
 footer.site b{color:#fff}
 footer.site a{color:#fbbf24}
@@ -1143,7 +1149,7 @@ function openAd(id, keep){
   +'<button class="btn btn-line grow" onclick="openReportAd(\''+a.id+'\')"><i class="fa-regular fa-flag"></i> إبلاغ</button></div>'
   /* بطاقة البائع */
   +'<div class="panel-card mt"><div class="flex"><span class="avatar">'+esc(u.name.charAt(0))+'</span><div class="grow"><b>'+esc(u.name)+'</b>'+verifiedBadge(u)+goldBadge(u)
-   +'<div class="small">'+(u.role==='provider'?'مقدم خدمة':'عميل')+' — '+esc(u.center)+' — أتمّ '+(Number(u.done)||0)+' عملية — عضو منذ '+esc(u.joined)+(u.online?' — <span style="color:var(--green); font-weight:800">نشط الآن</span>':'')+'</div></div>'
+   +'<div class="small">'+(u.role==='provider'?'مقدم خدمة':'عميل')+' — '+esc(u.center)+' — أتمّ '+providerDoneCount(u)+' عملية — عضو منذ '+esc(u.joined)+(u.online?' — <span style="color:var(--green); font-weight:800">نشط الآن</span>':'')+'</div></div>'
   +'<button class="btn btn-ghost" onclick="openProvider(\''+u.id+'\')">صفحة البائع</button></div></div>'
   /* التقييمات بالنجوم — منفصلة عن التعليقات العامة */
   +'<section class="blk"><div class="sec-head"><h2>تقييمات العملاء</h2><span class="small">'+ratedRevs.length+' تقييم</span></div><div class="panel-card">'
@@ -1173,7 +1179,7 @@ function openProvider(uid){
   +'<div class="panel-card mt"><div class="flex" style="align-items:flex-start"><span class="avatar lg">'+esc(u.name.charAt(0))+'</span>'
   +'<div class="grow"><h2 style="margin:0; font-size:20px">'+esc(u.name)+verifiedBadge(u)+'</h2>'
   +'<div class="flex" style="flex-wrap:wrap">'+goldBadge(u)+pkgBadge(u)+sponsorBadge(u)+(u.online?'<span class="pill green"><i class="fa-solid fa-circle" style="font-size:8px"></i> نشط الآن</span>':'<span class="pill">غير متصل حالياً</span>')+'<span class="pill blue"><i class="fa-solid fa-shield-halved"></i> '+(u.verified?'رقم موثّق':'رقم غير موثّق')+'</span></div>'
-   +'<div class="meta mt"><span><i class="fa-solid fa-location-dot"></i> '+esc(u.center)+'</span><span><i class="fa-solid fa-circle-check"></i> أتمّ '+(Number(u.done)||0)+' عملية</span><span><i class="fa-solid fa-users"></i> '+fmt(u.follows + (following?1:0))+' متابِع</span><span><i class="fa-regular fa-calendar"></i> عضو منذ '+esc(u.joined)+'</span></div>'
+   +'<div class="meta mt"><span><i class="fa-solid fa-location-dot"></i> '+esc(u.center)+'</span><span><i class="fa-solid fa-circle-check"></i> أتمّ '+providerDoneCount(u)+' عملية</span><span><i class="fa-solid fa-users"></i> '+fmt(u.follows + (following?1:0))+' متابِع</span><span><i class="fa-regular fa-calendar"></i> عضو منذ '+esc(u.joined)+'</span></div>'
   +(avg? '<div class="mt">'+starsHtml(parseFloat(avg), revs.length)+'</div>':'')
   +'</div></div>'
   +(u.about? '<p class="mt">'+esc(u.about)+'</p>':'')
@@ -1319,6 +1325,14 @@ function openRequest(id){
   var offersHtml=moreWrap('req-offers', offersArr, '');
   var flowBtns='';
   if(mine && r.status==='progress') flowBtns='<button class="btn btn-green grow" onclick="reqFlow(\''+r.id+'\',\'done\')"><i class="fa-solid fa-circle-check"></i> الشغل خلص — تأكيد الإتمام والتقييم</button>';
+  var _accOffer=r.offers.filter(function(o){return o.status==='accepted';})[0];
+  if(!mine && _accOffer && _accOffer.userId===S.user && r.status==='progress'){
+    flowBtns+= r.providerDoneAt
+      ? '<button class="btn btn-ghost grow" disabled><i class="fa-solid fa-hourglass-half"></i> بلّغت إن الشغل خلص — العميل عنده 48 ساعة للتأكيد</button>'
+      : (r.startedAt? '' : '<button class="btn btn-line grow" onclick="providerStartedWork(\''+r.id+'\')"><i class="fa-solid fa-play"></i> بدأت الشغل</button>')
+        +'<button class="btn btn-green grow" onclick="providerDoneWork(\''+r.id+'\')"><i class="fa-solid fa-circle-check"></i> خلصت الشغل</button>';
+  }
+  if(mine && r.status==='progress' && r.providerDoneAt) flowBtns+='<button class="btn btn-line grow" onclick="openFollowPrompt(\''+r.id+'\',true)">مقدم الخدمة قال الشغل خلص — أكّد أو بلّغ عن مشكلة</button>';
   /* زر تقديم العرض ظاهر دايماً في تفاصيل الطلب — ما بيختفيش حسب الدور/الحالة */
   var offerCta='';
   if(mine){
@@ -1886,7 +1900,7 @@ function paidRejectPrompt(id){
 function adminMembers(){
   return S.users.map(function(u){
     return '<div class="tbl-row"><div class="spread"><b>'+esc(u.name)+verifiedBadge(u)+goldBadge(u)+'</b><span class="pill '+(u.banned?'red':u.online?'green':'')+'">'+(u.banned?'محظور':u.online?'نشط الآن':'غير متصل')+'</span></div>'
-     +'<div class="small">'+(u.role==='provider'?'مقدم خدمة':'عميل')+' — '+esc(u.center)+' — '+esc(safePhoneDisplay(u.phone))+' — أتمّ '+(Number(u.done)||0)+' عملية — عضو منذ '+esc(u.joined)+'</div>'
+     +'<div class="small">'+(u.role==='provider'?'مقدم خدمة':'عميل')+' — '+esc(u.center)+' — '+esc(safePhoneDisplay(u.phone))+' — أتمّ '+providerDoneCount(u)+' عملية — عضو منذ '+esc(u.joined)+'</div>'
     +'<div class="acts">'
     +'<button class="mini '+(u.verified?'btn-ghost':'btn-amber')+'" onclick="toggleVerify(\''+u.id+'\')"><i class="fa-solid fa-shield-halved"></i> '+(u.verified?'إلغاء التوثيق':'توثيق الرقم')+'</button>'
     +'<button class="mini '+(u.gold?'btn-ghost':'btn-dark')+'" onclick="toggleGold(\''+u.id+'\')"><i class="fa-solid fa-crown"></i> '+(u.gold?'إلغاء الذهبية':'منح ذهبية')+'</button>'
@@ -3132,7 +3146,7 @@ function notifyFor(userId, icon, title, text, targetType, targetId){
   var n={id:'n'+Date.now()+Math.floor(Math.random()*999), icon:icon, title:title, text:text, date:'الآن', read:false, forUser:userId||S.user, targetType:targetType||'none', targetId:targetId||''};
   S.notifs.unshift(n); sbPushNotif(n); renderNotifDot(); return n;
 }
-function notify(icon,title,text){ return notifyFor(S.user, icon, title, text, 'none', ''); }
+function notify(icon,title,text,targetType,targetId){ return notifyFor(S.user, icon, title, text, targetType||'none', targetId||''); }
 function renderNotifDot(){ var n=myNotifs().filter(function(x){return !x.read;}).length; var d=$('notifDot'); if(d){ d.textContent=n; d.classList.toggle('hide', n===0); } if(typeof updateChatBadges==='function') updateChatBadges(); }
 function openNotif(id){
   var n=null; S.notifs.forEach(function(x){ if(x.id===id) n=x; }); if(!n) return;
@@ -3356,7 +3370,20 @@ function notifyFollowersOfNewAd(ad){
 function renderNotifs(){
   var list=myNotifs();
   $('notifList').innerHTML=list.length? list.map(function(n){
-    return '<button class="notif'+(n.read?'':' unread')+'" onclick="openNotif(\''+esc(n.id)+'\')"><span class="avatar" style="width:42px; height:42px; font-size:16px"><i class="fa-solid '+safeIcon(n.icon)+'"></i></span><span class="grow" style="text-align:right"><span class="spread"><b>'+esc(n.title)+'</b><span class="small">'+esc(n.date)+'</span></span><span class="small" style="display:block; margin-top:2px">'+esc(n.text)+'</span>'+(n.targetType&&n.targetType!=='none'?'<span class="small" style="color:var(--brand); font-weight:800">اضغط لفتح التفاصيل <i class="fa-solid fa-arrow-left"></i></span>':'')+'</span></button>';
+    var _rq=(n.targetType==='request'&&n.targetId&&typeof reqOf==='function')?reqOf(n.targetId):null;
+    var _accN=_rq?(_rq.offers||[]).filter(function(o){return o.status==='accepted';})[0]:null;
+    var _followNotif=_rq&&_rq.status==='progress'&&/خلص|مكتمل|باقي|بدأ الشغل|اتقبل عرضك|جارٍ تنفيذ/.test(String(n.title||''));
+    var _acts='';
+    if(_followNotif&&_rq.userId===S.user){
+      _acts='<span class="notif-actions"><button class="btn btn-green" onclick="event.stopPropagation();openRequest(\''+_rq.id+'\');setTimeout(function(){openFollowPrompt(\''+_rq.id+'\',true);},350)"><i class="fa-solid fa-circle-check"></i> مكتمل</button>'
+        +'<button class="btn btn-line" onclick="event.stopPropagation();followSnooze(\''+_rq.id+'\')"><i class="fa-regular fa-clock"></i> غير مكتمل</button></span>'
+        +'<span class="notif-actions"><button class="btn btn-ghost" onclick="event.stopPropagation();followProblem(\''+_rq.id+'\')"><i class="fa-regular fa-flag"></i> رفع شكوى / فتح نزاع لصاحب التطبيق</button></span>';
+    } else if(_followNotif&&_accN&&_accN.userId===S.user){
+      _acts='<span class="notif-actions"><button class="btn btn-green" onclick="event.stopPropagation();providerDoneWork(\''+_rq.id+'\')"><i class="fa-solid fa-circle-check"></i> مكتمل — خلصت الشغل</button>'
+        +'<button class="btn btn-line" onclick="event.stopPropagation();providerStartedWork(\''+_rq.id+'\')"><i class="fa-solid fa-play"></i> غير مكتمل — لسه شغال</button></span>'
+        +'<span class="notif-actions"><button class="btn btn-ghost" onclick="event.stopPropagation();providerDispute(\''+_rq.id+'\')"><i class="fa-regular fa-flag"></i> رفع شكوى / فتح نزاع لصاحب التطبيق</button></span>';
+    }
+    return '<div class="notif'+(n.read?'':' unread')+'" role="button" tabindex="0" onclick="openNotif(\''+esc(n.id)+'\')"><span class="avatar" style="width:44px; height:44px; font-size:17px"><i class="fa-solid '+safeIcon(n.icon)+'"></i></span><span class="grow" style="text-align:right"><span class="spread"><b>'+esc(n.title)+'</b><span class="small">'+esc(n.date)+'</span></span><span class="small" style="display:block; margin-top:3px;line-height:1.7">'+esc(n.text)+'</span>'+_acts+(n.targetType&&n.targetType!=='none'&&!_acts?'<span class="small" style="color:var(--brand); font-weight:800">اضغط لفتح التفاصيل <i class="fa-solid fa-arrow-left"></i></span>':'')+'</span></div>';
   }).join('') : '<div class="empty"><i class="fa-regular fa-bell"></i>لا توجد إشعارات.</div>';
   $('alertsList').innerHTML=S.alerts.length? S.alerts.map(function(a){
     return '<div class="tbl-row"><div class="spread"><span><b>«'+esc(a.text)+'»</b> <span class="small">— '+(a.cat? catOf(a.cat).name : 'كل الأقسام')+' — '+a.center+'</span></span><button class="mini btn-red" onclick="delAlert(\''+a.id+'\')"><i class="fa-solid fa-trash"></i> حذف</button></div></div>';
@@ -3607,7 +3634,7 @@ function submitOffer(rid){
 }
 function offerAction(rid, oid, act){
   var r=reqOf(rid); var o=null; r.offers.forEach(function(x){ if(x.id===oid) o=x; }); if(!o) return;
-  if(act==='accept'){ r.offers.forEach(function(x){ x.status= x.id===oid? 'accepted':'rejected'; }); r.status='progress';
+  if(act==='accept'){ r.offers.forEach(function(x){ x.status= x.id===oid? 'accepted':'rejected'; }); r.status='progress'; r.acceptedAt=Date.now(); r.followStage=0; r.providerDoneAt=null;
     notify('fa-handshake','قبلت عرض سعر','قبلت عرض '+userOf(o.userId).name+' بـ '+fmt(o.price)+' جنيه — الطلب الآن جارٍ تنفيذه.');
     if(o.userId!==S.user) notifyFor(o.userId,'fa-circle-check','اتقبل عرضك', 'صاحب طلب «'+r.title+'» قبل عرضك بـ '+fmt(o.price)+' جنيه — الطلب بقى جارٍ تنفيذه. اضغط هنا لفتحه.','request',rid);
     /* دفع حالة العرض المقبول وحالة الطلب (جارٍ التنفيذ) للسحابة — upsert بيحدّث نفس الصفوف */
@@ -3925,10 +3952,10 @@ function submitProviderReview(uid){
 }
 function submitRate(rid){
   var r=reqOf(rid); if(!r){ toast('الطلب ده مش موجود — ممكن يكون اتحذف'); return; }
-  if(r.userId!==S.user||r.status!=='progress'){ toast('تأكيد الإتمام لصاحب الطلب بعد بدء التنفيذ بس'); return; }
+  if(r.userId!==S.user||(r.status!=='progress'&&!(r.status==='done'&&r.autoCompletedAt&&!r.rating))){ toast('تأكيد الإتمام لصاحب الطلب بعد بدء التنفيذ بس'); return; }
   var _st=pickVal('reqrate');
   if(!_st){ toast('اختار عدد النجوم الأول — اضغط على النجوم قبل تأكيد الإتمام'); return; }
-  r.status='done';
+  r.status='done'; r.completedAt=Date.now();
   if(r && typeof sbPushRequest==='function') sbPushRequest(r);
   r.rating={stars:_st, text:($('rrText')? $('rrText').value.trim():'')||'تم الشغل بنجاح.'};
   var acc=r.offers.filter(function(o){return o.status==='accepted';})[0];
@@ -8471,7 +8498,12 @@ function sbMapReq(r){
     status:r.status||'new',featured:!!r.featured,featuredExpiresAt:r.featured_expires_at?Date.parse(r.featured_expires_at):null,
     broadcasted:!!r.broadcasted_at,broadcastAt:r.broadcasted_at?Date.parse(r.broadcasted_at):null,
     date:r.created_at?String(r.created_at).slice(0,10):'الآن',offers:[],chat:[],
-    lat:r.lat!=null?Number(r.lat):null,lng:r.lng!=null?Number(r.lng):null,exactLoc:!!r.exact_loc,village:r.village||''};
+    lat:r.lat!=null?Number(r.lat):null,lng:r.lng!=null?Number(r.lng):null,exactLoc:!!r.exact_loc,village:r.village||'',
+    acceptedAt:r.accepted_at?Date.parse(r.accepted_at):null,providerDoneAt:r.provider_done_at?Date.parse(r.provider_done_at):null,
+    followSnoozeUntil:r.follow_snooze_until?Date.parse(r.follow_snooze_until):null,followStage:Number(r.follow_reminded_stage||0),
+    autoCompletedAt:r.auto_completed_at?Date.parse(r.auto_completed_at):null,completedAt:r.completed_at?Date.parse(r.completed_at):null,
+    problemAt:r.problem_reported_at?Date.parse(r.problem_reported_at):null,startedAt:r.started_at?Date.parse(r.started_at):null,
+    disputeAt:r.dispute_at?Date.parse(r.dispute_at):null,disputeResolvedAt:r.dispute_resolved_at?Date.parse(r.dispute_resolved_at):null};
 }
 function sbPullReviews(){
   if(!sbEnabled()) return Promise.resolve(null);
@@ -8668,7 +8700,7 @@ function sbSyncNow(silent){
   if(S.adminAuthed){ try{sbLoadStaff();}catch(e){} try{sbPullAdminLog();}catch(e){} }
   var adsQ=sbReq('ads','GET',null,'select=id,local_ad_id,user_id,title,category,sub_category,center,price,price_note,description,image_url,images,featured,featured_expires_at,status,views,expires_at,lat,lng,exact_loc,village,created_at&order=created_at.desc&limit=100',contentCtx)
     .catch(function(e){ syncErrs.push('ads: '+e.message); return null; });
-  var reqsQ=sbReq('requests','GET',null,'select=id,local_request_id,user_id,title,category,center,budget,description,status,featured,featured_expires_at,broadcasted_at,lat,lng,exact_loc,village,created_at&order=created_at.desc&limit=100',contentCtx)
+  var reqsQ=sbReq('requests','GET',null,'select=id,local_request_id,user_id,title,category,center,budget,description,image_url,images,status,featured,featured_expires_at,broadcasted_at,lat,lng,exact_loc,village,accepted_at,provider_done_at,follow_snooze_until,follow_reminded_stage,auto_completed_at,completed_at,problem_reported_at,started_at,dispute_at,dispute_resolved_at,created_at&order=created_at.desc&limit=100',contentCtx)
     .catch(function(e){ syncErrs.push('requests: '+e.message); return null; });
   var offersQ=hasMember||S.adminAuthed?sbReq('offers','GET',null,'select=id,local_offer_id,local_request_id,request_id,user_id,local_user_id,price,duration,message,status,created_at&order=created_at.asc&limit=200',S.adminAuthed?'admin':'member').catch(function(){ return null; }):Promise.resolve(null);
   var msgsQ=hasMember?sbReq('messages','GET',null,'select=id,request_id,local_request_id,local_convo_id,local_ad_id,local_sender_id,local_peer_id,sender_id,peer_user_id,body,created_at&order=created_at.asc&limit=200','member').catch(function(){ return null; }):Promise.resolve(null);
@@ -9009,7 +9041,7 @@ function offerAction(rid,oid,act){
   sbRpc('transition_offer',{p_offer_id:o._sbId||(sbIsUuid(o.id)?o.id:null),p_local_offer_id:o._sbId?null:String(o.id),p_action:action},'member').then(function(){
     if(action==='accept'){
       r.offers.forEach(function(x){ x.status=(x.id===oid?'accepted':((x.status==='pending'||x.status==='negotiating')?'rejected':x.status)); });
-      r.status='progress';
+      r.status='progress'; r.acceptedAt=Date.now(); r.followStage=0; r.providerDoneAt=null;
       notifyFor(o.userId,'fa-handshake','اتقبل عرضك ✓','صاحب طلب «'+r.title+'» قبل عرضك — تواصل معاه وكمّلوا الاتفاق.','request',r.id);
       r.offers.forEach(function(x){ if(x.id!==oid) notifyFor(x.userId,'fa-circle-info','اتختار مقدم خدمة تاني','صاحب طلب «'+r.title+'» اختار عرض تاني — شكراً لمشاركتك، وفي طلبات جديدة جاية.','request',r.id); });
       toast('تم قبول العرض — اتعرف المقدم دلوقتي');
@@ -11493,6 +11525,410 @@ renderAdmin=function(tab){
           .catch(function(e){ try{dbLogAdd('حفظ صور الإعلان (images) فشل — شغّل SQL الصور: '+e.message);}catch(x){} return r; });
       }
       return r;
+    });
+  };
+})();
+</script>
+
+<script>
+/* ===== متابعة إتمام الطلب التلقائية (2026-12-15) =====
+   قبول عرض = acceptedAt. مقدم الخدمة: «خلصت الشغل» -> تأكيد العميل.
+   تذكير للعميل بعد 1/3/7 أيام (إشعار + نافذة عند الفتح/المزامنة):
+   نعم خلص / لسه شغال (تأجيل يومين، بحد أقصى 14 يوم من القبول) / مشكلة.
+   إتمام تلقائي بعد 7 أيام من غير رد (أو بعد انتهاء التأجيل) + إشعار للطرفين + تقييم. */
+var REQ_FOLLOW_DAY=86400000;
+var _followPromptOpen=false, _followPromptedSession={};
+function reqAcceptedOffer(r){ return (r.offers||[]).filter(function(o){return o.status==='accepted';})[0]||null; }
+function reqFollowRpc(r,action){
+  if(typeof sbRpc!=='function'||typeof sbEnabled!=='function'||!sbEnabled()||!sbCtxToken('member')) return Promise.resolve(true); /* محلي/تجريبي من غير جلسة */
+  return sbRpc('request_followup',{p_request_id:r._sbId||(sbIsUuid(r.id)?r.id:null),p_local_request_id:r._sbId?null:String(r.id),p_action:action},'member')
+    .then(function(){return true;}).catch(function(e){ dbLogAdd('متابعة طلب فشلت: '+e.message); return false; });
+}
+function providerDoneCount(u){
+  if(!u) return 0;
+  var counted=(S.requests||[]).filter(function(r){ return r.status==='done'&&(r.offers||[]).some(function(o){return o.status==='accepted'&&o.userId===u.id;}); }).length;
+  return Math.max(Number(u.done)||0,counted);
+}
+function providerStartedWork(rid){
+  var r=reqOf(rid); if(!r) return;
+  var acc=reqAcceptedOffer(r);
+  if(!acc||acc.userId!==S.user||r.status!=='progress'){ toast('زر «بدأت الشغل» لمقدم الخدمة المقبول بس'); return; }
+  reqFollowRpc(r,'started').then(function(ok){
+    if(!ok){ toast('التبليغ ما وصلش السيرفر — جرّب تاني'); return; }
+    r.startedAt=Date.now();
+    notifyFor(r.userId,'fa-play','مقدم الخدمة بدأ الشغل','مقدم خدمة طلب «'+r.title+'» بلّغ إنه بدأ التنفيذ.','request',r.id);
+    try{persistStateNow();}catch(e){} toast('اتبلّغ العميل إنك بدأت'); openRequest(rid,true);
+  });
+}
+function providerDoneWork(rid){
+  var r=reqOf(rid); if(!r) return;
+  var acc=reqAcceptedOffer(r);
+  if(!acc||acc.userId!==S.user||r.status!=='progress'){ toast('زر «خلصت الشغل» لمقدم الخدمة المقبول بس'); return; }
+  if(r.providerDoneAt){ toast('بلّغت قبل كده — مستني تأكيد العميل'); return; }
+  reqFollowRpc(r,'provider_done').then(function(ok){
+    if(!ok){ toast('التبليغ ما وصلش السيرفر — جرّب تاني'); return; }
+    r.providerDoneAt=Date.now();
+    notifyFor(r.userId,'fa-circle-check','مقدم الخدمة قال الشغل خلص','مقدم خدمة طلب «'+r.title+'» بلّغ إن الشغل خلص — عندك 48 ساعة تأكّد الإتمام وتقيّمه، أو تقول «غير مكتمل». لو ما ردتش هيكتمل الطلب تلقائياً.','request',r.id);
+    try{persistStateNow();}catch(e){}
+    toast('اتبلّغ العميل — مستني تأكيده');
+    openRequest(rid,true);
+  });
+}
+function openFollowPrompt(rid,force){
+  var r=reqOf(rid); if(!r||r.userId!==S.user||r.status!=='progress') return;
+  if(_followPromptOpen&&!force) return;
+  _followPromptOpen=true;
+  var acc=reqAcceptedOffer(r), who=acc?userOf(acc.userId).name:'مقدم الخدمة';
+  var _left=r.providerDoneAt? Math.max(0,Math.ceil((r.providerDoneAt+48*3600000-Date.now())/3600000)) : null;
+  var head=r.providerDoneAt? esc(who)+' قال إن الشغل خلص — باقي '+_left+' ساعة للتأكيد' : 'خلص طلبك؟';
+  openModal('<h3>'+head+'</h3><p class="small">طلب «'+esc(r.title)+'» جارٍ تنفيذه مع '+esc(who)+'. الشغل خلص فعلاً؟</p><div class="f-row">'
+   +'<button class="btn btn-green" style="min-height:52px" onclick="_followPromptOpen=false;closeModal();openRateRequest(\''+r.id+'\')"><i class="fa-solid fa-circle-check"></i> أيوه، خلص — تأكيد وتقييم</button>'
+   +'<button class="btn btn-line" style="min-height:48px" onclick="followSnooze(\''+r.id+'\')"><i class="fa-regular fa-clock"></i> لسه شغال — فكّرني بعد يومين</button>'
+   +'<button class="btn btn-ghost" style="min-height:48px" onclick="followProblem(\''+r.id+'\')"><i class="fa-regular fa-flag"></i> غير مكتمل — في مشكلة</button></div>');
+}
+function providerDispute(rid){
+  var r=reqOf(rid); if(!r) return;
+  var acc=reqAcceptedOffer(r);
+  if(!acc||acc.userId!==S.user){ toast('الشكوى لمقدم الخدمة المقبول بس'); return; }
+  r.problemAt=Date.now(); r.disputeAt=Date.now(); r.disputeResolvedAt=null;
+  reqFollowRpc(r,'dispute');
+  var rep={id:'rep'+Date.now(),target:'نزاع طلب: '+r.title,reason:'مقدم الخدمة رفع شكوى — طلب «'+r.title+'» ('+r.id+')',status:'open',date:'الآن',userId:S.user};
+  S.reports.unshift(rep); if(typeof sbPushReport==='function') sbPushReport(rep);
+  notifyFor(r.userId,'fa-flag','مقدم الخدمة فتح نزاع','مقدم خدمة طلب «'+r.title+'» رفع شكوى لصاحب التطبيق — الإتمام التلقائي واقف لحد الحل.','request',r.id);
+  try{persistStateNow();}catch(e){}
+  toast('اتفتح نزاع واتبلّغ العميل والإدارة');
+  openChatPage('request',r.id,r.userId);
+}
+function followSnooze(rid){
+  var r=reqOf(rid); if(!r) return;
+  var cap=(r.acceptedAt||Date.now())+14*REQ_FOLLOW_DAY;
+  r.followSnoozeUntil=Math.min(Date.now()+2*REQ_FOLLOW_DAY,cap);
+  _followPromptOpen=false; closeModal();
+  reqFollowRpc(r,'snooze');
+  try{persistStateNow();}catch(e){}
+  toast('تمام — هنفكّرك بعد يومين');
+}
+function followProblem(rid){
+  var r=reqOf(rid); if(!r) return;
+  r.problemAt=Date.now(); r.disputeAt=Date.now();
+  r.followSnoozeUntil=Math.min(Date.now()+2*REQ_FOLLOW_DAY,(r.acceptedAt||Date.now())+14*REQ_FOLLOW_DAY);
+  _followPromptOpen=false; closeModal();
+  reqFollowRpc(r,'dispute');
+  var _rep={id:'rep'+Date.now(),target:'نزاع طلب: '+r.title,reason:'العميل قال الشغل غير مكتمل — طلب «'+r.title+'» ('+r.id+')',status:'open',date:'الآن',userId:S.user};
+  S.reports.unshift(_rep); if(typeof sbPushReport==='function') sbPushReport(_rep);
+  var acc=reqAcceptedOffer(r);
+  if(acc) notifyFor(acc.userId,'fa-flag','العميل بلّغ عن مشكلة','صاحب طلب «'+r.title+'» بلّغ إن في مشكلة في التنفيذ — تواصل معاه في المراسلة الخاصة وحلّوها.','request',r.id);
+  try{persistStateNow();}catch(e){}
+  toast('اتفتح نزاع واتبلّغ مقدم الخدمة والإدارة — الإتمام التلقائي واقف لحد الحل');
+  if(acc) openChatPage('request',r.id,acc.userId);
+}
+function reqAutoComplete(r){
+  return reqFollowRpc(r,'auto_complete').then(function(ok){
+    if(!ok) return false;
+    r.status='done'; r.autoCompletedAt=Date.now(); r.completedAt=Date.now();
+    var _acc0=reqAcceptedOffer(r); if(_acc0){ var _pu=userOf(_acc0.userId); if(_pu) _pu.done=(Number(_pu.done)||0)+1; }
+    var acc=reqAcceptedOffer(r);
+    notify('fa-circle-check','اكتمل طلبك تلقائياً','طلب «'+r.title+'» اكتمل تلقائياً بعد 7 أيام من قبول العرض من غير رد — لو الشغل خلص فعلاً قيّم مقدم الخدمة من الطلب.');
+    if(acc&&acc.userId!==S.user) notifyFor(acc.userId,'fa-circle-check','اكتمل الطلب تلقائياً','طلب «'+r.title+'» اكتمل تلقائياً بعد 7 أيام من قبول عرضك من غير رد من العميل.','request',r.id);
+    if(acc&&acc.userId===S.user) notifyFor(r.userId,'fa-circle-check','اكتمل طلبك تلقائياً','طلب «'+r.title+'» اكتمل تلقائياً بعد 7 أيام من قبول العرض من غير رد — قيّم مقدم الخدمة من الطلب.','request',r.id);
+    try{persistStateNow();}catch(e){}
+    if(r.userId===S.user&&!r.rating) setTimeout(function(){ openRateRequest(r.id); },600);
+    return true;
+  });
+}
+function reqFollowCheck(){
+  if(typeof isGuest==='function'&&isGuest()) return;
+  var now=Date.now();
+  (S.requests||[]).forEach(function(r){
+    if(r.status!=='progress'||!r.acceptedAt) return;
+    var acc=reqAcceptedOffer(r);
+    var mine=r.userId===S.user, iAmProvider=acc&&acc.userId===S.user;
+    if(!mine&&!iAmProvider) return;
+    if(r.disputeAt&&!r.disputeResolvedAt) return; /* نزاع مفتوح: لا إتمام تلقائي */
+    if(r.providerDoneAt){
+      var deadline=r.providerDoneAt+48*3600000;
+      if(now>=deadline){ reqAutoComplete(r); return; }
+      if(mine){
+        var dstage= now>=r.providerDoneAt+42*3600000?12 : now>=r.providerDoneAt+24*3600000?11 : 0;
+        if(dstage>(r.followStage||0)){
+          r.followStage=dstage; reqFollowRpc(r,'remind'+(dstage===11?1:2));
+          notify('fa-bell','باقي '+(dstage===11?'24':'6')+' ساعة لتأكيد الإتمام','مقدم خدمة طلب «'+r.title+'» قال الشغل خلص — أكّد الإتمام وقيّمه، أو قول «غير مكتمل»، وإلا هيكتمل تلقائياً.');
+          try{persistStateNow();}catch(e){}
+        }
+        if(!_followPromptedSession[r.id]){ _followPromptedSession[r.id]=1; setTimeout(function(){ openFollowPrompt(r.id); },800); }
+      }
+      return;
+    }
+    var autoDue=Math.max(r.acceptedAt+7*REQ_FOLLOW_DAY, r.followSnoozeUntil||0);
+    if(now>=autoDue){ reqAutoComplete(r); return; }
+    if(!mine) return;
+    var stage= now>=r.acceptedAt+7*REQ_FOLLOW_DAY?3 : now>=r.acceptedAt+3*REQ_FOLLOW_DAY?2 : now>=r.acceptedAt+REQ_FOLLOW_DAY?1 : 0;
+    if(stage>(r.followStage||0)&&now>=(r.followSnoozeUntil||0)){
+      r.followStage=stage;
+      reqFollowRpc(r,'remind'+stage);
+      notify('fa-bell','خلص طلبك؟','طلب «'+r.title+'» جارٍ تنفيذه من '+(stage===1?'يوم':stage===2?'3 أيام':'7 أيام')+' — افتحه وأكّد الإتمام لو الشغل خلص، أو قولنا لسه شغال.');
+      try{persistStateNow();}catch(e){}
+      if(!_followPromptedSession[r.id+':'+stage]){ _followPromptedSession[r.id+':'+stage]=1; setTimeout(function(){ openFollowPrompt(r.id); },800); }
+    }
+  });
+}
+var _adminRequestsFollow=adminRequests;
+adminRequests=function(){
+  var disputes=(S.requests||[]).filter(function(r){ return r.disputeAt&&!r.disputeResolvedAt; });
+  var head=disputes.length? '<div class="panel-card" style="border-color:var(--red,#c0392b)"><h3 style="margin:0 0 8px"><i class="fa-solid fa-flag"></i> نزاعات مفتوحة ('+disputes.length+')</h3>'
+    +disputes.map(function(r){ var acc=reqAcceptedOffer(r);
+      return '<div class="tbl-row"><div class="spread"><b>'+esc(r.title)+'</b><span class="pill red">غير مكتمل</span></div>'
+      +'<div class="small">العميل: '+esc(userOf(r.userId).name)+' — مقدم الخدمة: '+esc(acc?userOf(acc.userId).name:'—')+' — '+r.center+'</div>'
+      +'<div class="acts"><button class="mini btn-dark" onclick="openRequest(\''+r.id+'\')">فتح الطلب</button>'
+      +(acc?'<button class="mini btn-line" onclick="openChatPage(\'request\',\''+r.id+'\',\''+acc.userId+'\')">محادثة مقدم الخدمة</button>':'')
+      +'<button class="mini btn-green" onclick="adminResolveDispute(\''+r.id+'\',true)">حل النزاع: إتمام</button>'
+      +'<button class="mini btn-line" onclick="adminResolveDispute(\''+r.id+'\',false)">حل النزاع: يكمل تنفيذ</button></div></div>'; }).join('')+'</div>' : '';
+  return head+_adminRequestsFollow();
+};
+function adminResolveDispute(rid,complete){
+  var r=reqOf(rid); if(!r) return;
+  r.disputeResolvedAt=Date.now();
+  reqFollowRpc(r,complete?'dispute_complete':'dispute_resume');
+  if(complete){ r.status='done'; r.completedAt=Date.now(); var acc=reqAcceptedOffer(r); if(acc){ var pu=userOf(acc.userId); if(pu) pu.done=(Number(pu.done)||0)+1; } }
+  else { r.providerDoneAt=null; r.followSnoozeUntil=Date.now()+2*REQ_FOLLOW_DAY; }
+  notifyFor(r.userId,'fa-flag','اتحل نزاع طلبك','إدارة خدمات المنيا حسمت نزاع طلب «'+r.title+'»: '+(complete?'الطلب اكتمل.':'الطلب هيرجع يكمل تنفيذ.')+'','request',r.id);
+  var acc2=reqAcceptedOffer(r);
+  if(acc2) notifyFor(acc2.userId,'fa-flag','اتحل نزاع الطلب','إدارة خدمات المنيا حسمت نزاع طلب «'+r.title+'»: '+(complete?'الطلب اكتمل.':'كمّل التنفيذ وبلّغ لما تخلص.')+'','request',r.id);
+  adminLog('حل نزاع طلب «'+r.title+'»: '+(complete?'إتمام':'استئناف تنفيذ'));
+  try{persistStateNow();}catch(e){} renderAdmin('requests');
+}
+var _sbSyncFollow=sbSyncNow;
+sbSyncNow=function(silent){ var p=_sbSyncFollow(silent); if(p&&p.then) p.then(function(){ setTimeout(reqFollowCheck,400); }); return p; };
+var _openNotifFollow=openNotif;
+openNotif=function(id){
+  var n=null; S.notifs.forEach(function(x){ if(x.id===id) n=x; });
+  _openNotifFollow(id);
+  if(n&&n.targetType==='request'&&n.targetId){
+    var r=reqOf(n.targetId);
+    if(r&&r.userId===S.user&&r.status==='progress'&&/خلص|اكتمل|جارٍ تنفيذه/.test(String(n.title||'')+String(n.text||'')))
+      setTimeout(function(){ openFollowPrompt(r.id,true); },450);
+    else if(r&&r.userId===S.user&&r.status==='done'&&r.autoCompletedAt&&!r.rating)
+      setTimeout(function(){ openRateRequest(r.id); },450);
+  }
+};
+setTimeout(reqFollowCheck,3500);
+setInterval(function(){ if(!document.hidden) reqFollowCheck(); },3600000);
+</script>
+
+<script>
+/* ===== Web Push حقيقي لإشعارات التليفون من فوق (مجاني) =====
+   بعد إذن الإشعارات وتسجيل الدخول: اشتراك Push وحفظه على السيرفر،
+   والسيرفر يبعت Push مع كل إشعار جديد. المفتاح العام بس هنا؛
+   المفتاح الخاص على السيرفر فقط (Edge Function secrets). */
+(function(){
+  var VAPID_PUBLIC='BDSzQ_uo_MZTI5GfqgfVqmHR7ZXr2_rwZb1vSPtnXYeadvhrxYaH93_fKF_KDPlCDnQQe7n0NSjt5bm3DS5S4BM';
+  function urlB64ToU8(s){ var pad='='.repeat((4-s.length%4)%4); var b=(s+pad).replace(/-/g,'+').replace(/_/g,'/'); var raw=atob(b); var out=new Uint8Array(raw.length); for(var i=0;i<raw.length;i++) out[i]=raw.charCodeAt(i); return out; }
+  var busy=false, doneFor='';
+  window.minyaWebPushSubscribe=function(){
+    try{
+      if(busy) return; if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)) return;
+      if(Notification.permission!=='granted') return;
+      if(typeof S==='undefined'||!S.user||S.user==='guest') return;
+      if(typeof sbRpc!=='function'||typeof sbCtxToken!=='function'||!sbCtxToken('member')) return;
+      if(doneFor===S.user) return; busy=true;
+      navigator.serviceWorker.ready.then(function(reg){
+        return reg.pushManager.getSubscription().then(function(sub){
+          if(sub) return sub;
+          return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlB64ToU8(VAPID_PUBLIC)});
+        });
+      }).then(function(sub){
+        var j=sub.toJSON(); if(!j.endpoint||!j.keys) throw new Error('bad sub');
+        return sbRpc('upsert_push_subscription',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth,p_ua:String(navigator.userAgent||'').slice(0,200)},'member');
+      }).then(function(){ doneFor=S.user; busy=false; })
+      .catch(function(e){ busy=false; try{ dbLogAdd('اشتراك إشعارات التليفون فشل: '+e.message); }catch(x){} });
+    }catch(e){ busy=false; }
+  };
+  /* جرّب عند الفتح وبعد تسجيل الدخول (فحص خفيف كل ٢٠ ثانية لحد ما ينجح) */
+  var tries=0;
+  var iv=setInterval(function(){ tries++; try{ minyaWebPushSubscribe(); }catch(e){}
+    if(doneFor||tries>30) clearInterval(iv); },20000);
+  setTimeout(function(){ try{ minyaWebPushSubscribe(); }catch(e){} },4000);
+  /* رابط عميق من ضغطة الإشعار: ?push=1&type=request&id=... */
+  try{
+    var q=new URLSearchParams(location.search);
+    if(q.get('push')==='1'){
+      var t=q.get('type')||'', id=q.get('id')||'';
+      var goDeep=function(n){
+        try{
+          if(t==='request'&&id&&typeof reqOf==='function'&&reqOf(id)){ openRequest(id); return; }
+          if(t==='ad'&&id&&typeof adOf==='function'&&adOf(id)){ openAd(id); return; }
+          if(t==='provider'&&id){ openProvider(id); return; }
+          if(t==='chat'){ openMessagesInbox(); return; }
+          if(n<10){ setTimeout(function(){ goDeep(n+1); },1500); return; }
+          go('notifs'); if(typeof renderNotifs==='function') renderNotifs();
+        }catch(e){}
+      };
+      setTimeout(function(){ goDeep(0); },2500);
+      try{ history.replaceState(null,'',location.pathname+location.hash); }catch(e){}
+    }
+  }catch(e){}
+})();
+</script>
+<style>
+.req-thumb{position:relative;margin:8px 0;border-radius:12px;overflow:hidden;cursor:pointer}
+.req-thumb img{width:100%;height:150px;object-fit:cover;display:block}
+.req-thumb .img-count{position:absolute;bottom:8px;inset-inline-end:8px;background:rgba(0,0,0,.62);color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
+.req-gallery{margin:10px 0}
+.req-gallery .ad-gallery-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:14px}
+.req-gallery .ad-gallery-slide{flex:0 0 100%;scroll-snap-align:start;border:none;padding:0;background:none;cursor:pointer}
+.req-gallery .ad-gallery-slide img{width:100%;height:230px;object-fit:cover;display:block}
+.req-photo-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:1.5px dashed var(--brand,#006b45);border-radius:12px;color:var(--brand,#006b45);font-weight:700;font-size:14px;cursor:pointer;background:rgba(0,107,69,.05)}
+.req-photo-btn:active{transform:scale(.98)}
+</style>
+<script>
+/* ===== صورة الطلب الاختيارية (2026-12-15) — «عايز زي دي» =====
+   صورة/حتى ٤ صور في الطلب: رفع عند النشر والتعديل، مصغرة في البطاقة،
+   معرض في التفاصيل، مزامنة requests.image_url/images (SQL request-photo). */
+(function(){
+  function reqImages(r){
+    var out=[];
+    if(r&&Array.isArray(r.images)) r.images.forEach(function(u){ var s=safeImgUrl(u); if(s&&out.indexOf(s)<0&&out.length<4) out.push(s); });
+    if(!out.length&&r){ var f=safeImgUrl(r.img); if(f) out.push(f); }
+    return out;
+  }
+  window.reqImages=reqImages;
+
+  /* البطاقة: مصغرة + عدّاد */
+  var _reqCardPhoto=reqCard;
+  reqCard=function(r){
+    var html=_reqCardPhoto(r);
+    var imgs=reqImages(r); if(!imgs.length) return html;
+    var thumb='<div class="req-thumb" onclick="openRequest(\''+r.id+'\')"><img src="'+esc(imgs[0])+'" alt="صورة الطلب" loading="lazy" decoding="async">'
+      +(imgs.length>1?'<span class="img-count"><i class="fa-regular fa-images"></i> '+imgs.length+'</span>':'')+'</div>';
+    return html.replace('<div class="meta">', thumb+'<div class="meta">');
+  };
+
+  /* التفاصيل: معرض صور */
+  var _openRequestPhoto=openRequest;
+  openRequest=function(id){
+    _openRequestPhoto(id);
+    var r=reqOf(id); if(!r) return;
+    var imgs=reqImages(r); if(!imgs.length) return;
+    var panel=document.querySelector('#view-request .panel-card'); if(!panel) return;
+    var price=panel.querySelector('.price');
+    var gal=document.createElement('div'); gal.className='req-gallery';
+    gal.innerHTML='<div class="ad-gallery-track" id="reqGalleryTrack">'
+      +imgs.map(function(u){ return '<button class="ad-gallery-slide" onclick="galleryZoom(\''+esc(u).replace(/'/g,'%27')+'\')" aria-label="تكبير الصورة"><img src="'+esc(u)+'" alt="صورة الطلب" loading="lazy" decoding="async"></button>'; }).join('')
+      +'</div>'
+      +(imgs.length>1?'<div class="small" style="text-align:center;margin-top:4px">اسحب لعرض باقي الصور ('+imgs.length+')</div>':'');
+    if(price) panel.insertBefore(gal,price); else panel.appendChild(gal);
+  };
+
+  /* النشر: رفع حتى ٤ صور اختيارية */
+  window.nrDraftImgs=[];
+  function nrRenderThumbs(){
+    var box=document.getElementById('nrThumbs'); if(!box) return;
+    box.innerHTML=nrDraftImgs.map(function(u,j){
+      return '<span class="na-thumb"><img src="'+esc(u)+'" alt="صورة '+(j+1)+'">'
+        +(j===0?'<span class="first-tag">الرئيسية</span>':'')
+        +'<button type="button" onclick="nrRemoveImg('+j+')" aria-label="حذف الصورة">×</button></span>';
+    }).join('');
+    var lbl=$('nrImgName');
+    if(lbl) lbl.textContent=nrDraftImgs.length? (nrDraftImgs.length+' صورة جاهزة ✓') : '';
+  }
+  window.nrRemoveImg=function(j){ nrDraftImgs.splice(j,1); nrRenderThumbs(); };
+  window.nrImgPick=function(inp){
+    var files=Array.prototype.slice.call(inp.files||[]);
+    if(!files.length) return;
+    var room=4-nrDraftImgs.length;
+    if(room<=0){ toast('الحد الأقصى ٤ صور للطلب'); inp.value=''; return; }
+    if(files.length>room){ toast('هناخد أول '+room+' بس — الحد الأقصى ٤ صور'); files=files.slice(0,room); }
+    var lbl=$('nrImgName'); if(lbl) lbl.textContent='جاري تجهيز الصور…';
+    var i=0;
+    (function next(){
+      if(i>=files.length){ nrRenderThumbs(); inp.value=''; return; }
+      laDownscale(files[i++],function(d){ if(d) nrDraftImgs.push(d); next(); });
+    })();
+  };
+  var _renderPublishReqPhoto=renderPublishPage;
+  renderPublishPage=function(){
+    _renderPublishReqPhoto();
+    if((S.publishKind||'ad')!=='req') return;
+    nrDraftImgs=[];
+    var desc=document.getElementById('nrDesc'); if(!desc) return;
+    var wrap=document.createElement('div');
+    wrap.innerHTML='<label>صورة الحاجة اللي عايز زيها (اختياري — حتى ٤ صور)</label>'
+      +'<label class="req-photo-btn" for="nrImg"><i class="fa-solid fa-camera"></i> إضافة صورة</label><input id="nrImg" type="file" accept="image/*" multiple onchange="nrImgPick(this)" style="display:none">'
+      +'<span class="small" id="nrImgName"></span><div class="na-thumbs" id="nrThumbs"></div>'
+      +'<p class="small">مثال: صوّر الدوا الخالص أو القطعة القديمة وقول «عايز زي دي» — الصورة بتساعد مقدم الخدمة يفهم طلبك على طول.</p>';
+    desc.parentNode.parentNode.insertBefore(wrap,desc.parentNode.nextSibling);
+  };
+  var _submitRequestPhoto=submitRequest;
+  submitRequest=function(){
+    var imgs=nrDraftImgs.slice(0,4);
+    var before=S.requests.length;
+    _submitRequestPhoto();
+    if(S.requests.length>before&&imgs.length){
+      var r=S.requests[0]; r.images=imgs; r.img=imgs[0];
+      nrDraftImgs=[];
+      try{persistStateNow();}catch(e){}
+      if(typeof sbPushRequest==='function') sbPushRequest(r);
+    }
+  };
+
+  /* تعديل الطلب: إضافة/استبدال الصور */
+  var _editMyRequestPhoto=editMyRequest;
+  editMyRequest=function(id){
+    _editMyRequestPhoto(id);
+    var r=reqOf(id); if(!r) return;
+    nrDraftImgs=reqImages(r).slice(0,4);
+    var desc=document.getElementById('erDesc'); if(!desc) return;
+    var wrap=document.createElement('div');
+    wrap.innerHTML='<label>صور الطلب (اختياري — حتى ٤)</label>'
+      +'<label class="req-photo-btn" for="nrImg"><i class="fa-solid fa-camera"></i> إضافة صورة</label><input id="nrImg" type="file" accept="image/*" multiple onchange="nrImgPick(this)" style="display:none">'
+      +'<span class="small" id="nrImgName"></span><div class="na-thumbs" id="nrThumbs"></div>';
+    desc.parentNode.parentNode.insertBefore(wrap,desc.parentNode.nextSibling);
+    nrRenderThumbs();
+  };
+  var _saveMyRequestPhoto=saveMyRequest;
+  saveMyRequest=function(id){
+    _saveMyRequestPhoto(id);
+    var r=reqOf(id); if(!r) return;
+    r.images=nrDraftImgs.slice(0,4); r.img=r.images[0]||'';
+    nrDraftImgs=[];
+    try{persistStateNow();}catch(e){}
+    if(typeof sbPushRequest==='function') sbPushRequest(r);
+  };
+
+  /* السحب من السيرفر */
+  var _sbMapReqPhoto=sbMapReq;
+  sbMapReq=function(r){
+    var m=_sbMapReqPhoto(r);
+    m.images=(Array.isArray(r.images)?r.images.map(function(u){return safeImgUrl(u);}).filter(Boolean).slice(0,4):[]);
+    m.img=safeImgUrl(r.image_url||'')||m.images[0]||'';
+    if(!m.images.length&&m.img) m.images=[m.img];
+    return m;
+  };
+
+  /* المزامنة: رفع الصور وحفظها في requests.images/image_url */
+  var _sbPushRequestPhoto=sbPushRequest;
+  sbPushRequest=function(r,opts){
+    if(!r) return _sbPushRequestPhoto(r,opts);
+    var imgs=reqImages(r);
+    var ctx=(opts&&opts.admin)?'admin':'member';
+    var up=Promise.resolve();
+    if(imgs.some(function(u){ return u.indexOf('data:image')===0; })&&typeof sbUploadPublicImage==='function'&&sbEnabled()){
+      up=Promise.all(imgs.map(function(u){
+        return u.indexOf('data:image')===0 ? sbUploadPublicImage(u,'request',ctx).then(function(url){ return url||u; }) : Promise.resolve(u);
+      })).then(function(urls){
+        r.images=urls.filter(function(u){ return /^https:\/\//.test(u); }).slice(0,4);
+        if(r.images.length) r.img=r.images[0];
+        try{persistStateNow();}catch(e){}
+      });
+    }
+    return up.then(function(){ return _sbPushRequestPhoto(r,opts); }).then(function(res){
+      var urls=reqImages(r).filter(function(u){ return /^https:\/\//.test(u); });
+      if(r._sbId&&typeof sbPatchVerified==='function'){
+        return sbPatchVerified('requests','id=eq.'+encodeURIComponent(r._sbId),{images:urls,image_url:urls[0]||null},ctx)
+          .then(function(){ return res; })
+          .catch(function(e){ try{dbLogAdd('حفظ صور الطلب (images) فشل — شغّل SQL صورة الطلب: '+e.message);}catch(x){} return res; });
+      }
+      return res;
     });
   };
 })();
