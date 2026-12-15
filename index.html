@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#005734">
+<script>/* Theme early: saved choice or system, before paint */
+(function(){try{var t=localStorage.getItem('minyaThemeV1');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t);document.documentElement.style.colorScheme=t;}catch(e){document.documentElement.setAttribute('data-theme','light');}})();
+</script>
+
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <!-- Batch 4 (XSS): conservative CSP. Inline scripts/handlers are architectural
@@ -11931,6 +11935,79 @@ setInterval(function(){ if(!document.hidden) reqFollowCheck(); },3600000);
       return res;
     });
   };
+})();
+</script>
+
+<!-- Design option 1: modern green & gold + light/dark 2026-12-15.
+     Category icons intentionally untouched (Abdullah). -->
+<style id="themeGreenGoldCss">
+html[data-theme="light"]{color-scheme:light;--bg:#f3f7f4;--surface:#ffffff;--surface2:#e9f1ec;--ink:#17352a;--ink2:#52665c;--ink3:#5f7268;--line:#dce7df;--brand:#006b45;--brand2:#96690a;--brand-soft:#fdf3d7;--dark:#0b3d27;--dark2:#145c3e;--green:#006b45;--green-soft:#e2f4ec;--gold:#96690a;--gold-soft:#fdf3d7;--shadow:0 3px 14px rgba(0,60,40,.08)}
+html[data-theme="dark"]{color-scheme:dark;--bg:#0b1712;--surface:#14231b;--surface2:#1c2f24;--ink:#eef6f0;--ink2:#b7c8bc;--ink3:#93a89a;--line:#294034;--brand:#35b57f;--brand2:#e3b341;--brand-soft:#33290b;--dark:#07120d;--dark2:#123526;--green:#35b57f;--green-soft:#123526;--red-soft:#38191a;--blue-soft:#14263f;--gold:#e3b341;--gold-soft:#33290b;--shadow:0 3px 14px rgba(0,0,0,.38)}
+body{background:var(--bg);color:var(--ink);transition:background-color .25s,color .25s}
+#tickerBar{background:linear-gradient(90deg,#083c26,#006b45 55%,#083c26)!important;color:#f5d67a!important;border-bottom:2px solid rgba(227,179,65,.65)!important}
+header.site{background:linear-gradient(180deg,#006b45,#005734)!important;color:#fff;box-shadow:0 4px 16px rgba(0,60,40,.22)}
+html[data-theme="dark"] header.site{background:linear-gradient(180deg,#0d3b28,#092b1d)!important}
+header.site .logo b{color:#fff}header.site .logo small{color:#cdeeda}
+header.site .hd-btn{background:rgba(255,255,255,.13)!important;color:#fff!important;border:1px solid rgba(255,255,255,.22)!important;border-radius:50%!important;width:42px;height:42px;min-width:42px}
+header.site .searchbox{background:var(--surface);border-radius:14px}
+.card,.panel-card,.req,.offer,.entry-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
+.card{overflow:hidden}.price{color:var(--brand)}
+.sec-head h2{color:var(--ink)}
+.btn-green{background:#006b45!important;color:#fff!important;border-color:#006b45!important}
+.btn-dark{background:#0b3d27!important;color:#f5c451!important;border-color:#0b3d27!important}
+.btn-amber{background:#b45309!important;color:#fff!important;border-color:#b45309!important}
+.chip.on,.srch-tab.on{background:#006b45!important;color:#fff!important;border-color:#006b45!important}
+#bottomNav{background:var(--surface);border-top:1px solid var(--line);color:var(--ink2)}
+#bottomNav>button.on{color:var(--brand)}#bottomNav>button.on::after{background:var(--brand2)}
+#bottomNav .post-mid .circ{background:#006b45;color:#fff;box-shadow:0 5px 14px rgba(0,107,69,.35)}
+input,select,textarea{background:var(--surface);color:var(--ink);border-color:var(--line)}
+.modal,.sheet{background:var(--surface);color:var(--ink)}
+.theme-row{display:flex;align-items:center;gap:12px;padding:14px;margin:12px 0;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
+.theme-row .theme-ic{flex:0 0 42px;width:42px;height:42px;border-radius:50%;background:var(--gold-soft);color:var(--gold);display:flex;align-items:center;justify-content:center;font-size:19px}
+.theme-row .theme-txt{flex:1;min-width:0}.theme-row b{display:block;font-size:14.5px}.theme-row span{display:block;font-size:12px;color:var(--ink2);margin-top:2px}
+.theme-seg{display:flex;background:var(--surface2);border-radius:999px;padding:3px;gap:3px}
+.theme-seg button{border:0;background:transparent;color:var(--ink2);min-height:38px;padding:7px 13px;border-radius:999px;font-weight:800;font-size:13px;display:inline-flex;align-items:center;gap:6px}
+.theme-seg button.on{background:#006b45;color:#fff;box-shadow:0 2px 8px rgba(0,107,69,.28)}
+html[data-theme="dark"] .btn-line,html[data-theme="dark"] .btn-call{background:#16241e!important;color:#cdeeda!important;border-color:#2f5b47!important}
+html[data-theme="dark"] .btn-ghost{background:#202a25!important;color:#e8f3ec!important}
+html[data-theme="dark"] .chip,html[data-theme="dark"] .srch-tab,html[data-theme="dark"] .admin-tabs button{background:#1b2620;color:#dbe7df;border-color:#2a4036}
+html[data-theme="dark"] footer.site{background:#07120d;color:#b7c8bc}
+@media(max-width:767px){header.site .hd-in{flex-wrap:wrap;gap:7px!important;padding-inline:10px!important}header.site .logo{flex:1 1 auto;min-width:0}header.site .searchbox{order:10;flex:1 1 100%;width:100%}header.site .hd-btn{width:40px;height:40px;min-width:40px}header.site .logo small{display:none}}
+.entry-card{color:var(--ink)}.entry-card p{color:var(--ink2)}
+</style>
+<script>
+(function(){
+  var KEY='minyaThemeV1';
+  function current(){return document.documentElement.getAttribute('data-theme')==='dark'?'dark':'light';}
+  function apply(t,save){
+    document.documentElement.setAttribute('data-theme',t);
+    document.documentElement.style.colorScheme=t;
+    document.body&&document.body.classList.toggle('dark',t==='dark');
+    if(save){try{localStorage.setItem(KEY,t);}catch(e){}}
+    var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#092b1d':'#005734');
+    var b=document.getElementById('themeToggleBtn');
+    if(b){b.innerHTML='<i class="fa-solid '+(t==='dark'?'fa-sun':'fa-moon')+'"></i>';b.setAttribute('aria-label',t==='dark'?'الوضع النهاري':'الوضع الليلي');b.title=b.getAttribute('aria-label');}
+    document.querySelectorAll('.theme-seg button').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-theme-choice')===t);});
+  }
+  window.setMinyaTheme=function(t){apply(t==='dark'?'dark':'light',true);try{toast(t==='dark'?'تم تفعيل الوضع الليلي':'تم تفعيل الوضع النهاري');}catch(e){}};
+  window.toggleMinyaTheme=function(){window.setMinyaTheme(current()==='dark'?'light':'dark');};
+  function inject(){
+    var hd=document.querySelector('header.site .hd-in');
+    if(hd&&!document.getElementById('themeToggleBtn')){
+      var b=document.createElement('button');b.id='themeToggleBtn';b.className='hd-btn';b.type='button';b.onclick=window.toggleMinyaTheme;hd.appendChild(b);
+    }
+    var acc=document.getElementById('view-account');
+    if(acc&&!document.getElementById('themeSettingRow')){
+      var row=document.createElement('div');row.id='themeSettingRow';row.className='theme-row';
+      row.innerHTML='<div class="theme-ic"><i class="fa-solid fa-circle-half-stroke"></i></div><div class="theme-txt"><b>المظهر</b><span>الوضع النهاري أو الليلي</span></div><div class="theme-seg"><button type="button" data-theme-choice="light" onclick="setMinyaTheme(\'light\')"><i class="fa-solid fa-sun"></i> نهاري</button><button type="button" data-theme-choice="dark" onclick="setMinyaTheme(\'dark\')"><i class="fa-solid fa-moon"></i> ليلي</button></div>';
+      acc.insertBefore(row,acc.firstChild);
+    }
+    apply(current(),false);
+  }
+  var _ra=window.renderAccount;
+  if(typeof _ra==='function'&&!_ra._themeWrapped){var wrapped=function(){var r=_ra.apply(this,arguments);inject();return r;};wrapped._themeWrapped=true;window.renderAccount=wrapped;}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',inject);else inject();
+  try{var mq=matchMedia('(prefers-color-scheme: dark)');var onCh=function(e){var saved=null;try{saved=localStorage.getItem(KEY);}catch(x){}if(saved!=='light'&&saved!=='dark')apply(e.matches?'dark':'light',false);};if(mq.addEventListener)mq.addEventListener('change',onCh);}catch(e){}
 })();
 </script>
 </body>
