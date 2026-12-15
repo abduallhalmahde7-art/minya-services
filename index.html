@@ -11081,11 +11081,8 @@ css.textContent=[
 '.small{font-size:12.5px;color:var(--ink2)}.meta{font-size:12.5px;color:var(--ink2)}',
 '.btn{font-size:14px}.chip{font-size:13px;min-height:40px}.pill{font-size:12px}',
 '.btn-wa{background:#0a6b3a!important;border-color:#0a6b3a!important;color:#fff!important}',
-/* 22 inner light header, ticker home only (monetization preserved on home) */
-'body.c23-inner #tickerBar{display:none!important}',
-'body.c23-inner header.site .searchbox{display:none!important}',
-'body.c23-inner header.site .logo small{display:none!important}',
-'body.c23-inner header.site .hd-in{padding-top:6px;padding-bottom:6px}',
+/* 22 REVERTED 2026-12-15 (Abdullah): ticker + header + search fixed,
+   same shape on ALL app pages; only dashboard fullscreen (item 10) differs */
 /* 10 dashboard fullscreen */
 'body.c23-admin #tickerBar,body.c23-admin header.site,body.c23-admin footer.site,body.c23-admin #bottomNav{display:none!important}',
 'body.c23-admin main.wrap{padding-bottom:24px}',
@@ -11124,11 +11121,9 @@ document.head.appendChild(css);
 /* 22+10 view classes */
 var _go23=go;
 go=function(v){ _go23(v);
-  document.body.classList.toggle('c23-inner', v!=='home');
   document.body.classList.toggle('c23-admin', v==='admin');
 };
 /* initial */
-document.body.classList.toggle('c23-inner', typeof currentView!=='undefined' && currentView!=='home');
 
 /* 2 revive: warning + confirm (only reachable in DB tab after header removal) */
 var _revive23=reviveSupabase;
@@ -11203,7 +11198,7 @@ renderAdmin=function(tab){
   if(tab&&tab!==adminTab) window._c23Group=null;
   if((tab||adminTab)==='readiness') tab='stats'; /* 13 deleted */
   _renderAdmin23(tab);
-  document.body.classList.add('c23-admin'); document.body.classList.add('c23-inner');
+  document.body.classList.add('c23-admin');
   var v=document.getElementById('view-admin'); if(!v) return;
   /* 1,2,3,15,16,17 compact header: remove revive/exit/back/db-row/pending badges */
   var rq=document.getElementById('reviveQuickBtn'); if(rq&&rq.parentNode) rq.parentNode.remove();
