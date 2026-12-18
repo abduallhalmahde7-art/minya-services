@@ -10911,7 +10911,7 @@ setInterval(function(){ if(!document.hidden) reqFollowCheck(); },3600000);
    والسيرفر يبعت Push مع كل إشعار جديد. المفتاح العام بس هنا؛
    المفتاح الخاص على السيرفر فقط (Edge Function secrets). */
 (function(){
-  var VAPID_PUBLIC='BDSzQ_uo_MZTI5GfqgfVqmHR7ZXr2_rwZb1vSPtnXYeadvhrxYaH93_fKF_KDPlCDnQQe7n0NSjt5bm3DS5S4BM';
+  var VAPID_PUBLIC='BFaqEY6FhXCTfiL1bk4Z7ELNgqGAV_JQDEysoZSedWDDMk47xuofcU25rsAD6Z3HfzSgMnvDbfXbQTkaSUYbmy8';
   function urlB64ToU8(s){ var pad='='.repeat((4-s.length%4)%4); var b=(s+pad).replace(/-/g,'+').replace(/_/g,'/'); var raw=atob(b); var out=new Uint8Array(raw.length); for(var i=0;i<raw.length;i++) out[i]=raw.charCodeAt(i); return out; }
   var busy=false, doneFor='';
   window.minyaWebPushSubscribe=function(){
