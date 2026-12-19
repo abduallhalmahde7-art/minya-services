@@ -1283,8 +1283,8 @@ function stepsHtml(r){
 }
 function reqCard(r){
   var u=userOf(r.userId), si=statusInfo(r);
-  return '<article class="req"'+(isReqFeatured(r)?' style="border-color:var(--gold); box-shadow:0 0 0 1px var(--gold)"':'')+'><div class="spread"><h3 style="flex:1">'+esc(r.title)+(isReqFeatured(r)?' <span class="pill gold"><i class="fa-solid fa-bolt"></i> مميز</span>':'')+'</h3><span class="status '+si.cls+'">'+si.label+'</span>'+ownDots('request',r.id,'',r.userId===S.user)+'</div>'
-  +'<div class="meta"><span><i class="fa-solid fa-user"></i> '+esc(u.name)+verifiedBadge(u)+'</span><span>'+(typeof locPinHtml==='function'?locPinHtml(r.exactLoc?r:u,locLabel(r,u.village)):('<i class="fa-solid fa-location-dot"></i> '+esc(locLabel(r,u.village))))+'</span><span><i class="fa-solid fa-layer-group"></i> '+catOf(r.cat).name+'</span><span><i class="fa-regular fa-clock"></i> '+r.date+'</span></div>'
+  return '<article class="req" onclick="openRequest(\''+r.id+'\')" style="cursor:pointer'+(isReqFeatured(r)?';border-color:var(--gold); box-shadow:0 0 0 1px var(--gold)':'')+'"><div class="spread"><h3 style="flex:1">'+esc(r.title)+(isReqFeatured(r)?' <span class="pill gold"><i class="fa-solid fa-bolt"></i> مميز</span>':'')+'</h3><span class="status '+si.cls+'">'+si.label+'</span>'+ownDots('request',r.id,'',r.userId===S.user)+'</div>'
+  +'<div class="meta"><span><i class="fa-solid fa-user"></i> '+esc(u.name)+verifiedBadge(u)+'</span><span>'+(typeof locPinHtml==='function'?locPinStaticHtml(r.exactLoc?r:u,locLabel(r,u.village)):('<i class="fa-solid fa-location-dot"></i> '+esc(locLabel(r,u.village))))+'</span><span><i class="fa-solid fa-layer-group"></i> '+catOf(r.cat).name+'</span><span><i class="fa-regular fa-clock"></i> '+r.date+'</span></div>'
   +'<p class="small" style="margin:6px 0">'+esc(r.desc)+'</p>'
   +'<div class="spread"><span class="price" style="font-size:15px">ميزانية تقريبية: '+fmt(r.budget)+' جنيه</span><span class="pill blue"><i class="fa-solid fa-handshake"></i> '+r.offers.length+' عرض</span></div>'
   +'<div class="row-btns"><button class="btn btn-amber grow" onclick="openRequest(\''+r.id+'\')">التفاصيل والعروض</button></div></article>';
@@ -3231,7 +3231,7 @@ function memberEnsureSession(cb){
    authMode: 'signup' = المعالج، 'login' = نموذج تسجيل الدخول (صفحة واحدة).
    authVals بيحفظ اللي اتكتب فعلياً عشان زر الرجوع أو التنقل بين النماذج ما يمسحش حاجة.
    نموذج واحد بس بيظهر في كل لحظة، فمعرّفات memEmail/memPass/memPhone فريدة دايماً. */
-var authStep=1, authMode='signup';
+var authStep=1, authMode='login'; /* big-apps order: login first, signup below */
 var authVals={name:'', phone:'', email:'', service:'', center:''}; /* Batch 4: password never kept in state */
 /* حالة تحديد موقع مقدم الخدمة في الخطوة 2: idle|pending|ok|fail — الطلب بيتم مرة
    واحدة بس وبدون أي حظر: النموذج يفضل قابل للملء أثناء انتظار إذن الموقع، ولو
@@ -3291,6 +3291,7 @@ function memberAuthPanelHtml(){
     +'<div class="f-row"><div><label>البريد الإلكتروني</label><input id="memEmail" type="email" dir="ltr" style="text-align:left" autocomplete="email" placeholder="بريدك الإلكتروني" value="'+esc(emailVal)+'"></div>'
     +'<div><label>كلمة السر</label><input id="memPass" type="password" dir="ltr" style="text-align:left" placeholder="••••••••" autocomplete="current-password" value=""></div></div>'
     +'<div class="row-btns"><button class="btn btn-green grow" id="memInBtn" onclick="memberSignIn()">تسجيل الدخول</button></div>'
+    +'<div class="row-btns" style="margin-top:8px"><button class="btn google-btn grow f20-btn" id="googleSignInBtn" onclick="signInWithGoogle()"><span class="google-g">G</span> الدخول بجوجل</button></div>'
     +'<div class="row-btns" style="margin-top:8px"><button class="btn btn-ghost grow" onclick="openForgotPassword()"><i class="fa-solid fa-key"></i> نسيت كلمة السر؟</button></div>'
     +'<div class="row-btns" style="margin-top:8px"><button class="btn btn-line grow" onclick="authShowSignup()">إنشاء حساب جديد</button></div>'
     +'<p class="small" id="memMsg" style="margin-bottom:0"></p></div>';
@@ -3329,6 +3330,7 @@ function memberAuthPanelHtml(){
   h+='<div class="f-row"><div><label>كلمة السر (6 حروف على الأقل)</label><input id="memPass" type="password" dir="ltr" style="text-align:left" placeholder="••••••••" autocomplete="new-password" value=""></div></div>'
   +'<div class="row-btns"><button class="btn btn-green grow" id="memUpBtn" onclick="memberSignUp()">إنشاء حساب جديد</button></div>'
   +'<div class="row-btns" style="margin-top:8px"><button class="btn btn-ghost grow" onclick="authBackToStep1()"><i class="fa-solid fa-arrow-right"></i> رجوع — تغيير نوع الحساب</button></div>'
+  +'<div class="row-btns" style="margin-top:8px"><button class="btn btn-line grow" onclick="authShowLogin()">عندي حساب أصلاً — تسجيل الدخول</button></div>'
   +'<p class="small" id="memMsg" style="margin-bottom:0"></p></div>';
   return h;
 }
@@ -3372,7 +3374,6 @@ function renderAccount(){
   var head= memberAuthPanelHtml()
   +'<div class="panel-card mt"><div class="flex"><span class="avatar lg">'+esc(me.name.charAt(0))+'</span><div class="grow"><h2 style="margin:0; font-size:20px">'+esc(me.name)+verifiedBadge(me)+'</h2>'
   +'<div class="flex" style="flex-wrap:wrap">'+goldBadge(me)+'<span class="pill blue">'+(me.role==='provider'?'حساب مقدم خدمة':'حساب عميل')+'</span>'+(isOwnerUser(me)?'<span class="pill gold"><i class="fa-solid fa-crown"></i> صاحب التطبيق</span>':'')+(isStaffUser(me)?'<span class="pill green"><i class="fa-solid fa-user-tie"></i> موظف إدارة</span>':'')+(me.verified?'<span class="pill green"><i class="fa-solid fa-shield-halved"></i> رقم موثّق</span>':'<span class="pill gold">رقم غير موثّق</span>')+'</div>'
-  +(typeof verifyBoxHtml==='function'?verifyBoxHtml(me):'')
   +'<div class="meta mt"><span><i class="fa-solid fa-phone"></i> '+me.phone+'</span>'+(me.email?'<span><i class="fa-solid fa-envelope"></i> '+esc(me.email)+'</span>':'')+'<span><i class="fa-solid fa-location-dot"></i> '+esc(locLabel(me))+'</span><span><i class="fa-solid fa-circle-check"></i> أتمّ '+me.done+' عملية</span></div></div></div>';
   var back='<button class="btn btn-ghost mt" onclick="acctBack()"><i class="fa-solid fa-arrow-right"></i> رجوع لحسابي</button>';
   if(!acctSub){
@@ -3382,7 +3383,7 @@ function renderAccount(){
     +acctRow('fa-clipboard-list','طلباتي',myReqs.length? myReqs.length+' طلب':'لسه ما نشرت طلبات',"acctGo('reqs')")
     +acctRow('fa-comments','محادثاتي',(totalUnreadChats()? totalUnreadChats()+' رسالة جديدة غير مقروءة — ':'')+(Object.keys(S.convos||{}).length? Object.keys(S.convos||{}).length+' محادثة خاصة':'لسه مفيش محادثات'),"acctGo('chats')")
     +acctRow('fa-money-bill-wave','طلباتي المدفوعة',myPaid.length? myPaid.length+' طلب مدفوع':'لا توجد طلبات مدفوعة بعد',"acctGo('paid')")
-    +acctRow('fa-user-pen','تعديل بياناتي وكلمة السر','الاسم، الهاتف، الصورة، كلمة السر',"acctGo('settings')")
+    +acctRow('fa-gear','الإعدادات','البيانات، توثيق الرقم، كلمة السر',"acctGo('settings')")
     +acctRow('fa-share-nodes','مشاركة التطبيق ودعوة الأصدقاء','شارك التطبيق أو حمّله مباشرة بأحدث نسخة',"acctGo('invite')")
     +(adm? acctRow('fa-gears','لوحة تحكم الإدارة','إدارة التطبيق',"acctGo('admin')")
        : '')
@@ -3925,9 +3926,9 @@ function canPostAd(){ if(isGuest()) return false; var u=userOf(S.user); return u
    «حسابي» مباشرة، وكل مواقع الاستدعاء الحالية شغالة زي ما هي من غير تغيير. */
 function openLoginPrompt(action){
   closeModal();
-  authMode='signup'; authStep=1;
+  authMode='login'; authStep=1;
   go('account');
-  toast('عشان «'+(action||'الخطوة دي')+'» لازم يكون عندك حساب — التسجيل مجاني وبياخد ثواني');
+  toast('عشان «'+(action||'الخطوة دي')+'» سجّل دخولك، أو اعمل حساب جديد من تحت — التسجيل مجاني وبياخد ثواني');
 }
 function chooseRole(role){
   pendingRole=role;
@@ -4303,6 +4304,10 @@ function profileEditorHtml(me){
   +'<div><label>القسم الرئيسي (لمقدمي الخدمة)</label><select id="peCat"><option value="">— بدون قسم محدد —</option>'+catOptions(me.cat||'')+'</select></div>'
   +'<div><label>وصف مختصر عنك (نبذة)</label><textarea id="peAbout" rows="2" placeholder="اكتب سطرين عن خدمتك أو عنك — بيظهروا في صفحتك">'+esc(me.about||'')+'</textarea></div>'
   +'<button class="btn btn-green" onclick="saveMyProfile()"><i class="fa-solid fa-floppy-disk"></i> حفظ تعديلات حسابي</button></div>'
+  /* توثيق الرقم: مكانه الإعدادات زي التطبيقات الكبيرة، مش جنب الصورة */
+  +'<div style="border-top:1px solid var(--line); margin-top:16px; padding-top:14px"><b><i class="fa-solid fa-shield-halved" style="color:var(--brand2)"></i> توثيق الرقم</b>'
+  +(typeof verifyBoxHtml==='function'?verifyBoxHtml(me):'')
+  +'</div>'
   /* كلمة السر */
   +'<div style="border-top:1px solid var(--line); margin-top:16px; padding-top:14px"><b><i class="fa-solid fa-key" style="color:var(--brand2)"></i> تغيير كلمة السر</b>'
   +(sess || me.localPassHash
@@ -4992,9 +4997,35 @@ function recoverySetPassword(){
     } else msg('تعيين كلمة السر فشل: '+sbAuthErrText(r2));
   }).catch(function(){ msg('الاتصال بالخدمة فشل — جرّب تاني كمان شوية'); });
 }
+function handleOAuthReturn(){
+  var p=sbHashParams();
+  var pending=false; try{ pending=sessionStorage.getItem('minyaGooglePending')==='1'; }catch(e){if(window.console&&console.debug)console.debug(e);}
+  if(p.error || p.error_description){
+    if(p.type==='recovery') return false;
+    try{ history.replaceState(null,'',location.pathname+location.search); sessionStorage.removeItem('minyaGooglePending'); }catch(e){if(window.console&&console.debug)console.debug(e);}
+    setTimeout(function(){ toast('تعذّر تسجيل الدخول بجوجل — جرّب تاني'); }, 900);
+    return true;
+  }
+  if(!p.access_token || p.type==='recovery') return false;
+  var expIn=parseInt(p.expires_in||'3600',10)||3600;
+  var sess={access_token:p.access_token, refresh_token:p.refresh_token||'', token_type:p.token_type||'bearer', expires_in:expIn, expires_at:Math.floor(Date.now()/1000)+expIn, user:null};
+  memberSaveSession(sess);
+  try{ history.replaceState(null,'',location.pathname+location.search); sessionStorage.removeItem('minyaGooglePending'); }catch(e){if(window.console&&console.debug)console.debug(e);}
+  fetchWithTimeout(sbBase()+'/auth/v1/user',{method:'GET',headers:{'apikey':S.settings.supabaseAnonKey,'Authorization':'Bearer '+sess.access_token}},12000)
+    .then(function(r){ return r.json().catch(function(){ return null; }); })
+    .then(function(u){
+      if(u && u.email){ sess.user=u; memberSaveSession(sess); applyAuthIdentity(u.email); persistStateNow(); }
+      try{ if(typeof setWelcomeSeen==='function') setWelcomeSeen(); closeModal(); }catch(e){if(window.console&&console.debug)console.debug(e);} toast('أهلاً بيك — اتسجّل دخولك بجوجل');
+      try{ renderNotifDot(); syncAdminLink(); }catch(e){if(window.console&&console.debug)console.debug(e);}
+      go('account'); if(typeof renderAccount==='function') renderAccount();
+    })
+    .catch(function(){ toast('اتسجّل دخولك — لو الحساب ما ظهرش حدّث الصفحة'); go('account'); });
+  return true;
+}
 function handleRecoveryLink(){
   var p=sbHashParams();
   if(p.error || p.error_description){
+    if(p.type!=='recovery') return false;
     try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){if(window.console&&console.debug)console.debug(e);}
     setTimeout(function(){ toast('رابط إعادة التعيين انتهت صلاحيته أو اتستخدم قبل كده — اطلب رابطاً جديداً من «نسيت كلمة السر؟» في صفحة حسابي'); }, 900);
     return false;
@@ -5034,7 +5065,7 @@ function resetReqPanelHtml(){
 /* audit22 dedupe: earlier duplicate of markResetDone removed, last definition kept */
 
 /* ---------- (1) إعادة التحقق عند الفتح + تجديد تلقائي دوري للجلستين ---------- */
-handleRecoveryLink();
+if(!handleOAuthReturn()) handleRecoveryLink();
 memberEnsureSession(function(sess, dead){
   if(sess){
     var em=(sess.user&&sess.user.email)||'';
@@ -9774,6 +9805,12 @@ function locPinHtml(o,label){
   if(!m) return '<i class="fa-solid fa-location-dot"></i> '+esc(txt);
   return '<a class="loc-pin-link" target="_blank" rel="noopener noreferrer" aria-label="فتح الموقع على خرائط جوجل" title="الموقع على خرائط جوجل" href="'+m.url+'"><i class="fa-solid fa-location-dot"></i> '+esc(txt)+'</a>';
 }
+/* برّه المنشور (الكروت): الدبوس مجرد نص — أي ضغطة على الكارت تفتح
+   المنشور نفسه، وخرائط جوجل تتفتح بس من الدبوس جوّه المنشور. */
+function locPinStaticHtml(o,label){
+  var txt=label||(o&&o.center)||'';
+  return '<span class="loc-pin-static"><i class="fa-solid fa-location-dot"></i> '+esc(txt)+'</span>';
+}
 function injectMapBtn(viewId,o){
   var v=document.getElementById(viewId); if(!v||!o) return;
   var spans=v.querySelectorAll('.meta span');
@@ -10140,7 +10177,7 @@ html[data-theme="dark"] .share-grid .share-btn:not(.share-main),body.dark .share
 .verify-txt{flex:1 1 auto;min-width:0;text-align:right}
 .verify-txt b{display:block;font-size:14px;line-height:1.35;color:var(--ink,#12352a)}
 .verify-txt span{display:block;font-size:12px;line-height:1.5;color:var(--ink2,#5b6b62)}
-.verify-row .verify-act{flex:0 0 auto;width:auto!important;min-height:40px!important;height:40px!important;padding:8px 16px!important;font-size:14px!important;border-radius:999px!important;margin:0!important;white-space:nowrap}
+.verify-row .verify-act{flex:0 0 auto;width:auto!important;min-height:44px!important;height:44px!important;padding:8px 16px!important;font-size:14px!important;border-radius:999px!important;margin:0!important;white-space:nowrap}
 .share-one-row{display:flex;align-items:center;gap:10px;margin-top:10px}
 .share-one{flex:0 0 46px;width:46px;height:46px;border-radius:50%;border:1.5px solid #cfdcd4;background:#fff;color:#006b45;font-size:18px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 8px rgba(0,60,40,.07)}
 .share-one:active{transform:scale(.95);background:#f4faf6}
@@ -10264,7 +10301,8 @@ renderAccount=function(){ _renderAccountVillage(); try{ patchLocDom('view-accoun
 
 /* ===== توثيق الرقم: صف مدمج احترافي جوه بطاقة الحساب ===== */
 verifyBoxHtml=function(me){
-  if(!me||S.user==='guest'||me.verified) return '';
+  if(!me||S.user==='guest') return '';
+  if(me.verified) return '<div class="verify-row"><span class="verify-ic"><i class="fa-solid fa-circle-check"></i></span><span class="verify-txt"><b>رقمك موثّق</b><span>علامة التوثيق ظاهرة على حسابك وإعلاناتك.</span></span></div>';
   if(me.verifyStatus==='pending')
     return '<div class="verify-row pending"><span class="verify-ic"><i class="fa-solid fa-hourglass-half"></i></span>'
       +'<span class="verify-txt"><b>توثيق الرقم قيد المراجعة</b><span>ابعت رسالة الواتساب الجاهزة من رقمك المسجل عشان الإدارة تتأكد إن الرقم في إيدك.</span></span>'
@@ -10455,13 +10493,13 @@ reviveSupabase=function(){
 adCard=function(a){
   var u=userOf(a.userId), fav=S.favs.indexOf(a.id)>-1;
   var loc=(typeof locLabel==='function')?locLabel(a,u.village):a.center;
-  var locHtml=(typeof locPinHtml==='function')?locPinHtml(a.exactLoc?a:u,loc):('<i class="fa-solid fa-location-dot"></i> '+esc(loc));
-  return '<article class="card">'
+  var locHtml=(typeof locPinStaticHtml==='function')?locPinStaticHtml(a.exactLoc?a:u,loc):('<i class="fa-solid fa-location-dot"></i> '+esc(loc));
+  return '<article class="card" onclick="openAd(\''+a.id+'\')" style="cursor:pointer">'
   +'<button class="cover" onclick="openAd(\''+a.id+'\')">'+coverHtml(a)
   +(a.featured?'<span class="badge b-feat"><i class="fa-solid fa-bolt"></i> مميز</span>':'')
   +((!a.featured && a.ratingCount===0)?'<span class="badge b-new">جديد</span>':'')
   +'</button>'
-  +'<button class="fav-btn'+(fav?' on':'')+'" onclick="toggleFav(\''+a.id+'\')" aria-label="مفضلة"><i class="fa-'+(fav?'solid':'regular')+' fa-heart"></i></button>'
+  +'<button class="fav-btn'+(fav?' on':'')+'" onclick="event.stopPropagation();toggleFav(\''+a.id+'\')" aria-label="مفضلة"><i class="fa-'+(fav?'solid':'regular')+' fa-heart"></i></button>'
   +'<div class="body"><div class="spread" style="align-items:flex-start"><h3 onclick="openAd(\''+a.id+'\')" style="cursor:pointer;flex:1">'+esc(a.title)+'</h3>'+ownDots('ad',a.id,'',a.userId===S.user)+'</div>'
   +'<div class="meta"><span>'+locHtml+'</span></div>'
   +'<div class="spread" style="align-items:center"><span class="price">'+fmt(a.price)+' جنيه <small>'+esc(a.priceNote||'')+'</small></span>'+starsHtml(a.rating,a.ratingCount)+'</div>'
@@ -11409,7 +11447,7 @@ window.openHelpCentre=function(){
    ['إزاي أنشر إعلان؟','اضغط «انشر» تحت، اختار إعلان، اكتب العنوان والقسم والسعر والوصف وصورة لو حابب، وبعدين «نشر الإعلان». لو المراجعة مفعّلة هيوصلك إشعار بالنتيجة.'],
    ['إزاي أنشر طلب وأستقبل عروض؟','اضغط «انشر» واختار طلب، اوصف الشغل وميزانيتك. مقدمو الخدمة هيبعتوا عروض أسعار، وتقدر تقبل عرض وتتابع التنفيذ خطوة بخطوة.'],
    ['الدفع للميزات المدفوعة إزاي؟','بفودافون كاش على الرقم الرسمي الظاهر داخل التطبيق فقط، وبعدين ارفع صورة الوصل والإدارة تراجع وتفعّل. لا تحوّل لأي رقم تاني.'],
-   ['إزاي أوثّق رقمي؟','من «حسابي» اضغط «وثّق رقمي»، وهيتفتح واتساب الإدارة بكود جاهز. ابعته، وبعد اعتماد الإدارة تظهر شارة التوثيق.'],
+   ['إزاي أوثّق رقمي؟','من «حسابي» ثم «الإعدادات» ثم «توثيق الرقم» اضغط «وثّق رقمي»، وهيتفتح واتساب الإدارة بكود جاهز. ابعته، وبعد اعتماد الإدارة تظهر شارة التوثيق.'],
    ['حد بيضايقني في المحادثة، أعمل إيه؟','افتح قائمة ⋮ فوق المحادثة واختار «إبلاغ» أو «حظر المستخدم». الحظر بيوقف المراسلة بينكم من هنا.'],
    ['إزاي أفعّل إشعارات التليفون؟','من «حسابي ← إشعارات التليفون» اضغط تفعيل ووافق على إذن الجهاز.'],
    ['نسيت كلمة السر؟','من شاشة تسجيل الدخول اضغط «نسيت كلمة السر؟» واتبع الخطوات. لو مش لاقي الرسالة في البريد الوارد، افتح تطبيق Gmail ودور في مجلد «الرسائل غير المرغوب فيها» — هتلاقي الرسالة هناك، والرمز بتاعك موجود فيها.']
@@ -11891,6 +11929,7 @@ renderChat=function(){
 window.signInWithGoogle=function(){
   try{
     var redirect=location.origin+location.pathname;
+    try{ sessionStorage.setItem('minyaGooglePending','1'); }catch(e){if(window.console&&console.debug)console.debug(e);}
     location.href=sbBase()+'/auth/v1/authorize?provider=google&redirect_to='+encodeURIComponent(redirect);
   }catch(e){toast('تعذّر فتح دخول جوجل');}
 };
@@ -12117,6 +12156,233 @@ button[onclick^="openProvider"]:not(.btn):not(.mini){min-height:44px;padding:0!i
  }else{document.addEventListener('DOMContentLoaded',run);}
  setInterval(run,4000);
  window.AUDIT22={version:'20261217',items:22};
+})();
+</script>
+<style id="dotsMenuCss">
+/* ===== قائمة ⋮ منظمة زي التطبيقات الكبيرة (2026-12-19) =====
+   ⋮ ثابتة فوق: صفحة مقدم الخدمة/العميل، تفاصيل الإعلان، تفاصيل الطلب.
+   ورقة سفلية مجمعة: مشاركة/نسخ، إبلاغ، حظر — ولصاحب المحتوى تعديل/حذف. */
+.dots-menu-btn{flex:0 0 44px;width:44px;height:44px;min-width:44px;min-height:44px;border-radius:50%;border:1.5px solid #cfdcd4;background:#fff;color:var(--ink,#12352a);font-size:20px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 8px rgba(0,60,40,.07);padding:0}
+.dots-menu-btn:active{transform:scale(.94)}
+html[data-theme="dark"] .dots-menu-btn,body.dark .dots-menu-btn{background:#16241e;border-color:#2f5b47;color:#dbe7df}
+.detail-top-actions{display:flex;align-items:center;gap:8px}
+.menu-sheet-grab{width:44px;height:5px;border-radius:99px;background:var(--line,#d8e2db);margin:0 auto 12px}
+.menu-sheet-head{margin:0 2px 8px}
+.menu-sheet-head h3{margin:0;font-size:17px;line-height:1.45}
+.menu-sheet-head p{margin:2px 0 0;font-size:13px;color:var(--ink2,#5b6b62)}
+.menu-sheet-group{border-top:1px solid var(--line,#e3eae5);padding:6px 0}
+.menu-sheet-group:first-of-type{border-top:none}
+.menu-row{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 6px;background:none;border:none;border-radius:14px;cursor:pointer;text-align:right;font:inherit;color:var(--ink,#12352a)}
+.menu-row:active{background:var(--surface2,#eef4f0)}
+.menu-row .menu-ic{flex:0 0 40px;width:40px;height:40px;border-radius:50%;background:var(--surface2,#eef4f0);color:var(--brand2,#006b45);display:flex;align-items:center;justify-content:center;font-size:16px}
+.menu-row .menu-txt{flex:1 1 auto;min-width:0}
+.menu-row .menu-txt b{display:block;font-size:15px;line-height:1.4}
+.menu-row .menu-txt span{display:block;font-size:12px;line-height:1.5;color:var(--ink2,#5b6b62)}
+.menu-row.danger{color:#b91c1c}
+.menu-row.danger .menu-ic{background:#fdecec;color:#b91c1c}
+.menu-row.danger .menu-txt span{color:#b91c1c;opacity:.75}
+html[data-theme="dark"] .menu-row.danger,body.dark .menu-row.danger{color:#fca5a5}
+html[data-theme="dark"] .menu-row.danger .menu-ic,body.dark .menu-row.danger .menu-ic{background:#3a1d1d;color:#fca5a5}
+.menu-cancel{width:100%;min-height:50px;margin-top:8px;border:1.5px solid var(--line,#d8e2db);background:var(--surface,#fff);color:var(--ink,#12352a);border-radius:14px;font:inherit;font-size:15px;font-weight:800;cursor:pointer}
+.req-owner-link{background:none;border:none;padding:0;margin:0;font:inherit;font-weight:800;color:var(--brand2,#006b45);cursor:pointer;display:inline-flex;align-items:center;gap:5px;min-height:44px}
+</style>
+<script>
+/* ===== قائمة ⋮ — صفحة / إعلان / طلب (2026-12-19، طلب عبدالله) =====
+   نفس طريقة التطبيقات الكبيرة: ⋮ فوق تفتح ورقة سفلية منظمة ومجمعة.
+   للغير: مشاركة، نسخ الرابط، صفحة صاحب المحتوى، إبلاغ، حظر/فك حظر بتأكيد.
+   لصاحب المحتوى: مشاركة، نسخ، تعديل، (تم البيع/إحصائيات للإعلان)،
+   (إغلاق للطلب)، حذف. أزرار الإبلاغ الصامتة المكررة اتشالت. */
+(function(){
+  function q(s,r){return (r||document).querySelector(s);}
+  function qa(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));}
+  function guestNow(){return typeof isGuest==='function'&&isGuest();}
+  function row(icon,title,sub,onclick,danger){
+    return '<button type="button" class="menu-row'+(danger?' danger':'')+'" onclick="'+onclick+'">'
+      +'<span class="menu-ic"><i class="'+icon+'"></i></span>'
+      +'<span class="menu-txt"><b>'+title+'</b>'+(sub?'<span>'+sub+'</span>':'')+'</span></button>';
+  }
+  function sheet(title,sub,groups){
+    openModal('<div class="menu-sheet-grab"></div>'
+      +'<div class="menu-sheet-head"><h3>'+esc(title)+'</h3>'+(sub?'<p>'+esc(sub)+'</p>':'')+'</div>'
+      +groups.map(function(g){return '<div class="menu-sheet-group">'+g+'</div>';}).join('')
+      +'<button type="button" class="menu-cancel" onclick="closeModal()">إلغاء</button>');
+  }
+  function shareRow(kind,id){
+    var fn=kind==='profile' ? "openProviderShare('"+esc(id)+"')" : "openItemShare('"+kind+"','"+esc(id)+"')";
+    return row('fa-solid fa-share-nodes','مشاركة','واتساب، فيسبوك، تيليجرام أو غيرها','closeModal();'+fn);
+  }
+  function copyRow(){
+    return row('fa-solid fa-link','نسخ الرابط','انسخ رابط التطبيق والصقه في أي مكان',"closeModal();copyTextReal(APP_DOWNLOAD_URL,'اتنسخ الرابط — الصقه في أي مكان')");
+  }
+  function safetyRows(kind,id,ownerId,reportLabel,reportFn,blockLabel){
+    var isB=typeof f20IsBlocked==='function'&&f20IsBlocked(ownerId);
+    return row('fa-regular fa-flag',reportLabel,'الإدارة هتراجع البلاغ ومش هيظهر اسمك للطرف التاني',
+        "closeModal();dotsMenuReport('"+reportFn+"','"+esc(id)+"')",true)
+      +row('fa-solid fa-ban',isB?'فك حظر '+blockLabel:'حظر '+blockLabel,
+        isB?'يرجع يقدر يراسلك وتراسله من هنا':'يوقف المراسلة بينكم من هنا',
+        "dotsMenuBlockConfirm('"+kind+"','"+esc(id)+"','"+esc(ownerId)+"')",!isB);
+  }
+  window.dotsMenuReport=function(fn,id){
+    if(guestNow()){openLoginPrompt('الإبلاغ');return;}
+    if(typeof window[fn]==='function')window[fn](id);
+  };
+  window.dotsMenuBlockConfirm=function(kind,id,ownerId){
+    if(guestNow()){closeModal();openLoginPrompt('حظر مستخدم');return;}
+    var u=userOf(ownerId)||{name:'المستخدم ده'};
+    var isB=typeof f20IsBlocked==='function'&&f20IsBlocked(ownerId);
+    if(isB){
+      openModal('<div class="menu-sheet-grab"></div><div class="menu-sheet-head"><h3>فك حظر '+esc(u.name)+'؟</h3>'
+        +'<p>هيرجع يقدر يراسلك من هنا، وانت كمان تقدر تراسله.</p></div>'
+        +'<div class="row-btns"><button class="btn btn-green grow" onclick="dotsMenuBlockDo(\''+kind+'\',\''+esc(id)+'\',\''+esc(ownerId)+'\')">أيوه، فك الحظر</button>'
+        +'<button class="btn btn-line grow" onclick="closeModal()">تراجع</button></div>');
+    }else{
+      openModal('<div class="menu-sheet-grab"></div><div class="menu-sheet-head"><h3>حظر '+esc(u.name)+'؟</h3>'
+        +'<p>مش هيقدر يراسلك من هنا، وانت كمان مش هتقدر تراسله، لحد ما تفك الحظر. '
+        +'الحظر مش بيبلّغ الإدارة لوحده — لو في مشكلة اعمل «إبلاغ» كمان. وتقدر تفك الحظر في أي وقت من نفس قائمة ⋮.</p></div>'
+        +'<div class="row-btns"><button class="btn btn-red grow" onclick="dotsMenuBlockDo(\''+kind+'\',\''+esc(id)+'\',\''+esc(ownerId)+'\')">أيوه، احظر</button>'
+        +'<button class="btn btn-line grow" onclick="closeModal()">تراجع</button></div>');
+    }
+  };
+  window.dotsMenuBlockDo=function(kind,id,ownerId){
+    closeModal();
+    if(typeof f20ToggleBlock==='function')f20ToggleBlock(ownerId);
+    /* إعادة عرض الصفحة الحالية عشان حالة الحظر تتحدث قدام العين */
+    if(kind==='ad')openAd(id,true);
+    else if(kind==='request')openRequest(id);
+    else if(kind==='profile')openProvider(id);
+  };
+  window.openProfileMenu=function(uid){
+    var u=userOf(uid); if(!u)return;
+    var mine=uid===S.user;
+    var groups=[shareRow('profile',uid)+copyRow()];
+    if(mine){
+      groups.push(row('fa-solid fa-gear','حسابي والإعدادات','بياناتك، توثيق الرقم وكلمة السر',"closeModal();go('account')"));
+    }else{
+      groups.push(safetyRows('profile',uid,uid,'إبلاغ عن المستخدم','openReportUser','المستخدم'));
+    }
+    sheet(u.name,(u.role==='provider'?'صفحة مقدم خدمة':'صفحة عميل')+' — '+locLabel(u),groups);
+  };
+  window.openAdMenu=function(id){
+    var a=adOf(id); if(!a)return;
+    var u=userOf(a.userId)||{name:''};
+    var mine=a.userId===S.user;
+    var groups=[shareRow('ad',id)+copyRow()];
+    if(mine){
+      var sold=a.status==='sold'||a.soldAt;
+      groups.push(
+        row('fa-solid fa-pen','تعديل الإعلان','','closeModal();editMyAd(\''+esc(id)+'\')')
+        +row('fa-solid fa-circle-check',sold?'رجّع الإعلان متاح':'تم البيع / اكتمل',
+            sold?'يرجع يظهر في القوائم':'يختفي من القوائم ويتعلّم إنه اكتمل',
+            'closeModal();f20ToggleSold(\''+esc(id)+'\');openAd(\''+esc(id)+'\',true)')
+        +row('fa-solid fa-chart-simple','إحصائيات الإعلان','المشاهدات والمفضلة والمحادثات','closeModal();f20AdStats(\''+esc(id)+'\')'));
+      groups.push(row('fa-solid fa-trash','حذف الإعلان','هيتحذف نهائياً بعد التأكيد','closeModal();deleteMyAd(\''+esc(id)+'\')',true));
+    }else{
+      groups.push(row('fa-regular fa-user','صفحة البائع',u.name,'closeModal();openProvider(\''+esc(a.userId)+'\')'));
+      groups.push(safetyRows('ad',id,a.userId,'إبلاغ عن الإعلان','openReportAd','البائع'));
+    }
+    sheet(a.title,'إعلان — '+u.name,groups);
+  };
+  window.openRequestMenu=function(id){
+    var r=reqOf(id); if(!r)return;
+    var owner=userOf(r.userId)||{name:''};
+    var mine=r.userId===S.user;
+    var groups=[shareRow('request',id)+copyRow()];
+    if(mine){
+      var own=row('fa-solid fa-pen','تعديل الطلب','','closeModal();editMyRequest(\''+esc(id)+'\')');
+      if(r.status!=='done'&&r.status!=='closed'){
+        own+=row('fa-solid fa-lock','إغلاق الطلب','يوقف استقبال عروض جديدة','closeModal();reqFlow(\''+esc(id)+'\',\'closed\')');
+      }
+      groups.push(own);
+      groups.push(row('fa-solid fa-trash','حذف الطلب','هيتحذف نهائياً بعد التأكيد','closeModal();deleteMyRequest(\''+esc(id)+'\')',true));
+    }else{
+      groups.push(row('fa-regular fa-user','صفحة صاحب الطلب',owner.name,'closeModal();openProvider(\''+esc(r.userId)+'\')'));
+      groups.push(safetyRows('request',id,r.userId,'إبلاغ عن الطلب','openReportRequest','صاحب الطلب'));
+    }
+    sheet(r.title,'طلب — '+owner.name,groups);
+  };
+  function dotsBtn(onclick){
+    return '<button type="button" class="dots-menu-btn" aria-label="خيارات" title="خيارات" onclick="'+onclick+'">⋮</button>';
+  }
+  function topRow(view,shareHtml,menuOnclick){
+    if(!view||q('.dots-menu-btn',view))return;
+    var back=q('button.btn-ghost',view);
+    if(!back||!back.parentNode)return;
+    var wrap=back.parentNode;
+    if(!wrap.classList.contains('detail-top-row')){
+      wrap=document.createElement('div'); wrap.className='detail-top-row mt';
+      back.parentNode.insertBefore(wrap,back); wrap.appendChild(back);
+      back.classList.remove('mt');
+    }
+    var acts=document.createElement('div'); acts.className='detail-top-actions';
+    acts.innerHTML=(shareHtml||'')+dotsBtn(menuOnclick);
+    wrap.appendChild(acts);
+  }
+  function removeOwnHeaderDots(view,kind){
+    qa('button[onclick^="openOwnMenu"]',view).forEach(function(b){
+      var oc=b.getAttribute('onclick')||'';
+      if(oc.indexOf("openOwnMenu(event,'"+kind+"'")===0)b.remove();
+    });
+  }
+  /* صفحة مقدم الخدمة / العميل */
+  var _openProviderDots=openProvider;
+  openProvider=function(uid){
+    _openProviderDots(uid);
+    var v=document.getElementById('view-provider'); if(!v)return;
+    /* شيل زرار الإبلاغ الصامت اللي من غير كلمة — بقى في قائمة ⋮ */
+    qa('button[onclick^="openReportUser"]',v).forEach(function(b){b.remove();});
+    topRow(v,'',"openProfileMenu('"+uid+"')");
+  };
+  /* تفاصيل الإعلان */
+  var _openAdDots=openAd;
+  openAd=function(id,keep){
+    _openAdDots(id,keep);
+    var v=document.getElementById('view-ad'); if(!v)return;
+    /* صف المشاركة/الإبلاغ اللي تحت اتنقل لقائمة ⋮ فوق */
+    qa('.share-one-row',v).forEach(function(r){r.remove();});
+    removeOwnHeaderDots(v,'ad');
+    topRow(v,shareOneBtnHtml('ad',id),"openAdMenu('"+id+"')");
+  };
+  /* تفاصيل الطلب */
+  var _openRequestDots=openRequest;
+  openRequest=function(id){
+    _openRequestDots(id);
+    var v=document.getElementById('view-request'); if(!v)return;
+    var r=reqOf(id);
+    /* أيقونة المشاركة وزرار إبلاغ الطلب اتنقلوا لقائمة ⋮ فوق */
+    qa('.share-one',v).forEach(function(b){b.remove();});
+    qa('button[onclick^="openReportRequest"]',v).forEach(function(b){b.remove();});
+    qa('.share-one-row',v).forEach(function(rowEl){if(!rowEl.children.length)rowEl.remove();});
+    removeOwnHeaderDots(v,'request');
+    /* اسم صاحب الطلب قابل للضغط ويفتح صفحته */
+    if(r){
+      var owner=userOf(r.userId);
+      var meta=q('.panel-card .meta',v);
+      if(owner&&meta){
+        qa('span',meta).forEach(function(sp){
+          if(sp.querySelector('.fa-user')&&!sp.querySelector('button')){
+            sp.innerHTML='<button type="button" class="req-owner-link" onclick="openProvider(\''+esc(r.userId)+'\')">'
+              +'<i class="fa-solid fa-user"></i> '+esc(owner.name)+'</button>'+verifiedBadge(owner);
+          }
+        });
+      }
+    }
+    topRow(v,shareOneBtnHtml('request',id),"openRequestMenu('"+id+"')");
+  };
+  /* المحادثة: نفس التأكيد الشارح للحظر بدل التنفيذ المباشر */
+  if(typeof f20ChatMenu==='function'){
+    window.f20ChatMenu=function(peerId){
+      var u=userOf(peerId); if(!u)return;
+      var isB=typeof f20IsBlocked==='function'&&f20IsBlocked(peerId);
+      sheet(u.name,'خيارات الأمان للمحادثة دي',[
+        row('fa-regular fa-user','عرض صفحة مقدم الخدمة','','closeModal();openProvider(\''+esc(peerId)+'\')'),
+        row('fa-regular fa-flag','إبلاغ عن المستخدم','الإدارة هتراجع البلاغ ومش هيظهر اسمك للطرف التاني',
+            "closeModal();dotsMenuReport('openReportUser','"+esc(peerId)+"')",true)
+        +row('fa-solid fa-ban',isB?'فك الحظر':'حظر المستخدم',
+            isB?'يرجع يقدر يراسلك وتراسله من هنا':'يوقف المراسلة بينكم من هنا',
+            "dotsMenuBlockConfirm('chat','"+esc(peerId)+"','"+esc(peerId)+"')",!isB)
+      ]);
+    };
+  }
 })();
 </script>
 </body>
