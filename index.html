@@ -890,7 +890,7 @@ function renderCats(){
   $('catsCount').textContent=S.categories.length+' قسم — '+S.centers.length+' مراكز';
   $('catsGrid').innerHTML=S.categories.map(function(c){
     var n=S.ads.filter(function(a){return a.cat===c.id && a.status==='approved' && !isDemoAd(a);}).length;
-    return '<button class="cat" onclick="openCat(\''+esc(c.id)+'\')"><span class="ic" style="background:'+safeColor(c.color)+'1f; color:'+safeColor(c.color)+'"><i class="fa-solid '+safeIcon(c.icon)+'"></i></span><b>'+esc(c.name)+'</b><span>'+((serverUnreachable()&&n===0)?'—':n+' إعلان')+'</span></button>';
+    return '<button class="cat" onclick="openCat(\''+esc(c.id)+'\')"><span class="ic" style="--catc:'+safeColor(c.color)+'"><i class="fa-solid '+safeIcon(c.icon)+'"></i></span><b>'+esc(c.name)+'</b>'+((serverUnreachable()&&n===0)?'<span aria-hidden="true" style="visibility:hidden">0 إعلان</span>':'<span>'+n+' إعلان</span>')+'</button>';
   }).join('');
 }
 function adVisible(a){
@@ -1057,8 +1057,8 @@ function openCat(id, sub){
   window._catShown=10;
   currentCat=id; currentSub=sub||null; catTabVal='ads';
   var c=catOf(id);
-  $('catIcon').innerHTML='<i class="fa-solid '+safeIcon(c.icon)+'" style="color:'+safeColor(c.color)+'"></i>';
-  $('catIcon').style.background=c.color+'1f';
+  $('catIcon').innerHTML='<i class="fa-solid '+safeIcon(c.icon)+'"></i>';
+  $('catIcon').style.background=''; $('catIcon').style.setProperty('--catc',safeColor(c.color));
   $('catTitle').textContent=c.name; $('catSub').textContent='';
   go('cat'); renderCat();
 }
@@ -1222,10 +1222,10 @@ function openAd(id, keep){
   +'<div class="row-btns"><a class="btn btn-line grow" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+shareText+'"><i class="fa-solid fa-share-nodes"></i> مشاركة واتساب</a>'
   +'<a class="btn btn-line grow" target="_blank" rel="noopener noreferrer" href="https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(APP_DOWNLOAD_URL)+'&quote='+shareText+'"><i class="fa-brands fa-facebook"></i> مشاركة فيسبوك</a>'
   +'<button class="btn btn-line grow" onclick="openReportAd(\''+a.id+'\')"><i class="fa-regular fa-flag"></i> إبلاغ</button></div>'
-  /* بطاقة البائع */
+  /* بطاقة مقدم الخدمة */
   +'<div class="panel-card mt"><div class="flex"><span class="avatar">'+esc(u.name.charAt(0))+'</span><div class="grow"><b>'+esc(u.name)+'</b>'+verifiedBadge(u)+goldBadge(u)
    +'<div class="small">'+(u.role==='provider'?'مقدم خدمة':'عميل')+' — أتمّ '+providerDoneCount(u)+' عملية — عضو منذ '+esc(u.joined)+(u.online?' — <span style="color:var(--green); font-weight:800">نشط الآن</span>':'')+'</div></div>'
-  +'<button class="btn btn-ghost" onclick="openProvider(\''+u.id+'\')">صفحة البائع</button></div></div>'
+  +'<button class="btn btn-ghost" onclick="openProvider(\''+u.id+'\')">صفحة مقدم الخدمة</button></div></div>'
   /* التقييمات بالنجوم — منفصلة عن التعليقات العامة */
   +'<section class="blk"><div class="sec-head"><h2>تقييمات العملاء</h2><span class="small">'+ratedRevs.length+' تقييم</span></div><div class="panel-card">'
   +moreWrap('ad-ratings', ratedRevs.map(function(r){ return '<div class="review"><div class="spread"><b>'+esc(r.by)+'</b><span class="small">'+r.date+'</span>'+ownDots('rev-ad',a.id,r.id,isMineReview(r))+'</div><span class="stars">'+starIcons(r.stars)+'</span><p style="margin:4px 0 0">'+esc(r.text)+'</p></div>'; }), '<p class="small">لا توجد تقييمات بالنجوم بعد — كن أول من يقيّم بعد التعامل.</p>')
@@ -1237,7 +1237,7 @@ function openAd(id, keep){
   +moreWrap('ad-comments', adComments.map(function(r){ return '<div class="review"><div class="spread"><b>'+esc(r.by)+'</b><span class="small">'+r.date+'</span>'+ownDots('rev-ad',a.id,r.id,isMineReview(r))+'</div><p style="margin:4px 0 0">'+esc(r.text)+'</p></div>'; }), '<p class="small">لا توجد تعليقات بعد — كن أول من يعلّق على الإعلان ده.</p>')
   +'<button class="btn btn-line" style="width:100%;margin-top:8px" onclick="toggleFormBox(\'cmtFormBox\',this)">اكتب تعليق أو سؤال</button><div id="cmtFormBox" style="display:none"><div class="f-row"><div><label>اكتب تعليقك</label><textarea id="cmtText" rows="2" placeholder="سؤال أو تعليق عام على الإعلان…"></textarea></div>'
   +'<button class="btn btn-line" onclick="addComment(\''+a.id+'\')">نشر تعليق</button></div></div></div></section>'
-  +(sellerAds.length? '<section class="blk"><div class="sec-head"><h2>إعلانات أخرى من نفس البائع</h2></div><div class="grid">'+sellerAds.map(adCard).join('')+'</div></section>':'')
+  +(sellerAds.length? '<section class="blk"><div class="sec-head"><h2>إعلانات أخرى من نفس مقدم الخدمة</h2></div><div class="grid">'+sellerAds.map(adCard).join('')+'</div></section>':'')
   +(similar.length? '<section class="blk"><div class="sec-head"><h2>إعلانات مشابهة</h2></div><div class="grid">'+similar.map(adCard).join('')+'</div></section>':'');
   go('ad');
 }
@@ -1258,7 +1258,7 @@ function openProvider(uid){
   +(avg? '<div class="mt">'+starsHtml(parseFloat(avg), revs.length)+'</div>':'')
   +'</div></div>'
   +(u.about? '<p class="mt">'+esc(u.about)+'</p>':'')
-  +'<div class="row-btns"><button class="btn '+(following?'btn-ghost':'btn-amber')+' grow" onclick="toggleFollow(\''+uid+'\')"><i class="fa-solid fa-bell"></i> '+(following?'بتتابعه — إلغاء':'متابعة')+'</button>'
+  +'<div class="row-btns"><button class="btn '+(following?'btn-ghost':'btn-line')+' grow" onclick="toggleFollow(\''+uid+'\')"><i class="fa-solid fa-bell"></i> '+(following?'بتتابعه — إلغاء':'متابعة')+'</button>'
   +contactBtnsFor(u)
   +(uid!==S.user? '<button class="btn btn-amber grow" onclick="openChatPage(\'provider\',\''+uid+'\',\''+uid+'\')"><i class="fa-regular fa-comments"></i> مراسلة</button>' : '')
   +'<button class="btn btn-line" onclick="openReportUser(\''+uid+'\')" aria-label="إبلاغ"><i class="fa-regular fa-flag"></i></button></div></div>'
@@ -1504,7 +1504,7 @@ function submitAd(){
   closeModal();
   if(S.settings.moderationOn){ toast('اتستلم إعلانك وهو قيد المراجعة'); notify('fa-clock','إعلانك قيد المراجعة','«'+t+'» هيتنشر فور قبوله.'); }
   else { toast('اتنشر إعلانك بنجاح'); checkAlerts(S.ads[0]); }
-  go('account');
+  if(newAd.status==='approved' && typeof openAd==='function') openAd(id); else go('account');
   naDraftImg='';
   /* تعديل D1 — لو علّم «مميز»: افتح نافذة الدفع القياسية مربوطة بالإعلان الجديد ده بالذات. */
   if(wantFeat && typeof openPaidOrder==='function'){ openPaidOrder('إعلان مميز', S.settings.prices.featured, newAd.id); }
@@ -1668,14 +1668,14 @@ function renderOnb(){
 /* ================= حسابي ================= */
 function paidRowUser(p){
   var st= p.status==='pending'? '<span class="pill gold"><i class="fa-solid fa-clock"></i> قيد المراجعة</span>' : p.status==='approved'? '<span class="pill green"><i class="fa-solid fa-circle-check"></i> اتفعّلت'+(p.expires?' — '+p.expires:'')+'</span>' : p.status==='expired'? '<span class="pill"><i class="fa-solid fa-hourglass-end"></i> منتهية'+(p.expires?' — '+p.expires:'')+'</span>' : '<span class="pill red">مرفوضة'+(p.reason?' — '+esc(p.reason):'')+'</span>';
-  return '<div class="tbl-row"><div class="spread"><b>'+esc(p.feature)+'</b>'+st+'</div><div class="small">'+fmt(p.price)+' جنيه — '+p.date+' — الدفع من: '+esc(p.phone)+'</div>'+(p.feature.indexOf('رعاية')>-1 && p.sponsorSection? '<div class="small">القسم المرعَى: '+esc(catOf(p.sponsorSection).name)+'</div>' : '')+((p.feature.indexOf('طلب مميز')>-1||p.feature.indexOf('بث الطلب')>-1)? paidReqLineHtml(p) : '')+(p.status==='rejected'? '<div class="acts" style="margin-top:8px"><button class="mini btn-amber" onclick="retryPaidOrder(\''+p.id+'\')"><i class="fa-solid fa-rotate-right"></i> إعادة المحاولة — إرسال الطلب تاني</button></div>' : '')+'</div>';
+  return '<div class="tbl-row"><div class="spread"><b>'+esc(p.feature||'طلب مدفوع')+'</b>'+st+'</div><div class="small">'+fmt(p.price)+' جنيه — '+p.date+' — الدفع من: '+esc(p.phone)+'</div>'+((p.feature||'').indexOf('رعاية')>-1 && p.sponsorSection? '<div class="small">القسم المرعَى: '+esc(catOf(p.sponsorSection).name)+'</div>' : '')+(((p.feature||'').indexOf('طلب مميز')>-1||(p.feature||'').indexOf('بث الطلب')>-1)? paidReqLineHtml(p) : '')+(p.status==='rejected'? '<div class="acts" style="margin-top:8px"><button class="mini btn-amber" onclick="retryPaidOrder(\''+p.id+'\')"><i class="fa-solid fa-rotate-right"></i> إعادة المحاولة — إرسال الطلب تاني</button></div>' : '')+'</div>';
 }
 function retryPaidOrder(id){
   var p=S.paidOrders.filter(function(x){ return x.id===id; })[0]; if(!p) return;
   /* تعديل S13 — إعادة إرسال طلب مدفوع مرفوض: بيفتح نفس نموذج الدفع معبّى بنفس
      الميزة والسعر والهدف (الإعلان/الطلب/الإعلان المحلي) عشان المستخدم يعدّل
      الوصل أو رقم المحفظة ويبعت تاني. */
-  if(p.feature.indexOf('إعلان محلي')>-1){ if(typeof openLocalAdOrder==='function'){ openLocalAdOrder(); if(p.localAd){ var _lt=$('loTitle'); if(_lt) _lt.value=p.localAd.title||''; var _ll=$('loLink'); if(_ll) _ll.value=p.localAd.link||''; var _lw=$('loWhats'); if(_lw) _lw.value=p.localAd.whats||''; } } return; }
+  if((p.feature||'').indexOf('إعلان محلي')>-1){ if(typeof openLocalAdOrder==='function'){ openLocalAdOrder(); if(p.localAd){ var _lt=$('loTitle'); if(_lt) _lt.value=p.localAd.title||''; var _ll=$('loLink'); if(_ll) _ll.value=p.localAd.link||''; var _lw=$('loWhats'); if(_lw) _lw.value=p.localAd.whats||''; } } return; }
   if(typeof openPaidOrder==='function') openPaidOrder(p.feature, p.price, p.reqId||p.adId||'');
 }
 /* ================= دخول الأدمن ================= */
@@ -2090,7 +2090,7 @@ function sbAuthPanelHtml(){
   +'<p class="small">سجّل دخولك عشان زر الانتعاش يشتغل. كلمة السر مش بتتحفظ في التطبيق.</p>'
   +(sbAuthSession()? '<p class="small"><b>جلستك السابقة انتهت</b> — سجّل دخولك تاني عشان زر الانتعاش يشتغل.</p>':'')
   +'<div class="f-row"><div><label>إيميل الأدمن في Supabase</label><input id="sbAuthEmail" type="email" dir="ltr" style="text-align:left" value="'+SB_ADMIN_EMAIL+'" autocomplete="username"></div>'
-  +'<div><label>باسورد حساب Supabase</label><input id="sbAuthPass" type="password" dir="ltr" style="text-align:left" placeholder="••••••••" autocomplete="new-password" value="" onkeydown="if(event.key===\'Enter\') sbAuthSignIn()"></div></div>'
+  +'<div><label>باسورد حساب Supabase</label><input id="sbAuthPass" type="password" dir="ltr" style="text-align:left" placeholder="اكتب كلمة السر" autocomplete="new-password" value="" onkeydown="if(event.key===\'Enter\') sbAuthSignIn()"></div></div>'
   +'<div class="flex" style="flex-wrap:wrap"><button class="btn btn-green" id="sbAuthInBtn" onclick="sbAuthSignIn()"><i class="fa-solid fa-right-to-bracket"></i> تسجيل الدخول</button><button class="btn btn-line" id="sbAuthUpBtn" onclick="sbAuthSignUp()"><i class="fa-solid fa-user-plus"></i> إنشاء حساب أدمن أول مرة</button></div>'
   +'<p class="small" id="sbAuthMsg" style="margin-bottom:0">أول مرة؟ اعمل حساب أدمن، أكّد بريدك لو وصلتك رسالة، وبعدين سجّل دخولك.</p></div>';
 }
@@ -3289,7 +3289,7 @@ function memberAuthPanelHtml(){
     return '<div class="panel-card" style="border-color:var(--brand2)"><b><i class="fa-solid fa-user-lock" style="color:var(--brand2)"></i> تسجيل الدخول — حسابي</b>'
     +'<p class="small">إعلاناتك وطلباتك وإشعاراتك بتوصلك على أي جهاز. كلمة السر لا تُحفظ في التطبيق.</p>'
     +'<div class="f-row"><div><label>البريد الإلكتروني</label><input id="memEmail" type="email" dir="ltr" style="text-align:left" autocomplete="email" placeholder="بريدك الإلكتروني" value="'+esc(emailVal)+'"></div>'
-    +'<div><label>كلمة السر</label><input id="memPass" type="password" dir="ltr" style="text-align:left" placeholder="••••••••" autocomplete="current-password" value=""></div></div>'
+    +'<div><label>كلمة السر</label><input id="memPass" type="password" dir="ltr" style="text-align:left" placeholder="اكتب كلمة السر" autocomplete="current-password" value=""></div></div>'
     +'<div class="row-btns"><button class="btn btn-green grow" id="memInBtn" onclick="memberSignIn()">تسجيل الدخول</button></div>'
     +'<div class="row-btns" style="margin-top:8px"><button class="btn google-btn grow f20-btn" id="googleSignInBtn" onclick="signInWithGoogle()"><span class="google-g">G</span> الدخول بجوجل</button></div>'
     +'<div class="row-btns" style="margin-top:8px"><button class="btn btn-ghost grow" onclick="openForgotPassword()"><i class="fa-solid fa-key"></i> نسيت كلمة السر؟</button></div>'
@@ -3327,7 +3327,7 @@ function memberAuthPanelHtml(){
         +'<select id="suCenter">'+suOpts+'</select>'))
     +'</div></div>';
   }
-  h+='<div class="f-row"><div><label>كلمة السر (6 حروف على الأقل)</label><input id="memPass" type="password" dir="ltr" style="text-align:left" placeholder="••••••••" autocomplete="new-password" value=""></div></div>'
+  h+='<div class="f-row"><div><label>كلمة السر (6 حروف على الأقل)</label><input id="memPass" type="password" dir="ltr" style="text-align:left" placeholder="اكتب كلمة السر" autocomplete="new-password" value=""></div></div>'
   +'<div class="row-btns"><button class="btn btn-green grow" id="memUpBtn" onclick="memberSignUp()">إنشاء حساب جديد</button></div>'
   +'<div class="row-btns" style="margin-top:8px"><button class="btn btn-ghost grow" onclick="authBackToStep1()"><i class="fa-solid fa-arrow-right"></i> رجوع — تغيير نوع الحساب</button></div>'
   +'<div class="row-btns" style="margin-top:8px"><button class="btn btn-line grow" onclick="authShowLogin()">عندي حساب أصلاً — تسجيل الدخول</button></div>'
@@ -3384,7 +3384,7 @@ function renderAccount(){
     +acctRow('fa-comments','محادثاتي',(totalUnreadChats()? totalUnreadChats()+' رسالة جديدة غير مقروءة — ':'')+(Object.keys(S.convos||{}).length? Object.keys(S.convos||{}).length+' محادثة خاصة':'لسه مفيش محادثات'),"acctGo('chats')")
     +acctRow('fa-money-bill-wave','طلباتي المدفوعة',myPaid.length? myPaid.length+' طلب مدفوع':'لا توجد طلبات مدفوعة بعد',"acctGo('paid')")
     +acctRow('fa-gear','الإعدادات','البيانات، توثيق الرقم، كلمة السر',"acctGo('settings')")
-    +acctRow('fa-share-nodes','مشاركة التطبيق ودعوة الأصدقاء','شارك التطبيق أو حمّله مباشرة بأحدث نسخة',"acctGo('invite')")
+    +acctRow('fa-share-nodes','مشاركة التطبيق ودعوة الأصدقاء','شارك وحمّل أحدث نسخة',"acctGo('invite')")
     +(adm? acctRow('fa-gears','لوحة تحكم الإدارة','إدارة التطبيق',"acctGo('admin')")
        : '')
     +'</div></section>'
@@ -3579,7 +3579,7 @@ function openAdminLogin(){
   openModal('<h3><i class="fa-solid fa-user-shield"></i> دخول لوحة تحكم الإدارة</h3>'
   +'<p class="small">اللوحة دي لصاحب التطبيق والموظفين اللي يضيفهم بس. سجّل دخولك بحساب الإدارة الحقيقي في Supabase.</p>'
   +'<div class="f-row"><div><label>إيميل الإدارة</label><input id="admEmail" type="email" dir="ltr" style="text-align:left" value="'+esc(S.settings.ownerEmail||'')+'"></div>'
-  +'<div><label>باسورد حساب الإدارة</label><input id="admPass" type="password" dir="ltr" style="text-align:left" placeholder="••••••••" autocomplete="new-password" value="" onkeydown="if(event.key===\'Enter\') adminGateSignIn()"></div>'
+  +'<div><label>باسورد حساب الإدارة</label><input id="admPass" type="password" dir="ltr" style="text-align:left" placeholder="اكتب كلمة السر" autocomplete="new-password" value="" onkeydown="if(event.key===\'Enter\') adminGateSignIn()"></div>'
   +'<button class="btn btn-dark" id="admInBtn" onclick="adminGateSignIn()"><i class="fa-solid fa-right-to-bracket"></i> تسجيل دخول الإدارة</button>'
   +'<p class="small" id="admMsg" style="margin:0"></p></div>');
 }
@@ -3780,12 +3780,12 @@ function adminPaid(){
     var memberAds=S.ads.filter(function(a){ return a.userId===p.userId && a.status!=='expired'; });
     /* تعديل O/P — «طلب مميز» فيها كلمة «مميز» فبتستثنى من فرع تمييز الإعلانات
        (لا قايمة إعلانات ولا اختيار إعلان عند القبول)، وبيظهر بدلها سطر الطلب. */
-    var isReqFeat=p.feature.indexOf('طلب مميز')>-1;
-    var isReqBcast=p.feature.indexOf('بث الطلب')>-1;
-    var isFeat=p.feature.indexOf('مميز')>-1 && !isReqFeat;
-    var isSpon=p.feature.indexOf('رعاية')>-1;
+    var isReqFeat=(p.feature||'').indexOf('طلب مميز')>-1;
+    var isReqBcast=(p.feature||'').indexOf('بث الطلب')>-1;
+    var isFeat=(p.feature||'').indexOf('مميز')>-1 && !isReqFeat;
+    var isSpon=(p.feature||'').indexOf('رعاية')>-1;
     var rqPaid=(isReqFeat||isReqBcast)? reqOfPaidOrder(p) : null;
-    return '<div class="tbl-row"><div class="spread"><b>'+esc(p.feature)+' — '+esc(p.userName)+'</b>'+st+'</div>'
+    return '<div class="tbl-row"><div class="spread"><b>'+esc(p.feature||'طلب مدفوع')+' — '+esc(p.userName)+'</b>'+st+'</div>'
     +'<div class="small">المبلغ: <b>'+fmt(p.price)+' جنيه</b> — التحويل من: '+esc(p.phone)+' — '+p.date+'</div>'
     +'<div class="offer" style="margin-top:7px"><b>بيانات الوصل:</b> <span class="small">'+esc(p.receipt)+'</span></div>'
     +(receiptPath? '<div style="margin-top:7px"><button class="mini btn-line" onclick="viewReceipt(\''+esc(receiptPath)+'\')"><i class="fa-solid fa-receipt"></i> عرض صورة الوصل</button></div>' : imgOk? '<div style="margin-top:7px"><a href="'+esc(p.receiptImg)+'" target="_blank" rel="noopener noreferrer"><img src="'+esc(p.receiptImg)+'" alt="صورة وصل التحويل" style="max-width:230px; width:100%; border-radius:10px; border:1px solid var(--line)"></a><div class="small">صورة وصل قديمة — اضغطها لفتحها بحجم كامل</div></div>' : '<div class="small" style="margin-top:6px">مفيش صورة وصل مرفوعة مع الطلب ده — البيانات النصية بس.</div>')
@@ -3810,7 +3810,7 @@ function paidAction(id, ok, reason){
        الدفع — فصاحب الباقة يقدر يشتري تمييز طلب بالـ 20 جنيه عادي من غير ما
        يتمنع، وما بيتخصمش من حصته حصة تانية (مفيش خصم مزدوج)؛ القبول بيشتغل
        بغض النظر عن حالة الباقة. */
-    if(p.feature.indexOf('طلب مميز')>-1){
+    if((p.feature||'').indexOf('طلب مميز')>-1){
       var rq=reqOfPaidOrder(p);
       if(rq){
         rq.featured=true; rq.featuredExpiresAt=now+(S.settings.prices.featuredReqDays||7)*DAYMS;
@@ -3820,7 +3820,7 @@ function paidAction(id, ok, reason){
         notifyFor(p.userId,'fa-bolt','طلبك بقى مميز','طلبك «'+rq.title+'» بقى مميز — هيظهر أول الطلبات في صفحة الطلبات وفي الرئيسية بشارة «مميز» لمدة '+(S.settings.prices.featuredReqDays||7)+' أيام. اضغط هنا لفتحه.','request',rq.id);
         reqNotified=true;
       } else { p.expiresAt=now+(S.settings.prices.featuredReqDays||7)*DAYMS; p.expires='مميز لحد '+new Date(p.expiresAt).toLocaleDateString('ar-EG'); }
-    } else if(p.feature.indexOf('بث الطلب')>-1){
+    } else if((p.feature||'').indexOf('بث الطلب')>-1){
       /* ===== تعديل P — «بث الطلب» (20 جنيه / مرة واحدة) =====
          البث بيحصل هنا بس، عند قبول الأدمن — أبداً عند إرسال الطلب (منع إساءة
          الاستخدام: الدفع لوحده ما يبثش حاجة). قبول تاني لنفس الطلب ما يبثش تاني
@@ -3838,7 +3838,7 @@ function paidAction(id, ok, reason){
         }
         reqNotified=true;
       }
-    } else if(p.feature.indexOf('مميز')>-1){
+    } else if((p.feature||'').indexOf('مميز')>-1){
       var ad=p.adId? adOf(p.adId): null;
       var selEl=document.getElementById('paidAdSel-'+p.id); if(selEl && selEl.value) ad=adOf(selEl.value);
       if(ad && ad.userId===p.userId){
@@ -3853,12 +3853,12 @@ function paidAction(id, ok, reason){
         ad.featured=true; ad.featuredExpiresAt=now+(S.settings.prices.featuredDays||7)*DAYMS; p.adId=ad.id; p.expiresAt=ad.featuredExpiresAt; p.expires='مميز لحد '+new Date(p.expiresAt).toLocaleDateString('ar-EG'); targetType='ad'; targetId=ad.id;
       }
       else { featMissing=true; p.expiresAt=now+(S.settings.prices.featuredDays||7)*DAYMS; p.expires='معتمد — التمييز لسه ما اتركبش (مفيش إعلان محدد مربوط بالطلب)'; }
-    } else if(p.feature.indexOf('ذهبية')>-1){
+    } else if((p.feature||'').indexOf('ذهبية')>-1){
       if(u){ u.gold=true; u.goldExpiresAt=now+(S.settings.prices.goldDays||30)*DAYMS; } p.expiresAt=now+(S.settings.prices.goldDays||30)*DAYMS; p.expires='ينتهي بعد '+(S.settings.prices.goldDays||30)+' يوم';
-    } else if(p.feature.indexOf('رعاية')>-1){
+    } else if((p.feature||'').indexOf('رعاية')>-1){
       p.expiresAt=now+(S.settings.prices.sponsorDays||30)*DAYMS; p.expires='ينتهي بعد '+(S.settings.prices.sponsorDays||30)+' يوم';
-    } else if(p.feature.indexOf('باقة')>-1){
-      var days=30; S.packages.forEach(function(pk){ if(p.feature.indexOf(pk.name)>-1) days=pk.days; });
+    } else if((p.feature||'').indexOf('باقة')>-1){
+      var days=30; S.packages.forEach(function(pk){ if((p.feature||'').indexOf(pk.name)>-1) days=pk.days; });
       p.expiresAt=now+days*DAYMS; p.expires='ينتهي بعد '+days+' يوم';
       if(typeof rebuildMyPackages==='function') rebuildMyPackages();
     } else { p.expiresAt=now+30*DAYMS; p.expires='ينتهي بعد 30 يوم'; }
@@ -4290,11 +4290,8 @@ function profileEditorHtml(me){
   var adm=isOwnerUser(me) || isStaffUser(me);
   var h='<section class="blk"><div class="sec-head"><h2><i class="fa-solid fa-user-pen" style="color:var(--brand2)"></i> تعديل بيانات حسابي</h2></div>'
   +'<div class="panel-card">'
-  +'<div class="pe-avatar-row"><label class="pe-avatar-wrap" title="اضغط لتغيير الصورة"><span class="avatar lg" id="peAvatarPrev">'+avatarInner(me)+'</span><span class="pe-avatar-badge"><i class="fa-solid fa-camera"></i></span><input type="file" accept="image/*" style="display:none" onchange="onAvatarFile(this)"></label>'
-  +'<div class="grow"><b>الصورة الشخصية</b><div class="small">اختار صورة من جهازك وهتظهر فوراً في حسابك وفي إعلاناتك وطلباتك. بتتصغّر تلقائياً وبتترفع لمخزن الصور عند توفر الاتصال.</div>'
-  +'<div class="flex" style="flex-wrap:wrap; margin-top:7px"><label class="btn btn-amber btn-compact" style="cursor:pointer"><i class="fa-solid fa-image"></i> تغيير الصورة<input type="file" accept="image/*" style="display:none" onchange="onAvatarFile(this)"></label>'
-  +(avatarUrl(me)? '<button class="btn btn-ghost btn-compact" onclick="removeMyAvatar()"><i class="fa-solid fa-trash"></i> حذف الصورة</button>':'')
-  +'</div></div></div>'
+  +'<div class="pe-avatar-row"><button type="button" class="pe-avatar-wrap" style="background:none;border:0;padding:0;cursor:pointer" aria-label="الصورة الشخصية — اضغط لعرضها أو تغييرها" onclick="openAvatarSheet()"><span class="avatar lg" id="peAvatarPrev">'+avatarInner(me)+'</span><span class="pe-avatar-badge"><i class="fa-solid fa-camera"></i></span></button>'
+  +'<div class="grow"><b>الصورة الشخصية</b><div class="small">اضغط على الصورة لعرضها أو تغييرها.</div></div></div>'
   +'<div class="f-row">'
   +'<div class="f2"><div><label>الاسم</label><input id="peName" value="'+esc(me.name)+'" placeholder="اسمك اللي بيظهر للناس"></div>'
   +'<div><label>رقم الهاتف</label><input id="pePhone" type="tel" inputmode="tel" value="'+esc(me.phone||'')+'" placeholder="رقم موبايل من 11 رقم"></div></div>'
@@ -4311,9 +4308,9 @@ function profileEditorHtml(me){
   /* كلمة السر */
   +'<div style="border-top:1px solid var(--line); margin-top:16px; padding-top:14px"><b><i class="fa-solid fa-key" style="color:var(--brand2)"></i> تغيير كلمة السر</b>'
   +(sess || me.localPassHash
-    ? '<div class="f-row"><div class="f2"><div><label>كلمة السر الحالية</label><input id="peCurPass" type="password" dir="ltr" style="text-align:left" placeholder="••••••••" autocomplete="current-password"></div>'
-      +'<div><label>كلمة السر الجديدة (6 حروف على الأقل)</label><input id="peNewPass" type="password" dir="ltr" style="text-align:left" placeholder="••••••••" autocomplete="new-password"></div></div>'
-      +'<div><label>تأكيد كلمة السر الجديدة</label><input id="peNewPass2" type="password" dir="ltr" style="text-align:left" placeholder="••••••••" autocomplete="new-password"></div>'
+    ? '<div class="f-row"><div class="f2"><div><label>كلمة السر الحالية</label><input id="peCurPass" type="password" dir="ltr" style="text-align:left" placeholder="اكتب كلمة السر" autocomplete="current-password"></div>'
+      +'<div><label>كلمة السر الجديدة (6 حروف على الأقل)</label><input id="peNewPass" type="password" dir="ltr" style="text-align:left" placeholder="اكتب كلمة السر" autocomplete="new-password"></div></div>'
+      +'<div><label>تأكيد كلمة السر الجديدة</label><input id="peNewPass2" type="password" dir="ltr" style="text-align:left" placeholder="اكتب كلمة السر" autocomplete="new-password"></div>'
       +'<button class="btn btn-dark" onclick="changeMyPassword()"><i class="fa-solid fa-lock"></i> تغيير كلمة السر</button></div>'
     : '<p class="small">تغيير كلمة السر متاح للحسابات المسجّلة بالبريد الإلكتروني — سجّل دخولك بحسابك من نموذج الحساب اللي فوق الأول، أو استخدم «نسيت كلمة السر؟» لو مش فاكرها.</p>')
   +'<div class="row-btns"><button class="btn btn-ghost grow" onclick="openForgotPassword()"><i class="fa-solid fa-key"></i> نسيت كلمة السر؟</button></div></div>'
@@ -4573,8 +4570,8 @@ function openForgotPassword(){
   +'<div id="fpWaBtn"></div>'
   +'</div></div>'
   +'<div id="fpStep3" class="hide"><div class="f-row">'
-  +'<div><label>كلمة السر الجديدة (6 حروف على الأقل)</label><input id="fpNewPass" type="password" dir="ltr" style="text-align:left" placeholder="••••••••" autocomplete="new-password"></div>'
-  +'<div><label>تأكيد كلمة السر الجديدة</label><input id="fpNewPass2" type="password" dir="ltr" style="text-align:left" placeholder="••••••••" autocomplete="new-password"></div>'
+  +'<div><label>كلمة السر الجديدة (6 حروف على الأقل)</label><input id="fpNewPass" type="password" dir="ltr" style="text-align:left" placeholder="اكتب كلمة السر" autocomplete="new-password"></div>'
+  +'<div><label>تأكيد كلمة السر الجديدة</label><input id="fpNewPass2" type="password" dir="ltr" style="text-align:left" placeholder="اكتب كلمة السر" autocomplete="new-password"></div>'
   +'<button class="btn btn-green" id="fpSaveBtn" onclick="fpSavePass()">حفظ كلمة السر الجديدة</button>'
   +'<p class="small" id="fpMsg3" style="margin:0"></p></div></div>');
   var gn=$('fpGmailNote'); if(gn) gn.textContent=FP_GMAIL_NOTE;
@@ -4975,8 +4972,8 @@ var _recoverySess=null;
 function openRecoverySetPass(){
   openModal('<h3><i class="fa-solid fa-key" style="color:var(--brand2)"></i> تعيين كلمة سر جديدة</h3>'
   +'<p class="small">وصلت من رابط إعادة التعيين اللي اتبعت على إيميلك — اكتب كلمة السر الجديدة لحسابك وهيتفعّل دخولك على طول.</p>'
-  +'<div class="f-row"><div><label>كلمة السر الجديدة (6 حروف على الأقل)</label><input id="recNewPass" type="password" dir="ltr" style="text-align:left" placeholder="••••••••" autocomplete="new-password"></div>'
-  +'<div><label>تأكيد كلمة السر الجديدة</label><input id="recNewPass2" type="password" dir="ltr" style="text-align:left" placeholder="••••••••" autocomplete="new-password" onkeydown="if(event.key===\'Enter\') recoverySetPassword()"></div>'
+  +'<div class="f-row"><div><label>كلمة السر الجديدة (6 حروف على الأقل)</label><input id="recNewPass" type="password" dir="ltr" style="text-align:left" placeholder="اكتب كلمة السر" autocomplete="new-password"></div>'
+  +'<div><label>تأكيد كلمة السر الجديدة</label><input id="recNewPass2" type="password" dir="ltr" style="text-align:left" placeholder="اكتب كلمة السر" autocomplete="new-password" onkeydown="if(event.key===\'Enter\') recoverySetPassword()"></div>'
   +'<button class="btn btn-dark" onclick="recoverySetPassword()"><i class="fa-solid fa-lock"></i> تعيين كلمة السر الجديدة</button>'
   +'<p class="small" id="recMsg" style="margin:0"></p></div>');
 }
@@ -5232,7 +5229,7 @@ var laCouponDiscount=0;
 function openLocalAdOrder(){
   if(isGuest()){ openLoginPrompt('حجز إعلان محلي في الواجهة الرئيسية'); return; }
   var used=laActiveCount()
-    + S.paidOrders.filter(function(p){ return p.status==='pending' && p.feature.indexOf('إعلان محلي')>-1; }).length;
+    + S.paidOrders.filter(function(p){ return p.status==='pending' && (p.feature||'').indexOf('إعلان محلي')>-1; }).length;
   if(used>=LA_MAX){ toast('المساحات الإعلانية ممتلئة دلوقتي ('+LA_MAX+' إعلان) — جرّب تاني لما مساحة تفضى'); return; }
   laDraftImg=''; receiptImgData=''; receiptImgName=''; laCouponDiscount=0;
   openModal('<h3><i class="fa-solid fa-rectangle-ad" style="color:var(--brand2)"></i> احجز إعلانك المحلي في الواجهة الرئيسية</h3>'
@@ -5305,7 +5302,7 @@ paidAction = function(id, ok, reason){
   }
   _paidActionLA(id, ok, reason);
   var p=S.paidOrders.filter(function(x){ return x.id===id; })[0];
-  if(!p || !ok || p.feature.indexOf('إعلان محلي')===-1 || !p.localAd) return;
+  if(!p || !ok || (p.feature||'').indexOf('إعلان محلي')===-1 || !p.localAd) return;
   if(S.localAds.some(function(a){ return a.orderId===p.id; })) return;
   var now=Date.now();
   var maxOrder=S.localAds.reduce(function(m,a){ return Math.max(m, a.order||0); }, 0);
@@ -5336,7 +5333,7 @@ function laAdminFilePick(inp){
 function adminLocalAds(){
   var now=Date.now();
   var list=S.localAds.slice().sort(function(x,y){ return (x.order||99)-(y.order||99) || (x.startsAt||0)-(y.startsAt||0); });
-  var pending=S.paidOrders.filter(function(p){ return p.status==='pending' && p.feature.indexOf('إعلان محلي')>-1; });
+  var pending=S.paidOrders.filter(function(p){ return p.status==='pending' && (p.feature||'').indexOf('إعلان محلي')>-1; });
   var activeN=list.filter(function(a){ return a.status==='active' && !a.paused && a.expiresAt>now; }).length;
   var h='<div class="panel-card"><b><i class="fa-solid fa-rectangle-ad" style="color:var(--brand2)"></i> إعدادات خانة الإعلانات المحلية الدوّارة</b>'
   +'<p class="small">خانة كبيرة وظاهرة في الواجهة الرئيسية فوق خانة إعلانات جوجل — منفصلة عنها تماماً. لحد '+LA_MAX+' إعلان، وكل إعلان بيظهر '+laSeconds()+' ثوانٍ وبيتقلب تلقائياً، والزائر يقدر يسحب يدوياً أو يضغط فينتقل لرابط المعلن أو واتسابه. الإعلان المدفوع مدته '+laDays()+' يوم وبينتهي تلقائياً مع تنبيه للمعلن بالتجديد.</p>'
@@ -8355,7 +8352,7 @@ function sendReqBroadcast(r){
 }
 function paidAction(id,ok,reason){
   var p=S.paidOrders.filter(function(x){ return x.id===id; })[0]; if(!p) return;
-  if(ok&&p.feature.indexOf('إعلان محلي')>-1&&p.localAd&&!S.localAds.some(function(a){ return a.orderId===p.id; })&&typeof laActiveCount==='function'&&laActiveCount()>=LA_MAX){
+  if(ok&&(p.feature||'').indexOf('إعلان محلي')>-1&&p.localAd&&!S.localAds.some(function(a){ return a.orderId===p.id; })&&typeof laActiveCount==='function'&&laActiveCount()>=LA_MAX){
     toast('الخانة ممتلئة: '+LA_MAX+' إعلان محلي شغال — الطلب هيفضل قيد المراجعة لحد ما مساحة تفضى'); return;
   }
   var snap={status:p.status,reason:p.reason,expiresAt:p.expiresAt,expires:p.expires,adId:p.adId,usedPackageQuota:p.usedPackageQuota};
@@ -8364,7 +8361,7 @@ function paidAction(id,ok,reason){
   p.status=ok?'approved':'rejected'; p.reason=reason||'';
   if(ok){
     var u=userOf(p.userId);
-    if(p.feature.indexOf('طلب مميز')>-1){
+    if((p.feature||'').indexOf('طلب مميز')>-1){
       var rq=reqOfPaidOrder(p);
       if(rq){
         var rqSnap={featured:rq.featured,featuredExpiresAt:rq.featuredExpiresAt};
@@ -8375,11 +8372,11 @@ function paidAction(id,ok,reason){
         reverts.push(function(){ rq.featured=rqSnap.featured; rq.featuredExpiresAt=rqSnap.featuredExpiresAt; });
         p._b1Notify=function(){ notifyFor(p.userId,'fa-bolt','طلبك بقى مميز','طلبك «'+rq.title+'» بقى مميز — هيظهر أول الطلبات لمدة '+(S.settings.prices.featuredReqDays||7)+' أيام.','request',rq.id); };
       } else { p.expiresAt=now+(S.settings.prices.featuredReqDays||7)*DAYMS; p.expires='مميز لحد '+new Date(p.expiresAt).toLocaleDateString('ar-EG'); }
-    } else if(p.feature.indexOf('بث الطلب')>-1){
+    } else if((p.feature||'').indexOf('بث الطلب')>-1){
       var rqB=reqOfPaidOrder(p);
       p.expiresAt=now+30*DAYMS; p.expires='ينتهي بعد 30 يوم';
       if(rqB){ targetType='request'; targetId=rqB.id; reqNotified=true; broadcastReq=rqB; }
-    } else if(p.feature.indexOf('إعلان محلي')>-1){
+    } else if((p.feature||'').indexOf('إعلان محلي')>-1){
       p.expiresAt=now+(typeof laDays==='function'?laDays():30)*DAYMS; p.expires='إعلان محلي لحد '+new Date(p.expiresAt).toLocaleDateString('ar-EG');
       if(p.localAd&&!S.localAds.some(function(a){ return a.orderId===p.id; })){
         var maxOrder=S.localAds.reduce(function(m,a){ return Math.max(m,a.order||0); },0);
@@ -8390,7 +8387,7 @@ function paidAction(id,ok,reason){
         relatedJobs.push(function(){ return sbPushLocalAd(localAdNew); });
         reverts.push(function(){ S.localAds=S.localAds.filter(function(a){ return a.id!==localAdNew.id; }); });
       }
-    } else if(p.feature.indexOf('مميز')>-1){
+    } else if((p.feature||'').indexOf('مميز')>-1){
       var ad=p.adId?adOf(p.adId):null;
       var selEl=document.getElementById('paidAdSel-'+p.id); if(selEl&&selEl.value) ad=adOf(selEl.value);
       if(ad&&ad.userId===p.userId){
@@ -8404,7 +8401,7 @@ function paidAction(id,ok,reason){
         relatedJobs.push(function(){ return sbPushAd(ad,{admin:true}); });
         reverts.push(function(){ ad.featured=adSnap.featured; ad.featuredExpiresAt=adSnap.featuredExpiresAt; });
       } else { featMissing=true; p.expiresAt=now+(S.settings.prices.featuredDays||7)*DAYMS; p.expires='معتمد — التمييز لسه ما اتركبش (مفيش إعلان محدد مربوط بالطلب)'; }
-    } else if(p.feature.indexOf('ذهبية')>-1){
+    } else if((p.feature||'').indexOf('ذهبية')>-1){
       p.expiresAt=now+(S.settings.prices.goldDays||30)*DAYMS; p.expires='ينتهي بعد '+(S.settings.prices.goldDays||30)+' يوم';
       if(u){
         var uSnap={gold:u.gold,goldExpiresAt:u.goldExpiresAt};
@@ -8412,10 +8409,10 @@ function paidAction(id,ok,reason){
         relatedJobs.push(function(){ return sbPushProfile(u); });
         reverts.push(function(){ u.gold=uSnap.gold; u.goldExpiresAt=uSnap.goldExpiresAt; });
       }
-    } else if(p.feature.indexOf('رعاية')>-1){
+    } else if((p.feature||'').indexOf('رعاية')>-1){
       p.expiresAt=now+(S.settings.prices.sponsorDays||30)*DAYMS; p.expires='ينتهي بعد '+(S.settings.prices.sponsorDays||30)+' يوم';
-    } else if(p.feature.indexOf('باقة')>-1){
-      var days=30; S.packages.forEach(function(pk){ if(p.feature.indexOf(pk.name)>-1) days=pk.days; });
+    } else if((p.feature||'').indexOf('باقة')>-1){
+      var days=30; S.packages.forEach(function(pk){ if((p.feature||'').indexOf(pk.name)>-1) days=pk.days; });
       p.expiresAt=now+days*DAYMS; p.expires='ينتهي بعد '+days+' يوم';
     } else { p.expiresAt=now+30*DAYMS; p.expires='ينتهي بعد 30 يوم'; }
   }
@@ -8640,7 +8637,7 @@ function showAdminGateModal(){
   openModal('<h3><i class="fa-solid fa-user-shield"></i> دخول لوحة تحكم الإدارة</h3>'
   +'<p class="small">اللوحة دي لصاحب التطبيق والموظفين اللي يضيفهم بس. سجّل دخولك بحساب الإدارة الحقيقي في Supabase.</p>'
   +'<div class="f-row"><div><label>إيميل الإدارة</label><input id="admEmail" type="email" dir="ltr" style="text-align:left" value="'+esc(SB_PINNED_OWNER)+'"></div>'
-  +'<div><label>باسورد حساب الإدارة</label><input id="admPass" type="password" dir="ltr" style="text-align:left" placeholder="••••••••" autocomplete="new-password" value="" onkeydown="if(event.key===\'Enter\') adminGateSignIn()"></div>'
+  +'<div><label>باسورد حساب الإدارة</label><input id="admPass" type="password" dir="ltr" style="text-align:left" placeholder="اكتب كلمة السر" autocomplete="new-password" value="" onkeydown="if(event.key===\'Enter\') adminGateSignIn()"></div>'
   +'<button class="btn btn-dark" id="admInBtn" onclick="adminGateSignIn()"><i class="fa-solid fa-right-to-bracket"></i> تسجيل دخول الإدارة</button>'
   +'<p class="small" id="admMsg" style="margin:0"></p></div>');
   var p=$('admPass'); if(p) setTimeout(function(){ try{p.focus();}catch(e){if(window.console&&console.debug)console.debug(e);} },80);
@@ -11904,7 +11901,7 @@ renderChat=function(){
   +'<div class="panel-card mt"><div class="flex"><span class="avatar">'+esc(peer.name.charAt(0))+'</span><div class="grow"><b>'+esc(peer.name)+'</b>'+verifiedBadge(peer)
   +'<div class="small">محادثة خاصة — بخصوص: '+esc(c.title)+(replyLabel(peer)?' — '+esc(replyLabel(peer)):'')+'</div></div>'
   +'<button class="btn btn-ghost" style="min-width:44px;min-height:44px" onclick="f20ChatMenu(\''+esc(c.peerId)+'\')" aria-label="خيارات الأمان">⋮</button></div>'
-  +'<div class="f20-note"><i class="fa-solid fa-shield-halved"></i><span>خليك في أمان: قابل في مكان عام، عاين قبل ما تدفع، ومتحوّلش عربون لحد ما تعرفوش. الدفع للميزات المدفوعة على رقم فودافون كاش الرسمي داخل التطبيق بس.</span></div>'
+  +'<div class="f20-note"><i class="fa-solid fa-shield-halved"></i><span>خليك في أمان: قابل في مكان عام، عاين قبل الدفع، ومتحوّلش عربون لحد ما تعرفوش. الدفع الرسمي بفودافون كاش داخل التطبيق بس.</span></div>'
   +(isB?'<div class="f20-note"><i class="fa-solid fa-ban"></i><span class="grow">المستخدم ده محظور عندك.</span><button class="mini btn-green" onclick="f20ToggleBlock(\''+esc(c.peerId)+'\')">فك الحظر</button></div>':'')
   +'<div class="chatbox mt"><div class="msgs" id="chatMsgs" style="height:340px">'+chatMsgsHtml(c)+'</div>'
   +'<div class="f20-typing" id="f20Typing">'+(peerTyping(c)?esc(peer.name)+' بيكتب الآن…':'')+'</div>'
@@ -12277,8 +12274,8 @@ html[data-theme="dark"] .menu-row.danger .menu-ic,body.dark .menu-row.danger .me
         +row('fa-solid fa-chart-simple','إحصائيات الإعلان','المشاهدات والمفضلة والمحادثات','closeModal();f20AdStats(\''+esc(id)+'\')'));
       groups.push(row('fa-solid fa-trash','حذف الإعلان','هيتحذف نهائياً بعد التأكيد','closeModal();deleteMyAd(\''+esc(id)+'\')',true));
     }else{
-      groups.push(row('fa-regular fa-user','صفحة البائع',u.name,'closeModal();openProvider(\''+esc(a.userId)+'\')'));
-      groups.push(safetyRows('ad',id,a.userId,'إبلاغ عن الإعلان','openReportAd','البائع'));
+      groups.push(row('fa-regular fa-user','صفحة مقدم الخدمة',u.name,'closeModal();openProvider(\''+esc(a.userId)+'\')'));
+      groups.push(safetyRows('ad',id,a.userId,'إبلاغ عن الإعلان','openReportAd','مقدم الخدمة'));
     }
     sheet(a.title,'إعلان — '+u.name,groups);
   };
@@ -12385,5 +12382,842 @@ html[data-theme="dark"] .menu-row.danger .menu-ic,body.dark .menu-row.danger .me
   }
 })();
 </script>
+<script>
+/* ===== Native bridge (Capacitor) 2026-12-19 =====
+   في التطبيق الأصلي بس: أول فتح يطلب إذن الإشعارات والموقع من نظام
+   التليفون نفسه، يسجل توكن FCM في device_tokens، والضغط على الإشعار
+   يفتح مكانه. في المتصفح ما بيشتغلش خالص. */
+(function(){
+  var Cap=window.Capacitor;
+  if(!Cap||!(Cap.isNativePlatform?Cap.isNativePlatform():Cap.platform&&Cap.platform!=='web'))return;
+  var P=Cap.Plugins||{}, Push=P.PushNotifications||P.FirebaseMessaging, Geo=P.Geolocation;
+  var KEY='minyaNativePermsV1';
+  function log(e){if(window.console&&console.debug)console.debug(e);}
+  function saveToken(token){
+    if(!token)return;
+    try{localStorage.setItem('minyaFcmToken',token);}catch(e){log(e);}
+    var s=(typeof memberSession==='function')?memberSession():null;
+    if(!s||!s.user||!s.user.id)return; /* ضيف: التوكن محفوظ ويتسجل بعد الدخول */
+    var base=(typeof sbBase==='function')?sbBase():'';
+    var anon=(window.S&&S.settings&&S.settings.supabaseAnonKey)||'';
+    if(!base||!anon)return;
+    fetch(base+'/rest/v1/device_tokens?on_conflict=token',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','apikey':anon,
+        'Authorization':'Bearer '+s.access_token,
+        'Prefer':'resolution=merge-duplicates,return=minimal'},
+      body:JSON.stringify({user_id:s.user.id,token:token,
+        platform:(Cap.getPlatform?Cap.getPlatform():'android'),
+        updated_at:new Date().toISOString()})
+    }).catch(log);
+  }
+  window.minyaNativeSaveToken=function(){
+    try{saveToken(localStorage.getItem('minyaFcmToken'));}catch(e){log(e);}
+  };
+  if(Push&&Push.addListener){
+    Push.addListener('registration',function(t){saveToken(t&&t.value);});
+    Push.addListener('registrationError',log);
+    Push.addListener('pushNotificationReceived',function(n){
+      if(n&&(n.title||n.body)&&typeof toast==='function')
+        toast((n.title?n.title+' — ':'')+(n.body||''));
+    });
+    Push.addListener('pushNotificationActionPerformed',function(a){
+      var d=(a&&a.notification&&a.notification.data)||{};
+      try{
+        if(d.view&&typeof go==='function')go(d.view);
+        else if(d.hash)location.hash=d.hash;
+        else if(typeof go==='function')go('notifications');
+      }catch(e){log(e);}
+    });
+  }
+  function askPush(){
+    if(!Push||!Push.requestPermissions)return Promise.resolve();
+    return Push.requestPermissions().then(function(r){
+      if(r&&(r.receive==='granted'||r.display==='granted')&&Push.register)
+        return Push.register();
+    }).catch(log);
+  }
+  function askGeo(){
+    if(!Geo||!Geo.requestPermissions)return Promise.resolve();
+    return Geo.requestPermissions().then(function(r){
+      if(r&&(r.location==='granted'||r.coarseLocation==='granted')&&Geo.getCurrentPosition)
+        return Geo.getCurrentPosition({enableHighAccuracy:true,timeout:10000})
+          .then(function(p){
+            if(p&&p.coords&&typeof saveMyLoc==='function')
+              saveMyLoc(p.coords.latitude,p.coords.longitude);
+          });
+    }).catch(log);
+  }
+  function firstOpen(){
+    var done=false;
+    try{done=!!localStorage.getItem(KEY);}catch(e){log(e);}
+    if(done){ /* فتحات بعد كده: تجديد التوكن بصمت من غير طلب إذن */
+      if(Push&&Push.checkPermissions)
+        Push.checkPermissions().then(function(r){
+          if(r&&(r.receive==='granted'||r.display==='granted')&&Push.register)Push.register();
+        }).catch(log);
+      window.minyaNativeSaveToken();
+      return;
+    }
+    try{localStorage.setItem(KEY,JSON.stringify({at:Date.now()}));}catch(e){log(e);}
+    /* زي الكبار: الإشعارات الأول ثم الموقع، واحد ورا التاني */
+    askPush().then(askGeo).then(function(){window.minyaNativeSaveToken();});
+  }
+  /* بعد تسجيل الدخول: اربط توكن الجهاز بالحساب */
+  if(typeof applyAuthIdentity==='function'){
+    var _apply=applyAuthIdentity;
+    applyAuthIdentity=function(email){_apply(email);setTimeout(window.minyaNativeSaveToken,800);};
+  }
+  if(document.readyState==='loading')
+    document.addEventListener('DOMContentLoaded',function(){setTimeout(firstOpen,1200);});
+  else setTimeout(firstOpen,1200);
+})();
+</script>
+
+<script>
+/* ===== Native Google deep-link return (Capacitor) 2026-12-19 =====
+   جوجل بيمنع الدخول جوه التطبيق، فبيفتح متصفح النظام، وبعد اختيار
+   الحساب بيرجع بعنوان التطبيق الخاص:
+   io.github.abduallhalmahde7.minya://auth/callback
+   فنستلم الجلسة هنا ونحفظها زي handleOAuthReturn بالظبط.
+   لازم العنوان ده يبقى مسجل في Supabase Redirect URLs،
+   وقائمة الرجوع في AndroidManifest (ملف minya-native). */
+(function(){
+  var Cap=window.Capacitor;
+  if(!Cap||!(Cap.isNativePlatform?Cap.isNativePlatform():Cap.platform&&Cap.platform!=='web'))return;
+  var P=Cap.Plugins||{}, Browser=P.Browser, App=P.App;
+  var REDIRECT='io.github.abduallhalmahde7.minya://auth/callback';
+  function log(e){if(window.console&&console.debug)console.debug(e);}
+  function closeBrowser(){
+    try{
+      if(Browser&&Browser.close){var r=Browser.close();if(r&&r.catch)r.catch(log);}
+    }catch(e){log(e);}
+  }
+  function finish(sess){
+    if(typeof memberSaveSession==='function')memberSaveSession(sess);
+    try{sessionStorage.removeItem('minyaGooglePending');}catch(e){log(e);}
+    var anon=(window.S&&S.settings&&S.settings.supabaseAnonKey)||'';
+    var base=(typeof sbBase==='function')?sbBase():'';
+    function done(u){
+      if(u&&u.email){
+        sess.user=u;
+        if(typeof memberSaveSession==='function')memberSaveSession(sess);
+        if(typeof applyAuthIdentity==='function')applyAuthIdentity(u.email);
+        if(typeof persistStateNow==='function')persistStateNow();
+      }
+      try{
+        if(typeof setWelcomeSeen==='function')setWelcomeSeen();
+        if(typeof closeModal==='function')closeModal();
+      }catch(e){log(e);}
+      if(typeof toast==='function')toast('أهلاً بيك — اتسجّل دخولك بجوجل');
+      try{
+        if(typeof renderNotifDot==='function')renderNotifDot();
+        if(typeof syncAdminLink==='function')syncAdminLink();
+      }catch(e){log(e);}
+      if(typeof go==='function')go('account');
+      if(typeof renderAccount==='function')renderAccount();
+    }
+    if(base&&anon&&typeof fetchWithTimeout==='function'){
+      fetchWithTimeout(base+'/auth/v1/user',{method:'GET',
+        headers:{'apikey':anon,'Authorization':'Bearer '+sess.access_token}},12000)
+        .then(function(r){return r.json().catch(function(){return null;});})
+        .then(done)
+        .catch(function(){
+          if(typeof toast==='function')toast('اتسجّل دخولك — لو الحساب ما ظهرش حدّث الصفحة');
+          if(typeof go==='function')go('account');
+        });
+    }else done(null);
+  }
+  function parseParams(url){
+    var p={},parts=String(url).split(/[?#]/).slice(1);
+    parts.forEach(function(part){
+      part.split('&').forEach(function(kv){
+        if(!kv)return;
+        var i=kv.indexOf('=');
+        var k=i>-1?kv.slice(0,i):kv, v=i>-1?kv.slice(i+1):'';
+        try{p[decodeURIComponent(k)]=decodeURIComponent(v.replace(/\+/g,' '));}
+        catch(e){p[k]=v;}
+      });
+    });
+    return p;
+  }
+  function handleUrl(url){
+    if(!url||String(url).indexOf(REDIRECT)!==0)return false;
+    var p=parseParams(url);
+    closeBrowser();
+    if(p.error||p.error_description){
+      try{sessionStorage.removeItem('minyaGooglePending');}catch(e){log(e);}
+      if(typeof toast==='function')toast('تعذّر تسجيل الدخول بجوجل — جرّب تاني');
+      return true;
+    }
+    if(p.access_token){
+      var expIn=parseInt(p.expires_in||'3600',10)||3600;
+      finish({
+        access_token:p.access_token,
+        refresh_token:p.refresh_token||'',
+        token_type:p.token_type||'bearer',
+        expires_in:expIn,
+        expires_at:Math.floor(Date.now()/1000)+expIn
+      });
+      return true;
+    }
+    if(p.code){
+      var anon=(window.S&&S.settings&&S.settings.supabaseAnonKey)||'';
+      var base=(typeof sbBase==='function')?sbBase():'';
+      var verifier='';
+      try{verifier=sessionStorage.getItem('minyaPkceVerifier')||'';}catch(e){log(e);}
+      if(!base||!anon||typeof fetchWithTimeout!=='function'){
+        if(typeof toast==='function')toast('تعذّر تسجيل الدخول بجوجل — جرّب تاني');
+        return true;
+      }
+      fetchWithTimeout(base+'/auth/v1/token?grant_type=pkce',{method:'POST',
+        headers:{'Content-Type':'application/json','apikey':anon},
+        body:JSON.stringify({auth_code:p.code,code_verifier:verifier||undefined})},12000)
+        .then(function(r){return r.json().catch(function(){return null;});})
+        .then(function(j){
+          if(j&&j.access_token){
+            if(!j.expires_at&&j.expires_in)
+              j.expires_at=Math.floor(Date.now()/1000)+(parseInt(j.expires_in,10)||3600);
+            finish(j);
+          }else if(typeof toast==='function')toast('تعذّر تسجيل الدخول بجوجل — جرّب تاني');
+        })
+        .catch(function(e){
+          log(e);
+          if(typeof toast==='function')toast('تعذّر تسجيل الدخول بجوجل — جرّب تاني');
+        });
+      return true;
+    }
+    return true;
+  }
+  window.minyaHandleAuthDeepLink=handleUrl;
+  if(App&&App.addListener)
+    App.addListener('appUrlOpen',function(e){handleUrl(e&&e.url);});
+  if(App&&App.getLaunchUrl){
+    var lr=App.getLaunchUrl();
+    if(lr&&lr.then)lr.then(function(r){if(r)handleUrl(r.url);}).catch(log);
+  }
+  window.signInWithGoogle=function(){
+    try{
+      try{sessionStorage.setItem('minyaGooglePending','1');}catch(e){log(e);}
+      var url=sbBase()+'/auth/v1/authorize?provider=google&redirect_to='
+        +encodeURIComponent(REDIRECT);
+      if(Browser&&Browser.open){
+        var r=Browser.open({url:url});
+        if(r&&r.catch)r.catch(function(e){log(e);window.open(url,'_system');});
+      }else window.open(url,'_system');
+    }catch(e){
+      log(e);
+      if(typeof toast==='function')toast('تعذّر فتح دخول جوجل');
+    }
+  };
+})();
+</script>
+
+<style id="aynFixes20261220">
+/* عين الإنسان 2026-12-20 بنود 5,7,8,9,10,15,17,18 — هادي ومنسق، الشريط العلوي كما هو */
+.card .price{white-space:nowrap}
+.card .stars{white-space:nowrap}
+.card .body .spread{flex-wrap:nowrap;gap:8px}
+.fav-btn{width:44px!important;height:44px!important}
+.detail-fav-row{display:flex;align-items:center;gap:10px}
+#view-ad .price{position:relative;z-index:1}
+body{padding-bottom:0}
+.steps{display:flex;flex-wrap:wrap;gap:6px}.steps .step{flex:1 1 18%;text-align:center;font-size:12px;padding:6px 2px;white-space:normal}
+#view-ad{padding-bottom:96px}
+.req-steps{flex-wrap:wrap;gap:8px}
+.req-steps>*{flex:1 1 30%}
+#view-request h2,#view-request h3{white-space:normal;overflow:visible;text-overflow:clip}
+.provider-actions .btn-primary{flex:2}
+.provider-actions .btn-secondary{flex:1;opacity:.92}
+.toast{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(92vw,420px)!important;line-height:1.4!important}
+.rate-stars button,.star-pick button,[data-rate-star]{min-width:44px;min-height:44px}
+.search-clear-btn{min-height:44px;min-width:44px}
+input[type=password]::placeholder{color:var(--ink3);opacity:.75}
+</style>
+<script>
+/* عين الإنسان 2026-12-20: 8,13,14,15,17,18 */
+(function(){
+ // 18 toast one line: shorten long messages at display only
+ if(typeof toast==='function' && !toast._ayn){var _t=toast;window.toast=function(m){m=String(m||'');if(m.length>64)m=m.slice(0,63)+'…';_t(m);};window.toast._ayn=1;}
+ // 17 touch targets for rating stars + search clear (delegate, visual size unchanged via padding)
+ var st=document.createElement('style');st.textContent='.ayn-touch{min-width:44px!important;min-height:44px!important}';document.head.appendChild(st);
+ function touch(){document.querySelectorAll('button').forEach(function(b){var h=b.getAttribute('onclick')||'';if(/rate|Rate|star|clearSearch|مسح/.test(h)||/مسح البحث/.test(b.textContent||''))b.classList.add('ayn-touch');});}
+ // 8 search no-results: hide sort/save/zero tabs when empty, keep requests group (item11)
+ function searchEmpty(){var q=(window.S&&S.filter&&S.filter.query)||'';if(!q)return;var ads=(S.ads||[]).filter(function(a){return typeof adVisible!=='function'||adVisible(a);});if(ads.length)return;
+  document.querySelectorAll('#view-home .sort-row,#view-home .save-search,#view-search .sort-row,[data-search-tools]').forEach(function(e){e.style.display='none';});
+  document.querySelectorAll('#view-home .chip,#view-search .chip').forEach(function(e){if(/\(0\)|٠/.test(e.textContent||''))e.style.display='none';});}
+ // 15 ISO dates -> Arabic readable in visible text nodes (display only)
+ function dates(){var re=/\b(20\d\d)-(\d\d)-(\d\d)(?:T[0-9:]+(?:\.\d+)?Z?)?\b/g;var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(re.test(n.nodeValue)){n.nodeValue=n.nodeValue.replace(re,function(m,y,mo,d){try{return new Date(y,mo-1,d).toLocaleDateString('ar-EG',{day:'numeric',month:'long',year:'numeric'});}catch(e){return m;}});}}}
+ // 13 Google new user: ask account type once
+ window.aynAskRole=function(){try{if(localStorage.getItem('minyaRoleAsked')==='1')return;localStorage.setItem('minyaRoleAsked','1');}catch(e){if(window.console&&console.debug)console.debug(e);}
+  if(typeof openModal!=='function')return;
+  openModal('<h3>انت عميل ولا مقدم خدمة؟</h3><p class="small">اختيارك بيظبط حسابك، وتقدر تبدّل بعدين من الإعدادات.</p><div class="row-btns" style="display:flex;gap:10px"><button class="btn btn-green grow" onclick="aynSetRole(\'consumer\')">عميل</button><button class="btn btn-line grow" onclick="aynSetRole(\'provider\')">مقدم خدمة</button></div>');};
+ window.aynSetRole=function(r){try{var u=(typeof userOf==='function')?userOf(S.user):null;if(u){u.role=r;if(typeof persistStateNow==='function')persistStateNow();if(typeof sbPushProfile==='function')sbPushProfile(u);}}catch(e){if(window.console&&console.debug)console.debug(e);} if(typeof closeModal==='function')closeModal(); if(typeof toast==='function')toast(r==='provider'?'بقيت مقدم خدمة':'بقيت عميل'); if(typeof renderAccount==='function')renderAccount();};
+ // hook: after OAuth identity applied, if profile is brand-new consumer with no phone/service, ask once
+ if(typeof applyAuthIdentity==='function' && !applyAuthIdentity._ayn){var _a=applyAuthIdentity;window.applyAuthIdentity=function(em){var r=_a(em);try{var u=userOf(S.user);if(u&&u.role!=='provider'&&!u.phone&&!u.service&&sessionStorage.getItem('minyaGooglePending')==='1')setTimeout(window.aynAskRole,600);}catch(e){if(window.console&&console.debug)console.debug(e);}return r;};window.applyAuthIdentity._ayn=1;}
+ // 14 web ?code= return: exchange via Supabase token endpoint PKCE-less fallback guard
+ (function(){try{var q=new URLSearchParams(location.search);var code=q.get('code');if(!code)return;
+  history.replaceState(null,'',location.pathname+location.hash);
+  fetch(sbBase()+'/auth/v1/token?grant_type=pkce',{method:'POST',headers:{'apikey':S.settings.supabaseAnonKey,'Content-Type':'application/json'},body:JSON.stringify({auth_code:code})})
+   .then(function(r){return r.json();}).then(function(j){if(j&&j.access_token){memberSaveSession(j);if(j.user&&j.user.email)applyAuthIdentity(j.user.email);toast('اتسجّل دخولك');go('account');}else toast('تعذّر تسجيل الدخول — جرّب تاني');})
+   .catch(function(){toast('تعذّر تسجيل الدخول — جرّب تاني');});}catch(e){if(window.console&&console.debug)console.debug(e);}})();
+ function tick(){touch();searchEmpty();dates();}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',tick);else tick();
+ setInterval(tick,2500);
+})();
+</script>
+
+<script>
+/* Google profile photo sync 2026-12-20: صورة جوجل من بيانات الحساب
+   (user_metadata.avatar_url/picture) لازم توصل لملف العضو وتتزامن
+   لجدول profiles عشان تظهر في صفحته العامة عند الكل، مش جوه حسابه بس.
+   صورة رفعها العضو بنفسه ما تتغطاش. */
+(function(){
+  function log(e){if(window.console&&console.debug)console.debug(e);}
+  function metaOf(authUser){
+    var m=(authUser&&authUser.user_metadata)||{};
+    var idd={};
+    try{
+      var ids=(authUser&&authUser.identities)||[];
+      for(var i=0;i<ids.length;i++){
+        if(ids[i]&&ids[i].identity_data&&(ids[i].identity_data.avatar_url||ids[i].identity_data.picture)){idd=ids[i].identity_data;break;}
+      }
+    }catch(e){log(e);}
+    return {
+      avatar:String(m.avatar_url||m.picture||idd.avatar_url||idd.picture||'').trim(),
+      name:String(m.full_name||m.name||idd.full_name||idd.name||'').trim()
+    };
+  }
+  window.minyaSyncGoogleAvatar=function(){
+    try{
+      if(typeof memberSession!=='function'||typeof userOf!=='function')return false;
+      var sess=memberSession();
+      var authUser=sess&&sess.user;
+      if(!authUser||!window.S||!S.user||S.user==='guest')return false;
+      var u=userOf(S.user);
+      if(!u||!u.id)return false;
+      var meta=metaOf(authUser), changed=false;
+      if(meta.avatar&&/^https:\/\//.test(meta.avatar)){
+        var cur=String(u.avatar||'').trim();
+        var curIsGoogle=/googleusercontent\.com/.test(cur);
+        if(!cur||curIsGoogle){
+          if(cur!==meta.avatar){u.avatar=meta.avatar;changed=true;}
+        }
+      }
+      if(meta.name){
+        var prefix=String(authUser.email||'').split('@')[0];
+        if(!u.name||u.name===prefix||u.name==='عضو'){u.name=meta.name;changed=true;}
+      }
+      if(changed){
+        if(typeof persistStateNow==='function')persistStateNow();
+        if(typeof sbSyncProfile==='function'){
+          var r=sbSyncProfile(u);
+          if(r&&r.catch)r.catch(log);
+        }
+        if(typeof currentView!=='undefined'&&currentView==='account'&&typeof renderAccount==='function')renderAccount();
+        if(typeof currentView!=='undefined'&&currentView==='provider'&&typeof openProvider==='function')openProvider(u.id);
+      }
+      return changed;
+    }catch(e){log(e);return false;}
+  };
+  if(typeof applyAuthIdentity==='function'&&!applyAuthIdentity._gAvatar){
+    var _apply=applyAuthIdentity;
+    window.applyAuthIdentity=function(email){
+      var r=_apply(email);
+      setTimeout(window.minyaSyncGoogleAvatar,300);
+      return r;
+    };
+    window.applyAuthIdentity._gAvatar=1;
+  }
+  /* حساب مسجل أصلًا (زي عبدالله): طبّق الصورة من الجلسة المحفوظة عند الفتح */
+  function boot(){setTimeout(window.minyaSyncGoogleAvatar,900);}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);
+  else boot();
+})();
+</script>
+<style id="avatarSheetCss">
+/* ===== صورة الحساب زي التطبيقات الكبيرة (2026-12-20) ===== */
+.acct-avatar-btn{position:relative;flex:0 0 auto;background:none;border:none;padding:0;cursor:pointer;line-height:0;border-radius:99px;min-width:68px;min-height:68px}
+.acct-avatar-btn .avatar.lg{width:76px;height:76px;font-size:30px;border:2px solid var(--line,#d8e2db)}
+.acct-avatar-cam{position:absolute;bottom:0;inset-inline-end:0;width:28px;height:28px;border-radius:99px;background:var(--brand,#005734);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;border:2.5px solid var(--surface,#fff);pointer-events:none}
+.acct-avatar-btn:active{transform:scale(.96)}
+.av-sheet-head{display:flex;align-items:center;gap:12px;margin:0 2px 8px}
+.av-sheet-head .avatar.lg{width:64px;height:64px;font-size:26px}
+.av-sheet-head h3{margin:0;font-size:17px;line-height:1.4}
+.av-sheet-head p{margin:2px 0 0;font-size:13px;color:var(--ink2,#5b6b62)}
+.av-view-img{width:100%;max-height:62vh;object-fit:contain;border-radius:16px;background:#0c2b21;display:block}
+.av-crop-wrap{width:min(320px,86vw);aspect-ratio:1/1;margin:6px auto;border-radius:18px;overflow:hidden;position:relative;background:#0c2b21;touch-action:none;cursor:grab}
+.av-crop-wrap:active{cursor:grabbing}
+.av-crop-wrap img{position:absolute;max-width:none;user-select:none;-webkit-user-drag:none;pointer-events:none}
+.av-crop-ring{position:absolute;inset:0;border-radius:18px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.65);pointer-events:none}
+.av-crop-tools{display:flex;align-items:center;gap:10px;margin:12px 2px 4px;font-size:13px;font-weight:800;color:var(--ink2,#5b6b62)}
+.av-crop-tools input[type=range]{flex:1;min-height:44px;accent-color:var(--brand,#005734)}
+.av-crop-actions{display:flex;gap:8px;margin-top:10px}
+.av-crop-actions .btn{flex:1;min-height:50px}
+</style>
+<script>
+/* ===== صورة «حسابي» زي التطبيقات الكبيرة (2026-12-20، طلب عبدالله) =====
+   الصورة ظاهرة في بطاقة الحساب، والضغط عليها يفتح ورقة سفلية:
+   عرض الصورة / تغيير من المعرض / الكاميرا / حذف الصورة.
+   التغيير يعدي على قص مربع (سحب + تكبير) قبل الحفظ، والحفظ
+   بيتزامن لجدول profiles وبيفضل بعد الخروج والدخول.
+   صورة جوجل بديل تلقائي لو مفيش صورة مرفوعة، وحذف الصورة
+   بيمنع رجوع صورة جوجل لوحده. */
+(function(){
+  function log(e){if(window.console&&console.debug)console.debug(e);}
+  function me(){try{return (window.S&&S.user&&S.user!=='guest'&&typeof userOf==='function')?userOf(S.user):null;}catch(e){log(e);return null;}}
+  function removedKey(u){return 'minyaAvatarRemoved:'+((u&&(u.email||u.id))||'');}
+  function isRemoved(u){try{return !!u&&localStorage.getItem(removedKey(u))==='1';}catch(e){return false;}}
+  function setRemoved(u,on){try{if(on)localStorage.setItem(removedKey(u),'1');else localStorage.removeItem(removedKey(u));}catch(e){log(e);}}
+
+  /* حذف الصورة يمنع صورة جوجل من الرجوع لوحدها */
+  if(typeof window.minyaSyncGoogleAvatar==='function'&&!window.minyaSyncGoogleAvatar._avSheet){
+    var _sync=window.minyaSyncGoogleAvatar;
+    window.minyaSyncGoogleAvatar=function(){var u=me();if(u&&isRemoved(u))return false;return _sync();};
+    window.minyaSyncGoogleAvatar._avSheet=1;
+    /* مؤقّت الإقلاع القديم ماسك المرجع الأصلي: نضّف بعده لو محذوفة */
+    setTimeout(function(){var u=me();if(u&&isRemoved(u)&&u.avatar){u.avatar='';if(typeof persistStateNow==='function')persistStateNow();clearServerAvatar(u);if(typeof currentView!=='undefined'&&currentView==='account')renderAccount();}},1600);
+  }
+
+  function clearServerAvatar(u){
+    try{
+      if(typeof sbEnabled!=='function'||!sbEnabled())return;
+      var sess=(typeof memberSession==='function')?memberSession():null;
+      var authId=(sess&&sess.user&&sess.user.id)||'';
+      var token=(sess&&sess.access_token)||S.settings.supabaseAnonKey;
+      if(!authId||typeof sbIsUuid!=='function'||!sbIsUuid(authId))return;
+      fetch(sbBase()+'/rest/v1/profiles?id=eq.'+encodeURIComponent(authId),{
+        method:'PATCH',
+        headers:{'Content-Type':'application/json','apikey':S.settings.supabaseAnonKey,'Authorization':'Bearer '+token,'Prefer':'return=minimal'},
+        body:JSON.stringify({avatar_url:null})
+      }).catch(log);
+    }catch(e){log(e);}
+  }
+
+  /* تزيين بطاقة الحساب: الصورة ظاهرة + زرار بكاميرا يفتح الورقة */
+  function decorate(){
+    try{
+      var u=me();if(!u||!u.id)return;
+      var va=document.getElementById('view-account');if(!va)return;
+      var card=va.querySelector(':scope > .panel-card');if(!card)return;
+      var av=card.querySelector('.avatar.lg')||card.querySelector('.avatar');
+      if(!av)return;
+      av.classList.add('lg');
+      av.innerHTML=(typeof avatarInner==='function')?avatarInner(u):esc(String(u.name||'؟').charAt(0));
+      if(av.closest&&av.closest('.acct-avatar-btn'))return;
+      var btn=document.createElement('button');
+      btn.type='button';btn.className='acct-avatar-btn';btn.id='acctAvatarBtn';
+      btn.setAttribute('aria-label','الصورة الشخصية — اضغط لعرضها أو تغييرها');
+      btn.onclick=function(){window.openAvatarSheet();};
+      av.parentNode.insertBefore(btn,av);
+      btn.appendChild(av);
+      var cam=document.createElement('span');
+      cam.className='acct-avatar-cam';cam.innerHTML='<i class="fa-solid fa-camera"></i>';
+      btn.appendChild(cam);
+    }catch(e){log(e);}
+  }
+  if(typeof renderAccount==='function'&&!renderAccount._avSheet){
+    var _ra=renderAccount;
+    window.renderAccount=function(){var r=_ra.apply(this,arguments);decorate();return r;};
+    window.renderAccount._avSheet=1;
+  }
+
+  function row(icon,title,sub,onclick,danger){
+    return '<button type="button" class="menu-row'+(danger?' danger':'')+'" onclick="'+onclick+'">'
+      +'<span class="menu-ic"><i class="'+icon+'"></i></span>'
+      +'<span class="menu-txt"><b>'+title+'</b>'+(sub?'<span>'+sub+'</span>':'')+'</span></button>';
+  }
+  window.openAvatarSheet=function(){
+    var u=me();if(!u)return;
+    var url=(typeof avatarUrl==='function')?avatarUrl(u):'';
+    var rows='';
+    if(url)rows+=row('fa-solid fa-eye','عرض الصورة','شوف صورتك بحجمها الكامل','window.viewMyAvatar()');
+    rows+=row('fa-solid fa-image','تغيير من المعرض','اختار صورة من صور تليفونك',"document.getElementById('avGalleryInput').click()");
+    rows+=row('fa-solid fa-camera','الكاميرا','صوّر صورة جديدة دلوقتي',"document.getElementById('avCameraInput').click()");
+    if(url)rows+='<div class="menu-sheet-group">'+row('fa-solid fa-trash','حذف الصورة','هترجع لأول حرف من اسمك','window.confirmRemoveAvatar()',true)+'</div>';
+    openModal('<div class="menu-sheet-grab"></div>'
+      +'<div class="av-sheet-head"><span class="avatar lg">'+avatarInner(u)+'</span>'
+      +'<div><h3>الصورة الشخصية</h3><p>'+esc(u.name||'')+' — صورتك ظاهرة للناس في صفحتك وإعلاناتك</p></div></div>'
+      +'<div class="menu-sheet-group">'+rows+'</div>'
+      +'<input type="file" id="avGalleryInput" accept="image/*" style="display:none" onchange="window.onAvatarPick(this)">'
+      +'<input type="file" id="avCameraInput" accept="image/*" capture="environment" style="display:none" onchange="window.onAvatarPick(this)">'
+      +'<button type="button" class="menu-cancel" onclick="closeModal()">إلغاء</button>');
+  };
+  window.viewMyAvatar=function(){
+    var u=me();if(!u)return;
+    var url=(typeof avatarUrl==='function')?avatarUrl(u):'';
+    if(!url){window.openAvatarSheet();return;}
+    openModal('<div class="menu-sheet-grab"></div>'
+      +'<div class="av-sheet-head"><div><h3>'+esc(u.name||'الصورة الشخصية')+'</h3><p>الصورة الشخصية</p></div></div>'
+      +'<img class="av-view-img" src="'+esc(url)+'" alt="الصورة الشخصية">'
+      +'<button type="button" class="menu-cancel" onclick="window.openAvatarSheet()">رجوع</button>');
+  };
+  window.confirmRemoveAvatar=function(){
+    openModal('<div class="menu-sheet-grab"></div>'
+      +'<div class="menu-sheet-head"><h3>حذف الصورة الشخصية؟</h3><p>هتتشال من حسابك وصفحتك عند الناس، وتقدر تحط صورة جديدة في أي وقت.</p></div>'
+      +'<div class="av-crop-actions"><button type="button" class="btn btn-ghost" onclick="window.openAvatarSheet()">إلغاء</button>'
+      +'<button type="button" class="btn btn-red" onclick="window.doRemoveAvatar()">حذف الصورة</button></div>');
+  };
+  window.doRemoveAvatar=function(){
+    var u=me();if(!u)return;
+    setRemoved(u,true);
+    u.avatar='';
+    if(typeof persistStateNow==='function')persistStateNow();
+    clearServerAvatar(u);
+    closeModal();
+    if(typeof toast==='function')toast('اتشالت صورتك الشخصية');
+    if(typeof renderAccount==='function')renderAccount();
+  };
+
+  /* قص مربع: سحب لتحريك الصورة + منزلق تكبير، زي الكبار */
+  var crop={img:null,scale:1,base:1,x:0,y:0,box:320};
+  window.onAvatarPick=function(inp){
+    var f=inp.files&&inp.files[0];inp.value='';
+    if(!f)return;
+    if(!/^image\//.test(f.type)){if(typeof toast==='function')toast('اختار ملف صورة من جهازك');return;}
+    var rd=new FileReader();
+    rd.onload=function(){
+      var img=new Image();
+      img.onload=function(){openCrop(img);};
+      img.onerror=function(){if(typeof toast==='function')toast('الصورة دي مش بتتقرأ — جرّب صورة تانية');};
+      img.src=rd.result;
+    };
+    rd.readAsDataURL(f);
+  };
+  function openCrop(img){
+    crop.img=img;crop.scale=1;
+    openModal('<div class="menu-sheet-grab"></div>'
+      +'<div class="menu-sheet-head"><h3>ظبط صورتك</h3><p>حرّك الصورة بإصبعك وكبّرها لحد ما وشك يبقى في المربع</p></div>'
+      +'<div class="av-crop-wrap" id="avCropWrap"><img id="avCropImg" alt=""><span class="av-crop-ring"></span></div>'
+      +'<div class="av-crop-tools"><i class="fa-solid fa-magnifying-glass-minus"></i>'
+      +'<input type="range" id="avCropZoom" min="1" max="3" step="0.01" value="1" aria-label="تكبير الصورة">'
+      +'<i class="fa-solid fa-magnifying-glass-plus"></i></div>'
+      +'<div class="av-crop-actions"><button type="button" class="btn btn-ghost" onclick="window.openAvatarSheet()">إلغاء</button>'
+      +'<button type="button" class="btn btn-green" onclick="window.saveCroppedAvatar()"><i class="fa-solid fa-check"></i> حفظ الصورة</button></div>');
+    var wrap=document.getElementById('avCropWrap'),el=document.getElementById('avCropImg');
+    crop.box=wrap.clientWidth||320;
+    crop.base=Math.max(crop.box/img.width,crop.box/img.height);
+    crop.x=(crop.box-img.width*crop.base)/2;
+    crop.y=(crop.box-img.height*crop.base)/2;
+    el.src=img.src;
+    paintCrop();
+    var zoom=document.getElementById('avCropZoom');
+    zoom.oninput=function(){
+      var old=crop.base*crop.scale;
+      crop.scale=parseFloat(zoom.value)||1;
+      var now=crop.base*crop.scale,c=crop.box/2;
+      crop.x=c-(c-crop.x)*(now/old);
+      crop.y=c-(c-crop.y)*(now/old);
+      clampCrop();paintCrop();
+    };
+    var drag=null;
+    wrap.addEventListener('pointerdown',function(e){drag={px:e.clientX,py:e.clientY,x:crop.x,y:crop.y};wrap.setPointerCapture(e.pointerId);});
+    wrap.addEventListener('pointermove',function(e){
+      if(!drag)return;
+      crop.x=drag.x+(e.clientX-drag.px);
+      crop.y=drag.y+(e.clientY-drag.py);
+      clampCrop();paintCrop();
+    });
+    wrap.addEventListener('pointerup',function(){drag=null;});
+    wrap.addEventListener('pointercancel',function(){drag=null;});
+  }
+  function clampCrop(){
+    var s=crop.base*crop.scale;
+    crop.x=Math.min(0,Math.max(crop.box-crop.img.width*s,crop.x));
+    crop.y=Math.min(0,Math.max(crop.box-crop.img.height*s,crop.y));
+  }
+  function paintCrop(){
+    var el=document.getElementById('avCropImg');if(!el)return;
+    var s=crop.base*crop.scale;
+    el.style.width=(crop.img.width*s)+'px';
+    el.style.height=(crop.img.height*s)+'px';
+    el.style.left=crop.x+'px';
+    el.style.top=crop.y+'px';
+  }
+  window.saveCroppedAvatar=function(){
+    var u=me();if(!u||!crop.img)return;
+    var s=crop.base*crop.scale,out=512;
+    var cv=document.createElement('canvas');cv.width=out;cv.height=out;
+    var ctx=cv.getContext('2d');
+    ctx.fillStyle='#005734';ctx.fillRect(0,0,out,out);
+    ctx.drawImage(crop.img,-crop.x/s,-crop.y/s,crop.box/s,crop.box/s,0,0,out,out);
+    var data=cv.toDataURL('image/jpeg',0.85);
+    setRemoved(u,false);
+    closeModal();
+    if(typeof applyMyAvatar==='function')applyMyAvatar(data);
+    else{u.avatar=data;if(typeof persistStateNow==='function')persistStateNow();if(typeof sbSyncProfile==='function')sbSyncProfile(u);renderAccount();}
+    setTimeout(decorate,60);
+  };
+
+  /* صورة جوجل بديل: لو مفيش صورة ومش محذوفة، هاتها من الجلسة */
+  function boot(){
+    decorate();
+    var u=me();
+    if(u&&!u.avatar&&!isRemoved(u)&&typeof window.minyaSyncGoogleAvatar==='function')window.minyaSyncGoogleAvatar();
+    setTimeout(decorate,700);
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);
+  else boot();
+})();
+</script>
+<script>
+/* ===== Native push button fix 2026-12-20 =====
+   السبب: زرار «إشعارات التليفون» كان بيبص على Notification بتاعة
+   المتصفح، وهي مش موجودة جوه WebView التطبيق الأصلي، فكان يقول
+   «المتصفح ده لا يدعم» حتى وهو جوه التطبيق. هنا: كشف أصلي كسول
+   (كل مرة من جديد + انتظار حقن Capacitor)، والزرار في الأصلي
+   يطلب إذن النظام ويسجل FCM، وحفظ التوكن بيتحقق من الرد
+   وبيعيد المحاولة بعد الدخول لحد ما ينجح. الويب زي ما هو. */
+(function(){
+  function log(e){if(window.console&&console.debug)console.debug(e);}
+  function cap(){return window.Capacitor||null;}
+  function isNative(){
+    var c=cap(); if(!c)return false;
+    try{
+      if(typeof c.isNativePlatform==='function')return !!c.isNativePlatform();
+      var p=(typeof c.getPlatform==='function')?c.getPlatform():c.platform;
+      return !!p&&p!=='web';
+    }catch(e){log(e);return false;}
+  }
+  function pushPlugin(){
+    var c=cap(); if(!c)return null;
+    var P=c.Plugins||{};
+    return P.PushNotifications||P.FirebaseMessaging||null;
+  }
+  /* Capacitor ممكن يتحقن بعد سكربتات الصفحة: استنى لحد ١٠ ثواني */
+  function whenNative(cb){
+    var n=0;
+    (function poll(){
+      if(isNative()&&pushPlugin()){cb(true);return;}
+      if(++n>40){cb(isNative());return;}
+      setTimeout(poll,250);
+    })();
+  }
+  var permState='', listenersOn=false, saving=false, savedFor='';
+  function refreshPerm(){
+    var Push=pushPlugin();
+    if(!Push||!Push.checkPermissions)return;
+    Push.checkPermissions().then(function(r){
+      var _p=(r&&(r.receive||r.display))||''; if(_p==='granted'||permState!=='granted')permState=_p;
+      if(typeof currentView!=='undefined'&&currentView==='account'
+         &&typeof renderAccount==='function')renderAccount();
+    }).catch(log);
+  }
+  function saveToken(token){
+    if(!token){try{token=localStorage.getItem('minyaFcmToken');}catch(e){log(e);}}
+    if(!token||saving)return;
+    try{localStorage.setItem('minyaFcmToken',token);}catch(e){log(e);}
+    var s=(typeof memberSession==='function')?memberSession():null;
+    if(!s||!s.user||!s.user.id||!s.access_token)return; /* ضيف: بعد الدخول */
+    if(savedFor===s.user.id+'|'+token)return;
+    var base=(typeof sbBase==='function')?sbBase():'';
+    var anon=(window.S&&S.settings&&S.settings.supabaseAnonKey)||'';
+    if(!base||!anon)return;
+    saving=true;
+    fetch(base+'/rest/v1/device_tokens?on_conflict=token',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','apikey':anon,
+        'Authorization':'Bearer '+s.access_token,
+        'Prefer':'resolution=merge-duplicates,return=minimal'},
+      body:JSON.stringify({user_id:s.user.id,token:token,
+        platform:(cap()&&cap().getPlatform?cap().getPlatform():'android'),
+        updated_at:new Date().toISOString()})
+    }).then(function(r){
+      saving=false;
+      if(r&&r.ok){savedFor=s.user.id+'|'+token;}
+      else log(new Error('device_tokens save failed: '+(r&&r.status)));
+    }).catch(function(e){saving=false;log(e);});
+  }
+  function ensureListeners(){
+    var Push=pushPlugin();
+    if(!Push||!Push.addListener||listenersOn)return;
+    listenersOn=true;
+    Push.addListener('registration',function(t){saveToken(t&&t.value);});
+    Push.addListener('registrationError',log);
+  }
+  function registerIfGranted(){
+    var Push=pushPlugin();
+    if(!Push)return;
+    ensureListeners();
+    if(Push.checkPermissions){
+      Push.checkPermissions().then(function(r){
+        var _p=(r&&(r.receive||r.display))||''; if(_p==='granted'||permState!=='granted')permState=_p;
+        if(permState==='granted'&&Push.register)Push.register();
+        saveToken();
+      }).catch(log);
+    }else saveToken();
+  }
+  /* إعادة محاولة دورية: توكن محفوظ + جلسة موجودة + لسه ما اتحفظش */
+  setInterval(function(){ if(isNative()){ensureListeners();saveToken();} },15000);
+  /* بعد أي دخول (كلمة سر/جوجل/رجوع عميق): سجّل واربط التوكن */
+  if(typeof applyAuthIdentity==='function'){
+    var _apply=applyAuthIdentity;
+    applyAuthIdentity=function(email){
+      _apply(email);
+      whenNative(function(ok){ if(ok)setTimeout(registerIfGranted,600); });
+    };
+  }
+  window.minyaNativeSaveToken=function(){saveToken();};
+  /* الزرار والحالة: أصلي الأول، وبعده سلوك الويب الأصلي */
+  var webStatus=window.f20PushStatus, webEnable=window.f20EnablePush;
+  window.f20PushStatus=function(){
+    if(isNative()){
+      if(permState==='granted')return 'مفعّلة على الجهاز ده';
+      if(permState==='denied')return 'مرفوضة من إعدادات الجهاز';
+      return 'لسه ما اتفعّلتش على الجهاز ده';
+    }
+    return webStatus?webStatus():'لسه ما اتفعّلتش على الجهاز ده';
+  };
+  window.f20EnablePush=function(){
+    if(!isNative()){ if(webEnable)webEnable(); return; }
+    if(typeof isGuest==='function'&&isGuest()){
+      if(typeof openLoginPrompt==='function')openLoginPrompt('تفعيل إشعارات التليفون');
+      return;
+    }
+    whenNative(function(ok){
+      var Push=pushPlugin();
+      if(!ok||!Push||!Push.requestPermissions){
+        if(typeof toast==='function')toast('تعذّر طلب إذن الإشعارات — حدّث التطبيق وجرّب تاني');
+        return;
+      }
+      ensureListeners();
+      Push.requestPermissions().then(function(r){
+        permState=(r&&(r.receive||r.display))||'';
+        if(permState==='granted'){
+          if(Push.register)Push.register();
+          if(typeof toast==='function')toast('اتفعّلت الإشعارات على الجهاز ده');
+          setTimeout(saveToken,1500);
+        }else if(typeof toast==='function')
+          toast('الإشعارات لسه مش مفعّلة — فعّلها من إعدادات الجهاز');
+        if(typeof currentView!=='undefined'&&currentView==='account'
+           &&typeof renderAccount==='function')renderAccount();
+      }).catch(function(){
+        if(typeof toast==='function')toast('تعذّر طلب إذن الإشعارات');
+      });
+    });
+  };
+  whenNative(function(ok){ if(ok){ensureListeners();refreshPerm();registerIfGranted();} });
+})();
+</script>
+<style id="themeNavClearCss">
+/* عين الإنسان — الشريط السفلي ما يغطيش آخر أي صفحة 2026-12-20:
+   عبدالله لقى «المظهر» في حسابي وفوتر الرئيسية (الخصوصية وروابط مهمة)
+   متغطيين بالشريط التحتاني. السبب: طبقة سابقة صفّرت padding أسفل body.
+   الحل العام لكل الشاشات: متغير واحد لارتفاع الشريط + منطقة الأمان +
+   مسافة مريحة، ويتطبق على body وشريط الاتصال والورق السفلي. */
+:root{--bottom-nav-h:63px;--bottom-clear:calc(var(--bottom-nav-h) + var(--safe-bottom,env(safe-area-inset-bottom,0px)) + 41px)}
+body{padding-bottom:var(--bottom-clear)!important}
+body.c23-admin{padding-bottom:24px!important}
+#view-account{padding-bottom:28px}
+#themeSettingRow{scroll-margin-bottom:var(--bottom-clear);margin-bottom:18px}
+/* شريط الاتصال في تفاصيل الإعلان كان bottom:56 والشريط 63، فبيتداخل 7px */
+.fixed-contact{bottom:calc(var(--bottom-nav-h) + var(--safe-bottom,env(safe-area-inset-bottom,0px)))!important}
+/* آخر عنصر في أي شاشة/ورقة يوصل فوق الشريط بالتمرير أو التركيز */
+.view :is(button,a,input,select,textarea),footer.site :is(button,a){scroll-margin-bottom:var(--bottom-clear)}
+.sheet{padding-bottom:calc(26px + var(--safe-bottom,env(safe-area-inset-bottom,0px)))}
+</style>
+<style id="appearanceFixCss">
+/* عين الإنسان appearance 2026-12-20: spacing/alignment only */
+.steps{display:grid!important;grid-template-columns:repeat(5,1fr);gap:2px;margin:10px 0 6px}
+.steps .step{position:relative;padding:24px 1px 2px!important;min-height:52px;font-size:12px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+.card .body .spread{flex-wrap:wrap;row-gap:2px;column-gap:6px}
+.card .price{font-size:15px!important;white-space:nowrap}
+.card .stars{font-size:12px;white-space:nowrap}
+.card .meta{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cats{gap:10px!important}
+.cat{padding:12px 6px 10px!important;min-height:104px;justify-content:flex-start}
+.cat .ic,.cat i{margin-bottom:6px}
+#view-account .menu-row,#view-account .acc-row{min-height:56px}
+.chips{justify-content:flex-start}
+.sec-head{align-items:center;gap:8px}
+.req .spread,.panel-card .spread{flex-wrap:wrap;row-gap:4px}
+@media(max-width:480px){.card .body{padding:9px 10px 10px!important}.cat{min-height:100px}}
+</style>
+<style id="publishButtonFixCss">
+/* زر النشر 2026-12-20: علامة + ثابتة من غير اعتماد على خط أيقونات خارجي،
+   وكلمة «انشر» كاملة جوه الشريط، وزرار إرسال النشر ثابت فوق الشريط التحتاني. */
+#bottomNav{overflow:visible!important;z-index:80!important}
+#bottomNav .post-mid{position:relative;z-index:3;transform:translateY(-3px);margin-top:-12px!important;padding-bottom:calc(5px + var(--safe-bottom,env(safe-area-inset-bottom,0px)))!important;overflow:visible!important}
+#bottomNav .post-mid .circ{width:46px!important;height:46px!important;flex:0 0 46px}
+#bottomNav .post-mid .circ i{display:none!important}
+#bottomNav .post-mid .circ::before{content:"+";display:block;font-size:30px;line-height:1;font-weight:500;color:#fff;transform:translateY(-1px)}
+#view-publish button[onclick="submitAd()"],#view-publish button[onclick="submitRequest()"]{
+ position:sticky!important;bottom:calc(var(--bottom-nav-h,63px) + var(--safe-bottom,env(safe-area-inset-bottom,0px)) + 10px)!important;
+ z-index:65!important;width:100%!important;min-height:52px!important;font-size:16px!important;font-weight:900!important;
+ box-shadow:0 8px 22px rgba(0,0,0,.20)!important;margin-top:14px!important}
+</style>
+<style id="appearanceItem7Css">
+/* بند 7 مظهر 2026-12-20: شرائح أقسام البحث شبكة عمودين متساوية زي الكبار */
+#srchCatChips{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;overflow:visible!important;padding:6px 0 4px!important}
+#srchCatChips .chip{width:100%;min-width:0;min-height:44px!important;justify-content:center;text-align:center;white-space:normal;line-height:1.35;padding:8px 10px!important}
+</style>
+<style id="appearanceItem8Css">
+/* بند 8 مظهر 2026-12-20: ملحوظة أمان المحادثة أقصر ولفّها متوازن من غير كلمة يتيمة */
+#view-chat .f20-note{align-items:flex-start}
+#view-chat .f20-note span{min-width:0;text-wrap:balance;overflow-wrap:break-word;line-height:1.65}
+</style>
+<style id="appearanceItem9Css">
+/* بند 9 مظهر 2026-12-20: فلاتر القسم زي التطبيقات الكبيرة بالضبط —
+   بدل صف واحد مزدحم بيتمرر أفقيًا ومخبي باقي الفلاتر: الفرز بعرض
+   كامل في سطر، السعر «من / إلى» نصين متساويين، وشرائح الثقة/الخريطة
+   تحتها أنصاف متساوية، و«مسح الفلاتر» بعرض كامل لو ظهر. */
+.f20-toolbar{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px!important;overflow:visible!important;padding:10px!important;align-items:stretch}
+.f20-toolbar>*{flex:none!important;min-width:0}
+.f20-toolbar select{grid-column:1/-1;width:100%!important;height:48px!important;font-size:15px!important;padding:0 12px!important;border-radius:12px}
+.f20-toolbar input{width:100%!important;height:48px!important;font-size:15px!important;text-align:center;padding:0 10px!important;border-radius:12px}
+.f20-toolbar .chip{width:100%;min-height:44px!important;justify-content:center;text-align:center;padding:8px 10px!important;font-size:14px!important;white-space:normal;line-height:1.35}
+.f20-toolbar .chip:last-child:nth-child(8){grid-column:1/-1}
+@media(min-width:768px){
+ .f20-toolbar{grid-template-columns:220px 150px 150px repeat(auto-fit,minmax(110px,1fr))}
+ .f20-toolbar select{grid-column:auto}
+ .f20-toolbar .chip:last-child:nth-child(8){grid-column:auto}
+}
+</style>
+<style id="appearanceItem10Css">
+/* بند 10 مظهر 2026-12-20: بلاطات الأقسام في الليلي زي التطبيقات الكبيرة —
+   لون القسم نفسه كان بشفافية 12% على كارت غامق فالبلاطة والأيقونة
+   بيختفوا (تباين 1.7). دلوقتي في الليلي بس: خلفية البلاطة ملوّنة
+   أوضح (32% من لون القسم على سطح أفتح) والأيقونة مفتّحة بالأبيض
+   (تباين فوق 5.5)، والكارت نفسه أفتح سنة وحدوده أوضح. النهاري زي ما هو. */
+.cat .ic,#catIcon{background:var(--brand-soft);background:color-mix(in srgb,var(--catc,#006b45) 12%,transparent);color:var(--catc,#006b45)}
+html[data-theme="dark"] .cat{background:#1a2b21!important;border-color:#2f4a3a!important}
+html[data-theme="dark"] .cat .ic,html[data-theme="dark"] #catIcon{
+ background:color-mix(in srgb,var(--catc,#35b57f) 32%,#22392c)!important;
+ color:color-mix(in srgb,var(--catc,#35b57f) 45%,#ffffff)!important}
+html[data-theme="dark"] .cat span{color:#b7c8bc!important}
+</style>
+<style id="appearanceItem11Css">
+/* بند 11 مظهر 2026-12-20: غلاف الإعلان من غير صورة زي التطبيقات الكبيرة —
+   بدل لون قسم صارخ مالي الغلاف كله (البرتقالي كان مهيمن): خلفية محايدة
+   هادية ملوّنة سنة بلون القسم، والأيقونة في بلاطة صغيرة ملوّنة في النص. */
+.tileic-soft{background:linear-gradient(135deg,color-mix(in srgb,var(--tilec,#888) 15%,var(--surface2)),color-mix(in srgb,var(--tilec,#888) 7%,var(--surface2)))}
+.tileic-badge{width:56px;height:56px;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:24px;color:var(--tilec,#888);background:color-mix(in srgb,var(--tilec,#888) 18%,transparent)}
+.detail-cover .tileic-badge{width:76px;height:76px;border-radius:22px;font-size:32px}
+html[data-theme="dark"] .tileic-badge{color:color-mix(in srgb,var(--tilec,#aaa) 55%,#ffffff);background:color-mix(in srgb,var(--tilec,#aaa) 26%,transparent)}
+</style>
+<script>
+/* بند 11: الغلاف البديل الهادي — يلف coverHtml الحالي ويستبدل البلاطة
+   الصارخة بس، والصور الحقيقية وعدّاد الصور زي ما هما. */
+(function(){
+  if(typeof coverHtml!=='function') return;
+  var _coverSoftBase=coverHtml;
+  coverHtml=function(ad,cls){
+    var h=_coverSoftBase(ad,cls);
+    if(h.indexOf('tileic')<0) return h;
+    var c=(typeof catOf==='function')?catOf(ad&&ad.cat):{icon:'fa-tag',color:'#888888'};
+    return '<div class="tileic tileic-soft" style="--tilec:'+safeColor(c.color)+'"><span class="tileic-badge"><i class="fa-solid '+safeIcon(c.icon)+'"></i></span></div>';
+  };
+})();
+</script>
+<style id="appearanceItem12Css">
+/* بند 12 مظهر 2026-12-20: مسافة الميزانية وخطوات الطلب زي التطبيقات
+   الكبيرة — الميزانية كانت لازقة في الوصف والخطوات لازقة فيها وبعدها
+   زرار العرض. دلوقتي كل قسم له مسافة مريحة: وصف ← ميزانية ← خطوات
+   ← زرار، والخطوات نفسها أنفاسها أوسع. */
+#view-request .panel-card>.price{margin-top:16px;line-height:1.5}
+#view-request .panel-card>.steps{margin:20px 0 14px!important;gap:4px}
+#view-request .panel-card>.offer-cta{margin-top:16px}
+#view-request .panel-card>.offer{margin-top:14px}
+</style>
 </body>
 </html>
